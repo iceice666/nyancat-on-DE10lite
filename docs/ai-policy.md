@@ -2,34 +2,35 @@
 
 > 匯出自[原文件](https://claude.ai/artifact/DV2JxJEBGfeahHRjarKbXk)的「AI 使用政策」分頁（2026-12-05）。內容以原文件為準；專題規格見 [spec.md](spec.md)。
 
-課程規定 AI 只能用來除錯和查資料，不能產生專案程式碼；用過 AI 都要在報告註明工具與用途。testbench 也是要繳交的原始碼，所以同樣要自己寫。
+助教補充說明：整個期末專題都可以用 AI agent，程式碼、文件、簡報都可以。但 Q&A 會假設每個人對自己的子模組非常了解，從架構設計到 RTL 實作的取捨都可能被問，講不出合理的理由分數會非常低。所以本組訂得比課程嚴格：Verilog 和 testbench 仍由組員自己寫，AI 用在文件、簡報和行政工作。用過 AI 都要在報告註明工具與用途。
 
 ## 哪些可以、哪些不行
 
-判斷標準只有一條：**會進到 repo、要繳交的程式碼，都由組員自己寫。** 不是程式碼、但規定沒有明寫的用途，提案時（12/8–12/9）先問助教，拿到答覆再用。
+判斷標準只有一條：**Verilog 和 testbench 由負責的組員自己寫，而且要講得出每個設計取捨的理由。** 其他用途都可以用 AI。下表的「禁止」是本組自訂的規則，不是課程規定。
 
 | 等級 | 用途 | 說明 |
 | --- | --- | --- |
 | 允許 | 查資料 | Verilog 語法、DE10-Lite 腳位、VGA 時序、SDRAM datasheet 的意思、Quartus 操作 |
 | 允許 | 除錯 | 貼錯誤訊息、warning、模擬結果，問 AI 可能的原因；修正自己打，而且要能解釋 |
 | 允許 | 解釋概念 | latch 怎麼產生、跨時脈域為什麼要同步、burst 怎麼運作 |
-| 先問助教 | 規劃文件 | spec、介面規劃、方塊圖。不是程式碼，但規定只寫了「除錯和查資料」。這份 spec 的草稿已經用了 AI，要一起問 |
-| 先問助教 | commit message、PR 說明 | 不是程式碼，但助教用 commit 紀錄判斷開發過程；用 AI 寫可能被質疑 |
-| 先問助教 | 報告、簡報文字潤飾 | 內容和數據自己來，只改語句 |
-| 先問助教 | GIF 轉 .mif 腳本 | 不是 Verilog，但仍是 repo 裡的程式碼 |
+| 允許 | 規劃文件 | spec、介面規劃、方塊圖 |
+| 允許 | commit message、PR 說明 | 可以用 AI 寫。commit 仍要在開發中持續提交，助教會看紀錄 |
+| 允許 | 報告、簡報 | 可以用 AI 起草和潤飾。數據用實際量測的結果，內容自己要能講解 |
+| 允許 | GIF 轉 .mif 腳本 | 一次性的工具，不是 RTL |
+| 允許 | coding agent 寫入文件類檔案 | Codex、Claude Code 這類工具可以直接寫入 Markdown、圖、報告這類非程式碼檔案 |
 | 禁止 | 產生或改寫 Verilog | 所有 `.v`、`.sv`，包括平台模組、範本、圖層、FSM |
 | 禁止 | 產生 testbench | testbench 屬於繳交的原始碼，包括 `.ppm` 輸出框架 |
-| 禁止 | coding agent 直接改 repo | Codex、Claude Code 這類工具不能寫入專案檔案 |
-| 禁止 | 複製 AI 產生的程式碼再小改 | 改過還是 AI 產生的 |
+| 禁止 | coding agent 寫入程式碼檔案 | Codex、Claude Code 這類工具不能寫入或修改 `.v`、`.sv` 和 testbench |
+| 禁止 | 複製 AI 產生的 Verilog 或 testbench 再小改 | 改過還是 AI 產生的 |
 
 ## 使用規則
 
 1. **除錯時**：把錯誤訊息、warning 或模擬結果貼給 AI，問「可能是什麼原因」。看懂原因後自己改，不要直接貼 AI 給的程式碼。
-2. **coding agent**：只能用來讀程式、解釋錯誤，不能讓它寫入 repo 裡的任何檔案。
+2. **coding agent**：可以讀程式、解釋錯誤，也可以寫入文件類檔案；不能讓它寫入或修改 .v、.sv 和 testbench。
 3. **平台的範本與 testbench 框架**：由平台負責人自己寫。組員照範本寫自己的模組，範本本身也是人寫的。
 4. **看不懂就不要用**：Q&A 會問到你交出去的每一行，AI 的解釋你講不出來，就等於沒學會。
 5. **每次用完就記錄**：在下面的紀錄表加一列，報告的「AI 使用說明」直接從這裡整理。
-6. **助教答覆之後**：把「先問助教」那幾列改成允許或禁止，並記下答覆日期。
+6. **助教的答覆**：整個專題都可以用 AI agent，程式碼、文件、簡報都可以（2026-12-05 記錄）。原本「先問助教」的幾列已改為允許；剩下的「禁止」是本組自訂。
 
 ## AI 使用紀錄
 
@@ -37,6 +38,7 @@
 
 | 日期 | 組員 | 工具 | 用途 | 相關檔案或 commit |
 | --- | --- | --- | --- | --- |
+| 2026-12-05 | @Brian Duan | Claude Code | 整理要問助教的問題；依助教答覆更新本政策與 spec 風險表、重新匯出 docs/ai-policy.md、改寫 AGENTS.md | docs/ai-policy.md、docs/spec.md、AGENTS.md |
 | 2026-12-05 | @Brian Duan | Claude Code | 把 spec 與本政策匯出成 Markdown、把系統方塊圖轉成 SVG、撰寫 AGENTS.md 初稿；檔案由組員自己放進 repo | docs/spec.md、docs/ai-policy.md、docs/block-diagram.svg、AGENTS.md |
 | 2026-12-04 | @Brian Duan | Claude | 修改 spec 分工（v2）、撰寫本 AI 使用政策 | spec 文件 |
 | 2026-11-21 | @Brian Duan | Claude | 撰寫 spec 草稿與系統方塊圖 | spec 文件 |
