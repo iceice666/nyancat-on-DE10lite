@@ -53,7 +53,7 @@
 <text x="698" y="189" font-weight="600" fill="#1D6B3A" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">tile_rom</text>
 <text x="698" y="206" font-size="11.5" fill="#5F5E5A">貓、星星的圖塊 ROM</text>
 <text x="698" y="221" font-size="11.5" fill="#5F5E5A">M9K 同步讀取</text>
-<text x="698" y="236" font-size="11.5" fill="#5F5E5A">.mif 初始化</text>
+<text x="698" y="236" font-size="11.5" fill="#5F5E5A">.hex 初始化</text>
 <text x="698" y="251" font-size="11.5" fill="#5F5E5A">有讀取延遲</text>
 <rect x="690" y="360" width="150" height="240" rx="4" fill="#FCEAF4" stroke="#D6489A" stroke-width="1.5"/>
 <text x="698" y="379" font-weight="600" fill="#A8236F" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">對齊暫存器</text>

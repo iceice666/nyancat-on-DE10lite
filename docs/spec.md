@@ -4,6 +4,8 @@ Nov 21, 2026 · @Brian Duan
 
 > 本檔是專題規格的正式版本，內容以 repo 為準。最早匯出自[原文件](https://claude.ai/artifact/DV2JxJEBGfeahHRjarKbXk)的「計劃」分頁（2026-12-05），之後的修改都在 repo 進行。
 
+**變更紀錄（v8，2026-12-07）**：模擬工具定為 Icarus Verilog，合成用 Quartus Prime Lite，因為開發同時在 macOS 和 Linux 上進行；新增 [project-structure.md](project-structure.md) 說明目錄和指令。ROM 初始化檔從 `.mif` 改成 `$readmemh` 格式的 `.hex`，因為 Icarus 讀不了 `.mif`，Quartus 合成兩種都能讀；GIF 工具改輸出 `.hex`。
+
 **變更紀錄（v7，2026-12-07）**：`sdram_arbiter` 多一個輸出「寫入收下了」給 `frame_writer`，兩者同在 `clk_mem`。`frame_writer` 看到才換下一個像素。`frame_writer` 的寫入請求多 1 位元的「有寫入請求」，是 1 的時候位址和資料才算數。寫偽代碼版接線時發現原本少這兩條線，細節見 [interfaces.md](interfaces.md) 的 S21 和 Q16。
 
 **變更紀錄（v6，2026-12-07）**：`renderer_core` 的動畫狀態輸入包成一組 `anim_state`（`[2:0]` `anim_frame`、`[4:3]` `palette_sel`、`[?:5]` `star_phase`），由頂層拼好送給 `renderer_core` 和 `frame_writer`；`renderer_core`（含 `tile_rom`）和 `out_mux` 不接 reset；`renderer_core` 有兩份（核心路徑和 `frame_writer` 各一份），M9K 預算改成兩份 ROM；原本叫「讀寫順序安排」的模組定名為 `sdram_arbiter`。
@@ -89,7 +91,7 @@ AI 可以用在哪裡、怎麼記錄：[AI 使用政策](ai-policy.md)
 | `layer_stars` | 組員 1 | 無（組合邏輯） | 邏輯座標、動畫狀態 | `in_box`、`rom_addr` | 星星位置由 `star_phase` 算出 |
 | `layer_rainbow` | 組員 1 | 無（組合邏輯） | 邏輯座標、動畫狀態 | `hit`、`idx[3:0]` | 6 條色帶，由 x 算波浪偏移，接在貓的左邊 |
 | `layer_bg` | 組員 1 | 無（組合邏輯） | 邏輯座標 | `idx[3:0]` | 背景永遠有顏色，所以沒有 `hit` |
-| `tile_rom` | 組員 2 | 依例化位置 | 貓、星星的 `rom_addr` | 貓、星星的 `idx[3:0]` | 貓和星星的圖塊 ROM，用 `.mif` 初始化；M9K 同步讀取，延遲由平台對齊；不接 reset |
+| `tile_rom` | 組員 2 | 依例化位置 | 貓、星星的 `rom_addr` | 貓、星星的 `idx[3:0]` | 貓和星星的圖塊 ROM，用 `$readmemh` 讀 `mem/` 裡的 `.hex` 初始化（Icarus 和 Quartus 共用同一份檔案）；M9K 同步讀取，延遲由平台對齊；不接 reset |
 | `layer_mix` | 組員 2 | 無（組合邏輯） | 貓、星星的 `in_box` 和 ROM 索引；彩虹的 `hit`、`idx`；背景的 `idx`（都已由平台對齊） | `idx[3:0]` | 依優先順序選索引：貓 > 星星 > 彩虹 > 背景；ROM 索引 0 代表透明 |
 | `palette` | 組員 2 | 無（組合邏輯） | `idx[3:0]`、`palette_sel[1:0]` | `rgb[11:0]` | 3 組配色 × 16 色的查表 |
 | `input_sync` | 組員 3 | `clk_pix` | `SW`、`KEY`（非同步） | 同步後的 `sw`、每次按下一個脈波 `key_press` | 照平台提供的範本寫；2 級正反器同步 + 邊緣偵測。KEY 板上已有施密特觸發器防彈跳，不另外做 |
@@ -203,8 +205,8 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 | 角色 | 負責模組 | 對應功能與 bonus | Q&A 準備範圍 |
 | --- | --- | --- | --- |
 | 平台：@Brian Duan | `clk_gen`、`vga_timing`、`renderer_core`、`out_mux`、`frame_writer`、`line_buffer`、`sdram_arbiter`、`fps_counter`、SDRAM IP 整合、頂層邏輯（reset、延遲線、0.5 秒計時）、頂層整合與腳位、testbench 框架、範本 | C1、E1、E2；進階 I/O 整合、效能提升（有時間再做） | VGA 時序、PLL、延遲對齊、`renderer_core` 怎麼接各模組、SDRAM、跨時脈域、雙緩衝 |
-| 組員 1（姓名） | `coord_scale`、`layer_cat`、`layer_stars`、`layer_rainbow`、`layer_bg`、GIF 轉 .mif 工具 | C2（貓、彩虹、背景）、C3；降低資源（彩虹用邏輯產生） | 座標換算、圖塊範圍判斷、ROM 位址計算、星星移動與閃爍、彩虹波浪怎麼由座標算出 |
-| 組員 2（姓名） | `tile_rom`、`layer_mix`、`palette` | C2（圖塊 ROM、圖層合成、調色盤）；降低資源（ROM 格式、調色盤） | ROM 格式與 .mif、透明色、圖層優先順序、調色盤索引、3 組配色、資源用量比較 |
+| 組員 1（姓名） | `coord_scale`、`layer_cat`、`layer_stars`、`layer_rainbow`、`layer_bg`、GIF 轉 .hex 工具 | C2（貓、彩虹、背景）、C3；降低資源（彩虹用邏輯產生） | 座標換算、圖塊範圍判斷、ROM 位址計算、星星移動與閃爍、彩虹波浪怎麼由座標算出 |
+| 組員 2（姓名） | `tile_rom`、`layer_mix`、`palette` | C2（圖塊 ROM、圖層合成、調色盤）；降低資源（ROM 格式、調色盤） | ROM 格式與 .hex、透明色、圖層優先順序、調色盤索引、3 組配色、資源用量比較 |
 | 組員 3（姓名） | `input_sync`、`ctrl_fsm`、`hex_led` | C4、C5 | 同步與邊緣偵測、FSM 狀態與轉移、二進位轉 BCD |
 
 分工規則：
@@ -217,14 +219,14 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 
 ## 驗證計畫
 
-每個模組先在電腦上模擬通過才上板。平台提供 testbench 框架：把圖層模組放進去，就會掃描整張畫面、把每個像素寫成 `.ppm` 圖檔，直接用圖片檢視器打開。每個人還是要為自己的模組寫 testbench（規定要交），只是用這個框架。模擬工具用 Quartus 附的 Questa，或 Icarus Verilog + GTKWave，全組統一一種。
+每個模組先在電腦上模擬通過才上板。平台提供 testbench 框架：把圖層模組放進去，就會掃描整張畫面、把每個像素寫成 `.ppm` 圖檔，直接用圖片檢視器打開。每個人還是要為自己的模組寫 testbench（規定要交），只是用這個框架。模擬用 Icarus Verilog + GTKWave，合成用 Quartus Prime Lite。Quartus 不支援 macOS，Icarus 在 macOS 和 Linux 都能跑，全組用 `flake.nix` 鎖定同一個版本；目錄和指令見 [project-structure.md](project-structure.md)。
 
 | 模組 | testbench 做什麼 | 通過條件 | 負責 |
 | --- | --- | --- | --- |
 | `vga_timing` | 跑 2 張畫面，計算 hsync 週期、vsync 行數、active 區域 | 每行 800 個時脈、每張 525 行、active 剛好 640×480 | 平台 |
 | `layer_cat`、`layer_stars` | 放進框架輸出 `.ppm`；不同 `anim_frame`、`star_phase` 各一張 | 圖和預期一樣；存成標準答案檔，之後改程式時自動比對 | 組員 1 |
 | `layer_rainbow`、`layer_bg` | 放進框架輸出 `.ppm`；不同 `anim_frame` 各一張 | 色帶位置、波浪偏移正確 | 組員 1 |
-| `tile_rom`、`layer_mix` | 用已知內容的 `.mif` 和測試索引檢查 | ROM 讀出的索引正確；透明色和優先順序正確 | 組員 2 |
+| `tile_rom`、`layer_mix` | 用已知內容的 `.hex` 和測試索引檢查 | ROM 讀出的索引正確；透明色和優先順序正確 | 組員 2 |
 | `palette` | 每組配色的 16 個索引逐一檢查 | 輸出顏色和表一致 | 組員 2 |
 | `input_sync` | 模擬按住按鈕多個時脈再放開，連按數次 | 每次按下只出一個 `key_press` 脈波 | 組員 3 |
 | `ctrl_fsm` | 依序送 `key_press`、`sw` 和 `frame_tick`；在兩個 `frame_tick` 之間按 KEY1、撥 SW8 | 狀態轉移、速度、暫停都符合設計；輸出只在 `frame_tick` 改變；`step_count` 到 9999 後回到 0 | 組員 3 |
@@ -281,7 +283,7 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 
 | 期間 | 平台 | 組員 1 | 組員 2 | 組員 3 |
 | --- | --- | --- | --- | --- |
-| 第 1 週 12/10–12/16 | `clk_gen`、`vga_timing`、`out_mux`、頂層邏輯（reset、延遲線、0.5 秒計時）、彩條上板；框架、範本、testbench 框架；接 SDRAM IP 做自我測試 | GIF 轉 .mif 工具、`coord_scale`、`layer_bg`、`layer_rainbow` | `tile_rom`（照範本）、`palette`、`layer_mix` | `input_sync`、`ctrl_fsm`、`hex_led`，上板確認開關和按鈕 |
+| 第 1 週 12/10–12/16 | `clk_gen`、`vga_timing`、`out_mux`、頂層邏輯（reset、延遲線、0.5 秒計時）、彩條上板；框架、範本、testbench 框架；接 SDRAM IP 做自我測試 | GIF 轉 .hex 工具、`coord_scale`、`layer_bg`、`layer_rainbow` | `tile_rom`（照範本）、`palette`、`layer_mix` | `input_sync`、`ctrl_fsm`、`hex_led`，上板確認開關和按鈕 |
 | 第 2 週 12/17–12/23 | `frame_writer` v1、`line_buffer`、`fps_counter` | `layer_cat`、`layer_stars`、彩虹波動 | 3 組配色、整合圖層合成 | 接上速度和暫停狀態，HEX 顯示各模式 |
 | 第 3 週 12/24–12/30 | `v2-stream` | `v2-palette` 的彩虹改用邏輯產生 | `v2-palette` 的圖塊 ROM 改存 4-bit 索引 | 在教室螢幕實測；整理報告段落 |
 
@@ -318,6 +320,6 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 - [ ] 書面報告的繳交日期
 - [ ] 彩虹貓素材的來源、實際尺寸與格數（影響 ROM 大小）
 - [x] repo 已加助教為 collaborator
-- [ ] 全組共用的模擬工具：Questa 或 Icarus Verilog
+- [x] 全組共用的模擬工具：Icarus Verilog（macOS、Linux 都能跑），合成用 Quartus Prime Lite
 - [x] E3 遊戲模式：不寫進提案
 - [x] demo 用的螢幕和線材：教室提供；螢幕不能借回家，線材可以

@@ -16,7 +16,7 @@
 | 允許 | 規劃文件 | spec、介面規劃、方塊圖 |
 | 允許 | commit message、PR 說明 | 可以用 AI 寫。commit 仍要在開發中持續提交，助教會看紀錄 |
 | 允許 | 報告、簡報 | 可以用 AI 起草和潤飾。數據用實際量測的結果，內容自己要能講解 |
-| 允許 | GIF 轉 .mif 腳本 | 一次性的工具，不是 RTL |
+| 允許 | GIF 轉 .hex 腳本 | 一次性的工具，不是 RTL |
 | 允許 | coding agent 寫入文件類檔案 | Codex、Claude Code 這類工具可以直接寫入 Markdown、圖、報告這類非程式碼檔案 |
 | 禁止 | 產生或改寫 Verilog | 所有 `.v`、`.sv`，包括平台模組、範本、圖層、FSM |
 | 禁止 | 產生 testbench | testbench 屬於繳交的原始碼，包括 `.ppm` 輸出框架 |
