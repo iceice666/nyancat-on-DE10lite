@@ -38,7 +38,7 @@
 
 | 日期 | 組員 | 工具 | 用途 | 相關檔案或 commit |
 | --- | --- | --- | --- | --- |
-| 2026-12-07 | @Brian Duan | Claude Code | 提案簡報製作；系統方塊圖重繪（簡報與 docs/block-diagram.svg）；依新分工更新 spec（新增 coord_scale、tile_rom、layer_mix）；spec、AI 使用政策和 AGENTS.md 改成以 repo 為準 | 提案簡報（Claude artifact）、docs/block-diagram.svg、docs/spec.md、docs/ai-policy.md、AGENTS.md |
+| 2026-12-07 | @Brian Duan | Claude Code | 提案簡報製作；系統方塊圖重繪（簡報與 docs/block-diagram.svg）；依新分工更新 spec（新增 coord_scale、tile_rom、layer_mix）；spec、AI 使用政策和 AGENTS.md 改成以 repo 為準；查 Intel SDRAM IP 資料、整理效能提升 bonus 的做法；排實作日程；匯出提案 PDF；依簡報定稿同步 spec（拿掉 E3、改用 Intel IP 等） | 提案簡報（Claude artifact）、docs/proposal.pdf、docs/block-diagram.svg、docs/spec.md、docs/ai-policy.md、AGENTS.md |
 | 2026-12-05 | @Brian Duan | Claude Code | 整理要問助教的問題；依助教答覆更新本政策與 spec 風險表、重新匯出 docs/ai-policy.md、改寫 AGENTS.md | docs/ai-policy.md、docs/spec.md、AGENTS.md |
 | 2026-12-05 | @Brian Duan | Claude Code | 把 spec 與本政策匯出成 Markdown、把系統方塊圖轉成 SVG、撰寫 AGENTS.md 初稿；檔案由組員自己放進 repo | docs/spec.md、docs/ai-policy.md、docs/block-diagram.svg、AGENTS.md |
 | 2026-12-04 | @Brian Duan | Claude | 修改 spec 分工（v2）、撰寫本 AI 使用政策 | spec 文件 |
