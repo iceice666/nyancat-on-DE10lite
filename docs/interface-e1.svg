@@ -60,9 +60,9 @@
 <text x="608" y="236" font-size="11.5" fill="#5F5E5A">掃描 640×480</text>
 <text x="608" y="251" font-size="11.5" fill="#5F5E5A">內含 renderer_core 副本</text>
 <text x="608" y="266" font-size="11.5" fill="#5F5E5A">畫面開始時交換緩衝區</text>
-<rect x="880" y="340" width="170" height="180" rx="4" fill="#FFFFFF" stroke="#D6489A" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="888" y="359" font-weight="600" fill="#A8236F" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">讀寫順序安排</text>
-<text x="888" y="376" font-size="11.5" fill="#5F5E5A">平台；模組名稱未定</text>
+<rect x="880" y="340" width="170" height="180" rx="4" fill="#FCEAF4" stroke="#D6489A" stroke-width="1.5"/>
+<text x="888" y="359" font-weight="600" fill="#A8236F" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">sdram_arbiter</text>
+<text x="888" y="376" font-size="11.5" fill="#5F5E5A">SDRAM 讀寫仲裁</text>
 <text x="888" y="391" font-size="11.5" fill="#5F5E5A">自己數讀取行號</text>
 <text x="888" y="406" font-size="11.5" fill="#5F5E5A">判斷 underflow、</text>
 <text x="888" y="421" font-size="11.5" fill="#5F5E5A">sdram_alive</text>
@@ -110,8 +110,8 @@
 <path d="M540 600 V670" stroke="#D6489A" stroke-width="1" stroke-dasharray="4 3"/>
 <text x="372" y="660" font-size="11" fill="#5F5E5A">讀端 clk_pix</text>
 <text x="682" y="660" font-size="11" fill="#A4540A">寫端 clk_mem</text>
-<rect x="220.0" y="224" width="230.6" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="222" y="234" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">anim_frame、star_phase、palette_sel</text>
+<rect x="220.0" y="224" width="103.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
+<text x="222" y="234" font-size="11" fill="#C0261C" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">anim_state[?:0]</text>
 <circle cx="540" cy="240" r="8.5" fill="#6B4FBB" stroke="#FFFFFF" stroke-width="1.5"/>
 <text x="540" y="243.8" font-size="10.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
 <rect x="220.0" y="314" width="155.8" height="14" fill="#FFFFFF" fill-opacity="0.85"/>

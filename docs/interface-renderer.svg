@@ -110,8 +110,8 @@
 <text x="28" y="208" font-size="10.5" fill="#5F5E5A" text-anchor="start" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">vga_timing 或 frame_writer</text>
 <rect x="26.0" y="594" width="199.8" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
 <text x="28" y="604" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">anim_frame[2:0]、star_phase[?]</text>
-<rect x="26.0" y="616.5" width="81.7" height="13.5" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="28" y="626" font-size="10.5" fill="#5F5E5A" text-anchor="start" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">來自 ctrl_fsm</text>
+<rect x="26.0" y="616.5" width="104.0" height="13.5" fill="#FFFFFF" fill-opacity="0.85"/>
+<text x="28" y="626" font-size="10.5" fill="#5F5E5A" text-anchor="start" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">從 anim_state 拆出</text>
 <rect x="26.0" y="639" width="109.6" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
 <text x="28" y="649" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">palette_sel[1:0]</text>
 <rect x="698.0" y="639" width="331.8" height="14" fill="#FFFFFF" fill-opacity="0.85"/>

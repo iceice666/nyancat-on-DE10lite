@@ -175,11 +175,11 @@
 <rect x="390.0" y="656" width="63.4" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
 <text x="392" y="666" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">key_press</text>
 <rect x="638.0" y="628" width="103.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="640" y="638" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">anim_frame[2:0]</text>
-<rect x="638.0" y="642" width="89.8" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="640" y="652" font-size="11" fill="#C0261C" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">star_phase[?]</text>
-<rect x="638.0" y="656" width="109.6" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="640" y="666" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">palette_sel[1:0]</text>
+<text x="640" y="638" font-size="11" fill="#C0261C" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">anim_state[?:0]</text>
+<rect x="638.0" y="642" width="169.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
+<text x="640" y="652" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">{star_phase, palette_sel,</text>
+<rect x="638.0" y="656" width="76.6" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
+<text x="640" y="666" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace"> anim_frame}</text>
 <rect x="638.0" y="670.5" width="157.3" height="13.5" fill="#FFFFFF" fill-opacity="0.85"/>
 <text x="640" y="680" font-size="10.5" fill="#5F5E5A" text-anchor="start" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">（也傳到 E1 frame_writer）</text>
 <rect x="638.0" y="691" width="63.4" height="14" fill="#FFFFFF" fill-opacity="0.85"/>

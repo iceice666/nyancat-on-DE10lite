@@ -1,12 +1,12 @@
 # 介面關係圖與接線表
 
-2026-12-07 · 依 [spec.md](spec.md) v5 整理
+2026-12-07 · 依 [spec.md](spec.md) v6 整理
 
 這份文件把 spec 的「模組規格與介面」畫成接線圖，每一條線都寫出訊號名稱、寬度和時脈域。第一版畫圖時找到 13 個 spec 沒寫清楚的地方，討論後的決定已經寫回 spec v5，整理在最後的「已決定事項」。少數板上腳位的細節（七段的小數點、SDRAM 控制線名稱）來自 DE10-Lite 腳位表，表裡有註明。
 
 ## 怎麼看這三張圖
 
-- **框線顏色**代表負責人：粉紅是平台，黃色是組員 1，綠色是組員 2，藍色是組員 3，灰色虛線框是 Intel IP 或板上硬體。粉紅虛線框是平台在頂層做、沒有獨立模組的邏輯（reset 產生、延遲線、0.5 秒計時），以及模組名稱還沒定的讀寫順序安排。
+- **框線顏色**代表負責人：粉紅是平台，黃色是組員 1，綠色是組員 2，藍色是組員 3，灰色虛線框是 Intel IP 或板上硬體。粉紅虛線框是平台在頂層做、沒有獨立模組的邏輯（reset 產生、延遲線、0.5 秒計時）。
 - **線的顏色**代表時脈域：黑色是 `clk_pix`，橘色是 `clk_mem`。
 - **圓圈**標在跨時脈域的地方，數字是同步方法：① 2 級正反器、② toggle + 2 級正反器、③ 握手、④ 雙時脈 M9K。
 - **紅字 `[?]`** 是寬度還沒定：`star_phase` 由組員 1、3 在提案前決定；`rom_addr` 和 Avalon `address` 等素材和 IP 設定定了再填。
@@ -25,7 +25,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | T1 | `CLOCK_50` | 1 | 板上振盪器 | `clk_gen` | 50 MHz | 只給 PLL 用 |
 | T2 | `clk_pix` | 1 | `clk_gen` | 核心模組、`line_buffer` 讀端、`fps_counter` | — | 25 MHz |
-| T3 | `clk_mem` | 1 | `clk_gen` | `frame_writer`、SDRAM IP、`line_buffer` 寫端、讀寫順序安排 | — | 100 MHz |
+| T3 | `clk_mem` | 1 | `clk_gen` | `frame_writer`、SDRAM IP、`line_buffer` 寫端、`sdram_arbiter` | — | 100 MHz |
 | T4 | `DRAM_CLK` | 1 | `clk_gen` | SDRAM 晶片 | — | 100 MHz，相位偏移要上板調 |
 | T5 | `locked` | 1 | `clk_gen` | reset 產生 | 非同步 → 兩個時脈域 ① | |
 | T6 | `KEY[0]` | 1 | 板上按鈕 | reset 產生 | 非同步 → 兩個時脈域 ① | 按下為 0 |
@@ -41,9 +41,9 @@
 | T16 | `x`、`y` | 10 + 10 | `vga_timing` | `renderer_core`、`line_buffer` 讀端 | `clk_pix` | |
 | T17 | `x`、`hsync`、`vsync`、`active` | 10 + 1 + 1 + 1 | `vga_timing` | 延遲線 | `clk_pix` | |
 | T18 | 延遲後的 `x`、`hsync`、`vsync`、`active` | 10 + 1 + 1 + 1 | 延遲線 | `out_mux` | `clk_pix` | 延遲 `LAT` 拍，和 `rgb` 對齊；彩條用這個 `x` |
-| T19 | `anim_frame` | 3 | `ctrl_fsm` | `renderer_core`、`hex_led`、`frame_writer`（經 ③） | `clk_pix` | 只在 `frame_tick` 更新 |
-| T20 | `star_phase` | `[?]` | `ctrl_fsm` | `renderer_core`、`frame_writer`（經 ③） | `clk_pix` | 意義和寬度由組員 1、3 決定 |
-| T21 | `palette_sel` | 2 | `ctrl_fsm` | `renderer_core`、`hex_led`、`frame_writer`（經 ③） | `clk_pix` | 只在 `frame_tick` 更新；按 KEY1 先記住 |
+| T19 | `anim_frame` | 3 | `ctrl_fsm` | 頂層拼成 `anim_state`（T33）、`hex_led` | `clk_pix` | 只在 `frame_tick` 更新 |
+| T20 | `star_phase` | `[?]` | `ctrl_fsm` | 頂層拼成 `anim_state`（T33） | `clk_pix` | 意義和寬度由組員 1、3 決定 |
+| T21 | `palette_sel` | 2 | `ctrl_fsm` | 頂層拼成 `anim_state`（T33）、`hex_led` | `clk_pix` | 只在 `frame_tick` 更新；按 KEY1 先記住 |
 | T22 | `test_mode` | 1 | `ctrl_fsm` | `out_mux` | `clk_pix` | 由 SW8 決定，只在 `frame_tick` 切換 |
 | T23 | `paused` | 1 | `ctrl_fsm` | `hex_led` | `clk_pix` | 暫停時 HEX4 顯示 P |
 | T24 | `step_count` | 14 | `ctrl_fsm` | `hex_led` | `clk_pix` | 動畫累計前進的格數，0–9999 |
@@ -55,6 +55,7 @@
 | T30 | `VGA_HS`、`VGA_VS` | 各 1 | `out_mux` | VGA 接頭 | `clk_pix` | 負極性 |
 | T31 | `HEX0`–`HEX5` | 各 8 | `hex_led` | 七段顯示器 | `clk_pix` | 低電位亮；第 7 位是小數點（DE10-Lite 腳位表） |
 | T32 | `LEDR` | 10 | `hex_led` | LED | `clk_pix` | [5:0] 目前動畫格、7 underflow、8 `sdram_alive`、9 心跳 |
+| T33 | `anim_state` | 5 + `[?]` | 頂層拼接 | `renderer_core`、`frame_writer`（經 ③） | `clk_pix` | `[2:0]` `anim_frame`、`[4:3]` `palette_sel`、`[?:5]` `star_phase` |
 
 七段和 LED 的內容：
 
@@ -78,7 +79,7 @@
 | --- | --- | --- | --- | --- | --- |
 | R1 | `x`、`y` | 10 + 10 | `renderer_core` 輸入 | `coord_scale` | 核心路徑來自 `vga_timing`，E1 來自 `frame_writer` |
 | R2 | `lx`、`ly` | 8 + 7 | `coord_scale` | 四個圖層 | 螢幕座標右移 2 位；範圍 0–159、0–119 |
-| R3 | `anim_frame`、`star_phase` | 3 + `[?]` | `renderer_core` 輸入 | `layer_cat`、`layer_stars`、`layer_rainbow` | `layer_bg` 只用邏輯座標 |
+| R3 | `anim_frame`、`star_phase` | 3 + `[?]` | 從 `anim_state` 拆出 | `layer_cat`、`layer_stars`、`layer_rainbow` | `layer_bg` 只用邏輯座標 |
 | R4 | `rom_addr`（貓） | `[?]` | `layer_cat` | `tile_rom` | 等素材尺寸 |
 | R5 | `rom_addr`（星星） | `[?]` | `layer_stars` | `tile_rom` | 等素材尺寸 |
 | R6 | `in_box`（貓） | 1 | `layer_cat` | 對齊暫存器 → `layer_mix` | |
@@ -89,7 +90,7 @@
 | R11 | `idx`（貓） | 4 | `tile_rom` | `layer_mix` | 索引 0 代表透明 |
 | R12 | `idx`（星星） | 4 | `tile_rom` | `layer_mix` | 索引 0 代表透明 |
 | R13 | `idx` | 4 | `layer_mix` | `palette` | 優先順序：貓 > 星星 > 彩虹 > 背景 |
-| R14 | `palette_sel` | 2 | `renderer_core` 輸入 | `palette` | 只在 `frame_tick`（遮沒區）改變，不用延遲 |
+| R14 | `palette_sel` | 2 | 從 `anim_state` 拆出 | `palette` | 只在 `frame_tick`（遮沒區）改變，不用延遲 |
 | R15 | `rgb` | 12 | `palette` | `renderer_core` 輸出 | 從 R1 到這裡總共 `LAT` 個時脈 |
 
 spec 的記憶體預算寫「ROM 位址就是 `{frame, sy, sx}` 的位元拼接」，所以 `rom_addr` 的寬度是三段位元數相加。照預算的尺寸推算，貓是 6 格 × 64×32，約 3 + 5 + 6 = 14 bit；星星是 4 格 × 8×8，約 2 + 3 + 3 = 8 bit。素材尺寸還沒定，所以圖上仍寫 `[?]`。
@@ -100,22 +101,22 @@ spec 的記憶體預算寫「ROM 位址就是 `{frame, sy, sx}` 的位元拼接�
 
 | # | 訊號 | 寬度 | 從 | 到 | 時脈域 | 備註 |
 | --- | --- | --- | --- | --- | --- | --- |
-| S1 | `anim_frame`、`star_phase`、`palette_sel` | 3 + `[?]` + 2 | `ctrl_fsm` | `frame_writer` | `clk_pix` → `clk_mem` ③ | 畫面開始事件時鎖住 `frame_tick` 更新後的值，傳送時保持不變 |
-| S2 | 畫面開始事件 | 1 | `frame_tick` | `frame_writer`、讀寫順序安排 | `clk_pix` → `clk_mem` ② | 交換緩衝區、讀取行號歸零、先讀第 0、1 行 |
-| S3 | 寫入請求：位址、資料 | `[?]` + 16 | `frame_writer` | 讀寫順序安排 | `clk_mem` | v2 先進寫入 FIFO |
-| S4 | 前緩衝區編號 | 1 | `frame_writer` | 讀寫順序安排 | `clk_mem` | 同一個時脈域，直接接 |
-| S5 | 請讀下一行事件 | 1 | `line_buffer` 讀端 | 讀寫順序安排 | `clk_pix` → `clk_mem` ② | 不帶行號，讀寫順序安排自己數 |
-| S6 | `address` | `[?]` | 讀寫順序安排 | SDRAM IP | `clk_mem` | Avalon-MM；bank = 緩衝區、row = y、column = x |
-| S7 | `read`、`write` | 各 1 | 讀寫順序安排 | SDRAM IP | `clk_mem` | |
-| S8 | `writedata` | 16 | 讀寫順序安排 | SDRAM IP | `clk_mem` | 其中 12 bit 是顏色 |
-| S9 | `waitrequest` | 1 | SDRAM IP | 讀寫順序安排 | `clk_mem` | IP 初始化期間也用它讓存取等待 |
-| S10 | `readdatavalid` | 1 | SDRAM IP | 讀寫順序安排 | `clk_mem` | 用來判斷一行填完了沒、設 `sdram_alive` |
+| S1 | `anim_state` | 5 + `[?]` | 頂層拼接 | `frame_writer` | `clk_pix` → `clk_mem` ③ | 畫面開始事件時鎖住 `frame_tick` 更新後的值，傳送時保持不變 |
+| S2 | 畫面開始事件 | 1 | `frame_tick` | `frame_writer`、`sdram_arbiter` | `clk_pix` → `clk_mem` ② | 交換緩衝區、讀取行號歸零、先讀第 0、1 行 |
+| S3 | 寫入請求：位址、資料 | `[?]` + 16 | `frame_writer` | `sdram_arbiter` | `clk_mem` | v2 先進寫入 FIFO |
+| S4 | 前緩衝區編號 | 1 | `frame_writer` | `sdram_arbiter` | `clk_mem` | 同一個時脈域，直接接 |
+| S5 | 請讀下一行事件 | 1 | `line_buffer` 讀端 | `sdram_arbiter` | `clk_pix` → `clk_mem` ② | 不帶行號，`sdram_arbiter`自己數 |
+| S6 | `address` | `[?]` | `sdram_arbiter` | SDRAM IP | `clk_mem` | Avalon-MM；bank = 緩衝區、row = y、column = x |
+| S7 | `read`、`write` | 各 1 | `sdram_arbiter` | SDRAM IP | `clk_mem` | |
+| S8 | `writedata` | 16 | `sdram_arbiter` | SDRAM IP | `clk_mem` | 其中 12 bit 是顏色 |
+| S9 | `waitrequest` | 1 | SDRAM IP | `sdram_arbiter` | `clk_mem` | IP 初始化期間也用它讓存取等待 |
+| S10 | `readdatavalid` | 1 | SDRAM IP | `sdram_arbiter` | `clk_mem` | 用來判斷一行填完了沒、設 `sdram_alive` |
 | S11 | `readdata`、`readdatavalid` | 16 + 1 | SDRAM IP | `line_buffer` 寫端 | `clk_mem` | |
 | S12 | 像素資料 | — | `line_buffer` 寫端 | `line_buffer` 讀端 | `clk_mem` → `clk_pix` ④ | 雙時脈 M9K，兩行乒乓 |
-| S13 | `underflow` | 1 | 讀寫順序安排 | `hex_led` → LEDR7 | `clk_mem` → `clk_pix` ① | 收到請讀下一行時上一行還沒填完就設；保持到 reset |
+| S13 | `underflow` | 1 | `sdram_arbiter` | `hex_led` → LEDR7 | `clk_mem` → `clk_pix` ① | 收到請讀下一行時上一行還沒填完就設；保持到 reset |
 | S14 | 寫完一張事件 | 1 | `frame_writer` | `fps_counter` | `clk_mem` → `clk_pix` ② | |
 | S15 | `fps` | `[?]` | `fps_counter` | `hex_led` | `clk_pix` | 每兩個 `tick_500ms` 結算一次；顯示 0–9999 |
-| S16 | `sdram_alive` | 1 | 讀寫順序安排 | `hex_led` → LEDR8 | `clk_mem` → `clk_pix` ① | 第一次收到讀取資料就設；保持到 reset |
+| S16 | `sdram_alive` | 1 | `sdram_arbiter` | `hex_led` → LEDR8 | `clk_mem` → `clk_pix` ① | 第一次收到讀取資料就設；保持到 reset |
 | S17 | `rgb`（SDRAM 來源） | 12 | `line_buffer` 讀端 | `out_mux` | `clk_pix` | 同 T27 |
 | S18 | `DRAM_DQ` | 16，雙向 | SDRAM IP | SDRAM 晶片 | — | |
 | S19 | `DRAM_ADDR`、`DRAM_BA` | 13 + 2 | SDRAM IP | SDRAM 晶片 | — | |
@@ -132,12 +133,14 @@ spec 的記憶體預算寫「ROM 位址就是 `{frame, sy, sx}` 的位元拼接�
 | Q5 | `hex_led` 的輸入清單 | HEX4 十六進位；HEX3–HEX0 顯示 `step_count`，`sw[9]` = 1 時顯示 fps；平台做共用的 `tick_500ms` | 開關的 16 種速度都看得到；累計格數能證明速度和暫停有效；不用多佔開關 |
 | Q6 | `palette_sel` 要不要延遲 | 不用。動畫狀態只在 `frame_tick` 更新 | `frame_tick` 在遮沒區，改變碰不到可見像素；兩條畫面路徑看到的狀態也一定相同 |
 | Q7 | 換緩衝區用哪個訊號 | `frame_tick` 用 toggle 傳到 `clk_mem`；`frame_tick` 定在第 480 行畫完時 | 整個系統只有一個「畫面邊界」；之後的 45 行遮沒區（約 1.4 ms）夠換緩衝區和先讀第 0、1 行 |
-| Q8 | 讀取端怎麼知道前緩衝區 | `frame_writer` 在 `clk_mem` 內直接接給讀寫順序安排；讀寫順序安排自己數行號 | 兩者同一個時脈域，不用跨；行號是多位元，不傳 |
+| Q8 | 讀取端怎麼知道前緩衝區 | `frame_writer` 在 `clk_mem` 內直接接給`sdram_arbiter`；`sdram_arbiter`自己數行號 | 兩者同一個時脈域，不用跨；行號是多位元，不傳 |
 | Q9 | `fps` 怎麼傳到 `hex_led` | 只傳寫完一張事件（②），`fps_counter` 改到 `clk_pix` 計數 | 多位元的數字跨時脈域會讀到拼湊的值，改成只傳 1 位元的事件 |
 | Q10 | LEDR8 顯示什麼 | `sdram_alive`：第一次收到讀取資料後保持亮 | Intel SDRAM IP 沒有初始化完成的訊號；畫面本身已能證明資料正確 |
-| Q11 | 寫入 FIFO 放哪裡 | 讀寫順序安排的寫入口，v2 才加 | 排程的判斷集中在一個模組，bonus 的改善前後比較好說明 |
+| Q11 | 寫入 FIFO 放哪裡 | `sdram_arbiter`的寫入口，v2 才加 | 排程的判斷集中在一個模組，bonus 的改善前後比較好說明 |
 | Q12 | 測試模式由誰決定 | `ctrl_fsm` 讀 SW8，輸出 `test_mode` 給 `out_mux` | 只有一個地方決定模式；切換也只在 `frame_tick`，不會出現半張貓、半張彩條 |
-| Q13 | `underflow` 在哪一端判斷 | 讀寫順序安排（`clk_mem`）：收到請讀下一行時上一行還沒填完就設 | 沿用已經有的請讀下一行，不用新增 toggle；記號只會從 0 變 1，2 級正反器就能傳 |
+| Q13 | `underflow` 在哪一端判斷 | `sdram_arbiter`（`clk_mem`）：收到請讀下一行時上一行還沒填完就設 | 沿用已經有的請讀下一行，不用新增 toggle；記號只會從 0 變 1，2 級正反器就能傳 |
+| Q14 | `renderer_core` 的動畫狀態要分開接還是包成一組 | 頂層拼成 `anim_state`：`[2:0]` `anim_frame`、`[4:3]` `palette_sel`、`[?:5]` `star_phase`；`renderer_core` 在裡面拆開 | E1 握手時整組一起傳，三個欄位一定屬於同一張畫面；`star_phase` 寬度定案時只改總寬度，放最高位讓前兩個欄位不用移動 |
+| Q15 | `renderer_core`、`out_mux`、`tile_rom` 要不要接 reset | 不接 | 只讓資料流過、不記狀態，reset 放開後 `LAT` 拍內就換成正確的值；最多影響第一張畫面開頭幾個像素 |
 
 Q10 的根據：Altera《Embedded Peripherals IP User Guide》2011 年 6 月版第 2 章，SDRAM Controller Core 的方塊圖只有時脈、Avalon-MM（含 `waitrequest`、`readdatavalid`）和接 SDRAM 的腳位。新版 Quartus 的 IP 埠清單要在 Platform Designer 產生後再確認一次。
 
@@ -147,4 +150,3 @@ Q10 的根據：Altera《Embedded Peripherals IP User Guide》2011 年 6 月版�
 - `rom_addr` 的寬度：等素材尺寸。
 - Avalon `address` 的寬度：等 Platform Designer 的 IP 設定。
 - `fps` 的寬度：顯示範圍是 0–9999，實作時再定。
-- 讀寫順序安排的模組名稱。
