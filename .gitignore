@@ -31,6 +31,11 @@ quartus/PLLJ_PLLSPE_INFO.txt
 
 # Generated IP under ip/ is committed as generated: macOS has no Quartus to rebuild it.
 
+# --- Spade playground (swim) ---
+# build/ holds the downloaded compiler, the Python venv and the generated spade.sv.
+playground/spade/build/
+playground/spade/.surfer/
+
 # --- Tools and OS ---
 .direnv/
 __pycache__/

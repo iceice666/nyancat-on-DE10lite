@@ -20,10 +20,11 @@ nyancat-on-DE10lite/
 │   ├── golden/          標準答案圖（.ppm），進版控，改程式後拿來比對
 │   └── out/             模擬輸出（.vvp、.vcd、.ppm），不進版控
 ├── scripts/             GIF 轉 ROM 檔的工具
+├── playground/spade/    Spade 草稿區：先用 Spade 驗證想法再手動翻成 Verilog，不屬於繳交的程式碼
 ├── quartus/             nyancat.qpf、nyancat.qsf、nyancat.sdc；建置輸出不進版控
 ├── docs/
 ├── justfile             常用指令
-└── flake.nix            模擬環境（Icarus、GTKWave、Surfer、Verilator、Python、just）
+└── flake.nix            模擬環境（Icarus、GTKWave、Surfer、Verilator、Python、just）；`.#spade` 另外加 Spade 工具
 ```
 
 `rtl/` 照 spec 分工的三塊分資料夾。每個人只改自己那一塊，PR 一看路徑就知道是誰的範圍。
@@ -54,6 +55,10 @@ Quartus 的 IP（PLL、SDRAM 控制器）放 `ip/<名稱>/`，由 Quartus 產生
 | Icarus | `just sim` 自動抓 `rtl/`、`sim/lib/`、`sim/models/` 底下所有 `.v` 和 `sim/ip-models.f` 列的檔案，再加上指定的 testbench；用 `-s` 指定 testbench 為最上層，沒用到的模組不會展開。新增檔案不用改任何清單 |
 | Quartus | `quartus/nyancat.qsf` 的「Source files」區塊，一個檔案一行 `VERILOG_FILE`，路徑相對於 `quartus/`。新增 `.v` 時在同一個 commit 加這一行 |
 
+## Spade 草稿區
+
+`playground/spade/` 是選用的草稿區：組員可以先用 Spade 寫自己的模組、跑測試確認會動，再自己翻譯成 Verilog 放進 `rtl/`。它不在 `rtl/`、`sim/` 底下，所以 `just sim`、`just lint` 和 Quartus 都不會讀到。編譯器產生的 `build/spade.sv` 不進版控，也不要複製到 `rtl/`。AI 規則和 Verilog 相同，細節見 [playground/spade/README.md](../playground/spade/README.md)。
+
 ## 指令
 
 先進模擬環境：`nix develop`，或裝了 direnv 就 `direnv allow`。
@@ -66,6 +71,7 @@ Quartus 的 IP（PLL、SDRAM 控制器）放 `ip/<名稱>/`，由 Quartus 產生
 | `just lint` | 用 Icarus 檢查 `rtl/` 全部的語法；`just lint 1` 再加跑 Verilator | macOS、Linux |
 | `just wave tb_vga_timing` | 用 GTKWave 開波形；`just wave tb_vga_timing surfer` 改用 Surfer | macOS、Linux |
 | `just clean` | 刪模擬輸出 | 全部 |
+| `just spade test` | 在 `playground/spade/` 跑 `swim test`（`just spade build` 只編譯）；要先進 `nix develop .#spade` | macOS、Linux |
 | `just build` | Quartus 完整編譯 | Linux（需要 Quartus 在 PATH） |
 | `just program` | 用 USB-Blaster 燒錄 `output_files/nyancat.sof` | Linux（需要 Quartus 在 PATH） |
 | `just clean-quartus` | 刪 Quartus 建置輸出 | 全部 |

@@ -18,23 +18,44 @@
         "aarch64-darwin"
       ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+
+      simPackages = pkgs: [
+        pkgs.iverilog # compile and run testbenches (the whole group must use the same version)
+        pkgs.gtkwave # waveform viewer
+        pkgs.surfer # waveform viewer, alternative to GTKWave
+        pkgs.verilator # optional: `verilator --lint-only` for extra warnings
+        pkgs.just # task runner: `just sim tb_xxx`, `just lint`, see ./justfile
+        (pkgs.python3.withPackages (ps: [
+          ps.pillow # read GIF frames for the GIF -> .hex tool
+        ]))
+      ];
     in
     {
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
-          packages = [
-            pkgs.iverilog # compile and run testbenches (the whole group must use the same version)
-            pkgs.gtkwave # waveform viewer
-            pkgs.surfer # waveform viewer, alternative to GTKWave
-            pkgs.verilator # optional: `verilator --lint-only` for extra warnings
-            pkgs.just # task runner: `just sim tb_xxx`, `just lint`, see ./justfile
-            (pkgs.python3.withPackages (ps: [
-              ps.pillow # read GIF frames for the GIF -> .hex tool
-            ]))
-          ];
+          packages = simPackages pkgs;
 
           shellHook = ''
             echo "iverilog: $(iverilog -V 2>&1 | head -n 1)"
+          '';
+        };
+
+        # Optional shell for playground/spade/ (`nix develop .#spade`).
+        # Try designs in Spade first, then translate them to Verilog by hand. See playground/spade/README.md.
+        # swim downloads the Spade compiler pinned in swim.lock and builds it with cargo,
+        # and creates its own Python venv with cocotb (first run needs network, about 2 minutes).
+        spade = pkgs.mkShell {
+          packages = simPackages pkgs ++ [
+            pkgs.swim # Spade build tool: `swim build`, `swim test`
+            pkgs.cargo # swim builds the Spade compiler from source
+            pkgs.rustc
+            pkgs.gnumake
+            # cocotb's makefiles call `gmake` on macOS; nixpkgs only installs it as `make`.
+            (pkgs.writeShellScriptBin "gmake" ''exec ${pkgs.gnumake}/bin/make "$@"'')
+          ];
+
+          shellHook = ''
+            echo "swim: $(swim --version 2>&1 | head -n 1)"
           '';
         };
       });

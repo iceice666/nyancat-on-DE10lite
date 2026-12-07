@@ -62,6 +62,10 @@ wave tb viewer="gtkwave":
 clean:
     rm -rf "{{out}}"
 
+# Run swim in the Spade playground: `just spade test`, `just spade build`. Needs `nix develop .#spade`.
+spade +args="test":
+    cd playground/spade && swim {{args}}
+
 # Full Quartus compile (synthesis, fit, assemble, timing). Needs Quartus on PATH.
 build:
     cd quartus && quartus_sh --flow compile {{qproj}}

@@ -1,0 +1,4 @@
+name = "playground"
+
+[simulation]
+testbench_dir = "test"

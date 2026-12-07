@@ -1,0 +1,5 @@
+// Toolchain smoke test only: proves that `swim build` and `swim test` work.
+// Not part of the project. Delete it once you have your own code here.
+entity add(a: uint<8>, b: uint<8>) -> uint<9> {
+    a + b
+}
