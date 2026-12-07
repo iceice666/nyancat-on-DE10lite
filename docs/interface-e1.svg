@@ -92,6 +92,7 @@
 <path d="M210 370 L300 370 L300 590 L360 590" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
 <path d="M760 310 L760 365 L880 365" fill="none" stroke="#D9730D" stroke-width="1.5" marker-end="url(#m-mem)"/>
 <path d="M690 310 L690 460 L880 460" fill="none" stroke="#D9730D" stroke-width="1.5" marker-end="url(#m-mem)"/>
+<path d="M920 340 L920 255 L780 255" fill="none" stroke="#D9730D" stroke-width="1.5" marker-end="url(#m-mem)"/>
 <path d="M1050 365 L1160 365" fill="none" stroke="#D9730D" stroke-width="1.5" marker-end="url(#m-mem)"/>
 <path d="M1050 392 L1160 392" fill="none" stroke="#D9730D" stroke-width="1.5" marker-end="url(#m-mem)"/>
 <path d="M1050 419 L1160 419" fill="none" stroke="#D9730D" stroke-width="1.5" marker-end="url(#m-mem)"/>
@@ -132,10 +133,12 @@
 <text x="306" y="480" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">x[9:0]、y[9:0]</text>
 <rect x="766.0" y="349.5" width="67.0" height="13.5" fill="#FFFFFF" fill-opacity="0.85"/>
 <text x="768" y="359" font-size="10.5" fill="#A4540A" text-anchor="start" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">前緩衝區編號</text>
-<rect x="696.0" y="430" width="92.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="698" y="440" font-size="11" fill="#A4540A" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">寫入請求：位址、</text>
-<rect x="696.0" y="444" width="103.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="698" y="454" font-size="11" fill="#A4540A" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">writedata[15:0]</text>
+<rect x="696.0" y="430" width="103.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
+<text x="698" y="440" font-size="11" fill="#A4540A" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">寫入請求：有請求、</text>
+<rect x="696.0" y="444" width="136.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
+<text x="698" y="454" font-size="11" fill="#A4540A" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">位址、writedata[15:0]</text>
+<rect x="790.0" y="239" width="59.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
+<text x="792" y="249" font-size="11" fill="#A4540A" text-anchor="start" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">寫入收下了</text>
 <rect x="1054.0" y="351" width="70.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
 <text x="1056" y="361" font-size="11" fill="#A4540A" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">address[?]</text>
 <rect x="1054.0" y="378" width="74.4" height="14" fill="#FFFFFF" fill-opacity="0.85"/>

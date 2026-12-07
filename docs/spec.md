@@ -4,6 +4,8 @@ Nov 21, 2026 · @Brian Duan
 
 > 本檔是專題規格的正式版本，內容以 repo 為準。最早匯出自[原文件](https://claude.ai/artifact/DV2JxJEBGfeahHRjarKbXk)的「計劃」分頁（2026-12-05），之後的修改都在 repo 進行。
 
+**變更紀錄（v7，2026-12-07）**：`sdram_arbiter` 多一個輸出「寫入收下了」給 `frame_writer`，兩者同在 `clk_mem`。`frame_writer` 看到才換下一個像素。`frame_writer` 的寫入請求多 1 位元的「有寫入請求」，是 1 的時候位址和資料才算數。寫偽代碼版接線時發現原本少這兩條線，細節見 [interfaces.md](interfaces.md) 的 S21 和 Q16。
+
 **變更紀錄（v6，2026-12-07）**：`renderer_core` 的動畫狀態輸入包成一組 `anim_state`（`[2:0]` `anim_frame`、`[4:3]` `palette_sel`、`[?:5]` `star_phase`），由頂層拼好送給 `renderer_core` 和 `frame_writer`；`renderer_core`（含 `tile_rom`）和 `out_mux` 不接 reset；`renderer_core` 有兩份（核心路徑和 `frame_writer` 各一份），M9K 預算改成兩份 ROM；原本叫「讀寫順序安排」的模組定名為 `sdram_arbiter`。
 
 **變更紀錄（v5，2026-12-07）**：依介面關係圖的討論補齊跨時脈域和接線，細節見 [interfaces.md](interfaces.md)。reset 由頂層產生，兩個時脈域各自同步；`frame_tick` 定在可見區域結束時發出，動畫狀態只在 `frame_tick` 更新；`ctrl_fsm` 讀 SW8 並輸出 `test_mode`、`step_count`；`out_mux` 改收延遲 `LAT` 的 `x`、sync、`active`；`fps_counter` 改到 `clk_pix`；`underflow` 改由讀寫順序安排判斷；LEDR8 改成「SDRAM 有回應」；HEX4 改十六進位、暫停時顯示 P；HEX3–HEX0 平常顯示動畫累計格數；新增共用的 0.5 秒計時訊號；寫入 FIFO 放在讀寫順序安排（v2）。
@@ -93,10 +95,10 @@ AI 可以用在哪裡、怎麼記錄：[AI 使用政策](ai-policy.md)
 | `input_sync` | 組員 3 | `clk_pix` | `SW`、`KEY`（非同步） | 同步後的 `sw`、每次按下一個脈波 `key_press` | 照平台提供的範本寫；2 級正反器同步 + 邊緣偵測。KEY 板上已有施密特觸發器防彈跳，不另外做 |
 | `ctrl_fsm` | 組員 3 | `clk_pix` | `key_press`、`sw`、`frame_tick` | `anim_frame`、`star_phase`、`palette_sel`、`paused`、`test_mode`、`step_count[13:0]` | 模式：一般 / 測試（讀 SW8）。所有輸出狀態只在 `frame_tick` 那一拍更新：按 KEY1 先記住，等 `frame_tick` 才換配色。`step_count` 是動畫累計前進的格數，0–9999，超過就從 0 重新數 |
 | `hex_led` | 組員 3 | `clk_pix` | `palette_sel`、`sw[3:0]`、`sw[9]`、`paused`、`anim_frame`、`step_count`、`fps`、`underflow`、`sdram_alive`、`tick_500ms` | `HEX0`–`HEX5`、`LEDR` | 七段為低電位亮；HEX4 用十六進位；HEX3–HEX0 的十進位顯示用二進位轉 BCD；每收到一次 `tick_500ms` 就翻轉 LEDR9 |
-| `frame_writer`（E1） | 平台 | `clk_mem` | `anim_state`（從 `clk_pix` 握手傳過來）、畫面開始事件 | 寫入請求：位址、資料；前緩衝區編號；寫完一張的脈波 | 掃描 640×480，內含 `renderer_core` 副本；畫面開始事件到達時，如果已經寫完一張就交換前後緩衝區，還沒寫完就不換 |
+| `frame_writer`（E1） | 平台 | `clk_mem` | `anim_state`（從 `clk_pix` 握手傳過來）、畫面開始事件、`sdram_arbiter` 的寫入收下了 | 寫入請求：有請求（1 位元）、位址、資料；前緩衝區編號；寫完一張的脈波 | 掃描 640×480，內含 `renderer_core` 副本；有東西要寫才拉起「有寫入請求」，每筆寫入等到「寫入收下了」才換下一個像素；畫面開始事件到達時，如果已經寫完一張就交換前後緩衝區，還沒寫完就不換 |
 | SDRAM IP（E1） | 平台整合 | `clk_mem` | Avalon-MM：位址、讀寫請求、`writedata[15:0]` | `readdata[15:0]`、`readdatavalid`、`waitrequest`、`DRAM_*` | Intel SDRAM Controller IP，用 Platform Designer 產生（報告註明）；平台負責接 `frame_writer` 和 `line_buffer` 並安排讀寫順序 |
 | `line_buffer`（E1） | 平台 | `clk_mem` 寫、`clk_pix` 讀 | SDRAM 讀出資料、VGA 的 `x`、`y` | SDRAM 來源的 `rgb`、請讀下一行事件 | 兩行乒乓緩衝：VGA 讀一行時，另一行先從 SDRAM 讀好；輸出補到 `LAT` 拍，和直接繪圖對齊 |
-| `sdram_arbiter`（E1） | 平台 | `clk_mem` | `frame_writer` 的寫入請求和前緩衝區編號、請讀下一行事件、畫面開始事件、IP 的 `waitrequest`、`readdatavalid` | Avalon-MM 讀寫請求、`underflow`、`sdram_alive` | 自己數讀取行號，畫面開始事件時歸零並先讀第 0、1 行。收到請讀下一行時上一行還沒填完就設 `underflow`；第一次收到讀取資料就設 `sdram_alive`，兩者都保持到 reset。v2 在寫入口加寫入 FIFO |
+| `sdram_arbiter`（E1） | 平台 | `clk_mem` | `frame_writer` 的寫入請求和前緩衝區編號、請讀下一行事件、畫面開始事件、IP 的 `waitrequest`、`readdatavalid` | Avalon-MM 讀寫請求、給 `frame_writer` 的寫入收下了、`underflow`、`sdram_alive` | 自己數讀取行號，畫面開始事件時歸零並先讀第 0、1 行。收到請讀下一行時上一行還沒填完就設 `underflow`；第一次收到讀取資料就設 `sdram_alive`，兩者都保持到 reset。v2 在寫入口加寫入 FIFO |
 | `fps_counter`（E2） | 平台 | `clk_pix` | 寫完一張事件（從 `clk_mem` 傳過來）、`tick_500ms` | `fps`，每秒寫入張數 | 每兩個 `tick_500ms`（1 秒）結算一次，交給 `hex_led` 顯示 |
 
 共同規則：
