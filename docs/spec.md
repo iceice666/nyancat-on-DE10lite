@@ -2,11 +2,17 @@
 
 Nov 21, 2026 · @Brian Duan
 
-> 匯出自[原文件](https://claude.ai/artifact/DV2JxJEBGfeahHRjarKbXk)的「計劃」分頁（2026-12-05）。內容以原文件為準。
+> 本檔是專題規格的正式版本，內容以 repo 為準。最早匯出自[原文件](https://claude.ai/artifact/DV2JxJEBGfeahHRjarKbXk)的「計劃」分頁（2026-12-05），之後的修改都在 repo 進行。
+
+**變更紀錄（v4，2026-12-07）**：依提案簡報定稿同步。拿掉 E3 遊戲模式，連同只給遊戲用的 `key_hold`、`cat_y`；SDRAM 控制器確定用 Intel IP；C1 補充彩條不經過繪圖器；KEY 板上已有硬體防彈跳，C4 和 `input_sync` 改成「同步與邊緣偵測」；LEDR7–9 分開寫；效能提升改成「單筆、輪流」對「連續、分批」；時程改成 1/5 期末報告的日程。
+
+**變更紀錄（v3，2026-12-07）**：繪圖器的分工調整。組員 1 寫座標換算（新模組 `coord_scale`）和四個圖層；組員 2 寫圖塊 ROM（新模組 `tile_rom`）、圖層合成（新模組 `layer_mix`）和調色盤。平台的 `renderer_core` 改成框架：把這些模組接起來，並處理 ROM 讀取延遲和 `LAT` 延遲對齊。分工表、驗證計畫、Bonus、時程的負責人跟著調整。
 
 **變更紀錄（v2，2026-12-04）**：功能清單不變。分工改成「平台／內容」兩層：@Brian Duan 負責所有需要時序思維的平台模組，3 位組員負責圖層、調色盤、控制與顯示。新增「標準圖層介面」和「平台與內容的邊界」；驗證計畫、Bonus、時程、風險的負責人跟著調整。
 
 AI 可以用在哪裡、怎麼記錄：[AI 使用政策](ai-policy.md)
+
+提案簡報（12/8）：[proposal.pdf](proposal.pdf)
 
 ## 題目與目標
 
@@ -22,88 +28,90 @@ AI 可以用在哪裡、怎麼記錄：[AI 使用政策](ai-policy.md)
 
 ## 功能清單
 
-核心功能 C1–C5 全部不用 SDRAM；延伸功能 E1–E3 依順序做，E3 有時間才做。提案後功能清單就是評分依據，變更要助教同意，所以驗收條件要寫得具體。
+核心功能 C1–C5 全部不用 SDRAM；延伸功能 E1、E2 依順序做。提案後功能清單就是評分依據，變更要助教同意，所以驗收條件要寫得具體。
 
 | 編號 | 類別 | 功能 | 驗收條件（demo 時看得到的） |
 | --- | --- | --- | --- |
-| C1 | 核心 | VGA 640×480 @ 60 Hz 時序；測試模式顯示 8 色彩條 | 畫面穩定、不閃、不偏移；打開 SW8 看到彩條 |
+| C1 | 核心 | VGA 640×480 @ 60 Hz 時序；測試模式顯示 8 色彩條（類似電視的測試彩條，不經過繪圖器） | 畫面穩定、不閃、不偏移；打開 SW8 看到彩條 |
 | C2 | 核心 | 繪圖器：深藍背景、會波動的 6 色彩虹、彩虹貓動畫。邏輯解析度 160×120，每個邏輯像素放大成 4×4 | 貓的動畫連續播放，彩虹跟著波動 |
 | C3 | 核心 | 至少 4 顆星星往左捲動並閃爍 | 星星從右邊出現，移出左邊後重新出現 |
-| C4 | 核心 | 輸入控制：SW 調速度、暫停；KEY0 重設；KEY1 切換 3 組配色；按鈕防彈跳 | 按一次 KEY1 只切換一組配色 |
+| C4 | 核心 | 輸入控制：SW 調速度、暫停；KEY0 重設；KEY1 切換 3 組配色；按鈕同步與邊緣偵測 | 按一次 KEY1 只切換一組配色 |
 | C5 | 核心 | 狀態顯示：七段顯示配色、速度、動畫格數；LED 顯示心跳和目前動畫格 | 數值隨操作即時更新 |
 | E1 | 延伸 | SDRAM frame buffer：640×480、每像素 16 bit（其中 12 bit 是顏色）、前後兩個緩衝區；SW9 切換「直接繪圖」和「SDRAM」來源 | 切到 SDRAM 來源後畫面一樣、沒有撕裂；LEDR7（underflow）不亮 |
 | E2 | 延伸 | 寫入速率量測：計算畫面寫入器每秒寫完幾張 frame，顯示在七段 | 數值穩定，可當 bonus 的量測數據 |
-| E3 | 延伸 | 遊戲模式（SW5）：按住 KEY1 貓往上飛、放開往下掉，躲開星星；七段顯示分數，LED 顯示剩餘生命 | 碰到星星扣一條命，歸零後顯示 game over |
 
 ## 使用的 I/O
 
-核心功能已用到 4 種 I/O（含進階 I/O 的 VGA），符合「至少 3 種、其中 1 種進階」。E1 再加上 SDRAM，而且 VGA 從 SDRAM 讀畫面，兩者有實質互動，符合進階 I/O 整合的 bonus 條件。
+核心功能就用到開關、按鈕、七段、LED 四種基本 I/O 和進階的 VGA，符合「至少 3 種、其中 1 種進階」。E1 再加上 SDRAM，而且 VGA 從 SDRAM 讀畫面，兩者有實質互動，符合進階 I/O 整合的 bonus 條件。
 
 | 裝置 | 類別 | 訊號 | 用途 |
 | --- | --- | --- | --- |
 | 滑動開關 | 基本 | `SW[3:0]` | 動畫速度：每 (值 + 1) 個 vsync 前進一格 |
 | 滑動開關 | 基本 | `SW4` | 暫停 |
-| 滑動開關 | 基本 | `SW5` | 遊戲模式（E3） |
 | 滑動開關 | 基本 | `SW8` | 測試模式（彩條） |
 | 滑動開關 | 基本 | `SW9` | 畫面來源：0 = 直接繪圖、1 = SDRAM（E1） |
 | 按鈕 | 基本 | `KEY0` | 重設（按下為低電位） |
-| 按鈕 | 基本 | `KEY1` | 切換配色；遊戲模式時按住往上飛 |
-| 七段顯示器 | 基本 | `HEX5`–`HEX0` | HEX5 配色編號、HEX4 速度、HEX3–HEX0 依模式顯示動畫格數、寫入 fps（E2）或分數（E3） |
-| LED | 基本 | `LEDR[5:0]` | 目前動畫格（一次亮一顆）；遊戲模式時顯示生命 |
-| LED | 基本 | `LEDR7`–`LEDR9` | LEDR7 line buffer underflow（發生過就保持亮）、LEDR8 SDRAM 初始化完成、LEDR9 1 Hz 心跳 |
+| 按鈕 | 基本 | `KEY1` | 切換配色 |
+| 七段顯示器 | 基本 | `HEX5`–`HEX0` | HEX5 配色編號、HEX4 速度、HEX3–HEX0 依模式顯示動畫格數或寫入 fps（E2） |
+| LED | 基本 | `LEDR[5:0]` | 目前動畫格（一次亮一顆） |
+| LED | 基本 | `LEDR7` | SDRAM 讀取來不及：line buffer underflow，發生過就保持亮（E1） |
+| LED | 基本 | `LEDR8` | SDRAM 初始化完成（E1） |
+| LED | 基本 | `LEDR9` | 每秒閃一次（1 Hz 心跳），確認時脈在跑 |
 | VGA | 進階 | `VGA_R/G/B[3:0]`、`VGA_HS`、`VGA_VS` | 畫面輸出，每個顏色 4 bit |
 | SDRAM | 進階 | `DRAM_*`（16-bit 資料、13-bit 位址、2-bit bank） | frame buffer（E1） |
 
 ## 系統方塊圖
 
-![系統方塊圖 · 12 個模組，虛線框為 E1](block-diagram.svg)
+![系統方塊圖 · 框線顏色代表負責人，虛線以下為 E1、E2](block-diagram.svg)
 
 核心路徑：開關和按鈕經過同步與 FSM 產生動畫狀態，VGA 時序產生器送出 (x, y)，繪圖器算出顏色後經來源選擇器送到 VGA。E1 的畫面寫入器用繪圖器副本把畫面寫進 SDRAM，line buffer 再一行一行讀出來交給來源選擇器。
 
 ## 模組規格與介面
 
-最重要的介面只有一個：**繪圖器是「(x, y, 動畫狀態) → 顏色」的函數，而且拆成兩層。** 平台的 `renderer_core` 處理所有和時序有關的事（讀 ROM、延遲對齊、圖層合成）；組員寫的圖層模組只回答「這個座標要不要畫、畫哪個顏色索引」，全部是組合邏輯。核心路徑由 VGA 時序產生器餵座標；E1 由畫面寫入器餵座標，把結果寫進 SDRAM。兩條路徑用同一份繪圖器，畫面應該完全一樣，可以用 SW9 對照除錯。
+最重要的介面只有一個：**繪圖器是「(x, y, 動畫狀態) → 顏色」的函數，而且拆成兩層。** 平台的 `renderer_core` 是框架：把各模組接起來，處理 ROM 讀取延遲和 `LAT` 延遲對齊。組員 1 的 `coord_scale` 把螢幕座標換成邏輯座標，圖層模組只回答「這個座標要不要畫、畫哪個顏色索引」；組員 2 的 `tile_rom` 讀出圖塊的顏色索引，`layer_mix` 依優先順序選出一個索引，`palette` 查出顏色。核心路徑由 VGA 時序產生器餵座標；E1 由畫面寫入器餵座標，把結果寫進 SDRAM。兩條路徑用同一份繪圖器，畫面應該完全一樣，可以用 SW9 對照除錯。
 
 | 模組 | 負責 | 時脈 | 主要輸入 | 主要輸出 | 說明 |
 | --- | --- | --- | --- | --- | --- |
 | `clk_gen` | 平台 | 50 MHz 輸入 | `CLOCK_50` | `clk_pix`、`clk_mem`、`DRAM_CLK`、`locked` | 包一個 Intel PLL IP（報告註明） |
 | `vga_timing` | 平台 | `clk_pix` | `rst` | `x[9:0]`、`y[9:0]`、`active`、`hsync`、`vsync`、`frame_tick` | sync 為負極性；`frame_tick` 在每張畫面結束時出一個脈波 |
-| `renderer_core` | 平台 | 依例化位置 | `x`、`y`、動畫狀態 | `rgb[11:0]` | 把 x、y 換成邏輯座標；讀圖塊 ROM；依優先順序合成圖層（貓 > 星星 > 彩虹 > 背景）；查調色盤；固定延遲 `LAT` 個時脈 |
+| `renderer_core` | 平台 | 依例化位置 | `x`、`y`、動畫狀態 | `rgb[11:0]` | 例化 `coord_scale`、各圖層、`tile_rom`、`layer_mix`、`palette` 並接起來；把圖層的結果延遲到和 ROM 輸出對齊；整體固定延遲 `LAT` 個時脈 |
 | `out_mux` | 平台 | `clk_pix` | 直接繪圖的 `rgb`、SDRAM 來源的 `rgb`、`sw` | `VGA_R/G/B`、`VGA_HS`、`VGA_VS` | 也負責測試彩條；非 active 區域輸出黑色 |
+| `coord_scale` | 組員 1 | 無（組合邏輯） | `x[9:0]`、`y[9:0]` | `lx[7:0]`、`ly[6:0]` | 螢幕座標右移 2 位（每個邏輯像素放大成 4×4） |
 | `layer_cat` | 組員 1 | 無（組合邏輯） | 邏輯座標、動畫狀態 | `in_box`、`rom_addr` | 判斷座標是否在貓的範圍內，算出 ROM 位址 |
-| `layer_stars` | 組員 1 | 無（組合邏輯） | 邏輯座標、動畫狀態 | `in_box`、`rom_addr`、星星位置表 | 星星位置由 `star_phase` 算出；位置表也給 `game_logic` 用 |
-| `layer_rainbow` | 組員 2 | 無（組合邏輯） | 邏輯座標、動畫狀態 | `hit`、`idx[3:0]` | 6 條色帶，由 x 算波浪偏移，接在貓的左邊 |
-| `layer_bg` | 組員 2 | 無（組合邏輯） | 邏輯座標 | `idx[3:0]` | 背景永遠有顏色，所以沒有 `hit` |
+| `layer_stars` | 組員 1 | 無（組合邏輯） | 邏輯座標、動畫狀態 | `in_box`、`rom_addr` | 星星位置由 `star_phase` 算出 |
+| `layer_rainbow` | 組員 1 | 無（組合邏輯） | 邏輯座標、動畫狀態 | `hit`、`idx[3:0]` | 6 條色帶，由 x 算波浪偏移，接在貓的左邊 |
+| `layer_bg` | 組員 1 | 無（組合邏輯） | 邏輯座標 | `idx[3:0]` | 背景永遠有顏色，所以沒有 `hit` |
+| `tile_rom` | 組員 2 | 依例化位置 | 貓、星星的 `rom_addr` | 貓、星星的 `idx[3:0]` | 貓和星星的圖塊 ROM，用 `.mif` 初始化；M9K 同步讀取，延遲由平台對齊 |
+| `layer_mix` | 組員 2 | 無（組合邏輯） | 貓、星星的 `in_box` 和 ROM 索引；彩虹的 `hit`、`idx`；背景的 `idx`（都已由平台對齊） | `idx[3:0]` | 依優先順序選索引：貓 > 星星 > 彩虹 > 背景；ROM 索引 0 代表透明 |
 | `palette` | 組員 2 | 無（組合邏輯） | `idx[3:0]`、`palette_sel[1:0]` | `rgb[11:0]` | 3 組配色 × 16 色的查表 |
-| `input_sync` | 組員 3 | `clk_pix` | `SW`、`KEY`（非同步） | 同步後的 `sw`、每次按下一個脈波 `key_press`、按住中 `key_hold` | 照平台提供的範本寫；2 級正反器同步 + 約 10–20 ms 防彈跳 |
-| `ctrl_fsm` | 組員 3 | `clk_pix` | `key_press`、`key_hold`、`sw`、`frame_tick` | `anim_frame`、`star_phase`、`palette_sel`、`paused`、`cat_y` | 模式：一般 / 測試 / 遊戲 |
-| `game_logic`（E3） | 組員 3 | 無（組合邏輯）+ `ctrl_fsm` 內的分數暫存器 | `cat_y`、星星位置表 | `hit_star`；`score`、`lives` 由 `ctrl_fsm` 更新 | 碰撞判斷是座標比較 |
+| `input_sync` | 組員 3 | `clk_pix` | `SW`、`KEY`（非同步） | 同步後的 `sw`、每次按下一個脈波 `key_press` | 照平台提供的範本寫；2 級正反器同步 + 邊緣偵測。KEY 板上已有施密特觸發器防彈跳，不另外做 |
+| `ctrl_fsm` | 組員 3 | `clk_pix` | `key_press`、`sw`、`frame_tick` | `anim_frame`、`star_phase`、`palette_sel`、`paused` | 模式：一般 / 測試 |
 | `hex_led` | 組員 3 | `clk_pix` | 要顯示的數值 | `HEX0`–`HEX5`、`LEDR` | 七段為低電位亮；十進位顯示用二進位轉 BCD |
 | `frame_writer`（E1） | 平台 | `clk_mem` | 動畫狀態（從 `clk_pix` 同步過來） | 寫入請求：位址、資料 | 掃描 640×480，內含 `renderer_core` 副本；寫完一張後在 vsync 時交換前後緩衝區 |
-| `sdram_ctrl`（E1） | 平台 | `clk_mem` | `req`、`we`、`addr[24:0]`、`wdata[15:0]`、burst 長度 | `ready`、`rdata[15:0]`、`rvalid`、`init_done`、`DRAM_*` | 自己寫或用 Intel IP，見待確認事項 |
+| SDRAM IP（E1） | 平台整合 | `clk_mem` | Avalon-MM：位址、讀寫請求、`writedata[15:0]` | `readdata[15:0]`、`readdatavalid`、`waitrequest`、`DRAM_*` | Intel SDRAM Controller IP，用 Platform Designer 產生（報告註明）；平台負責接 `frame_writer` 和 `line_buffer` 並安排讀寫順序 |
 | `line_buffer`（E1） | 平台 | `clk_mem` 寫、`clk_pix` 讀 | SDRAM 讀出資料、VGA 的 `x`、`y` | SDRAM 來源的 `rgb`、`underflow` | 兩行乒乓緩衝：VGA 讀一行時，另一行先從 SDRAM 讀好 |
 | `fps_counter`（E2） | 平台 | `clk_mem` | `frame_writer` 的「寫完一張」脈波 | 每秒寫入張數 | 1 秒更新一次，交給 `hex_led` 顯示 |
 
 共同規則：
 
 - 內部 reset 為高電位有效、同步 reset，由 `KEY0` 和 PLL `locked` 產生。
-- ROM 讀取延遲和 `LAT` 延遲對齊只在 `renderer_core` 裡處理，圖層模組看不到。
+- ROM 讀取延遲和 `LAT` 延遲對齊只在 `renderer_core` 裡處理；`layer_mix` 收到的訊號都已對齊，組員的模組不用處理延遲。
 - 介面一旦定案，要改必須全組同意，並更新這份 spec。
 
 ### 標準圖層介面
 
 所有圖層模組用同一組輸入，`renderer_core` 依固定順序呼叫：
 
-- 輸入：邏輯座標 `lx[7:0]`（0–159）、`ly[6:0]`（0–119），以及動畫狀態 `anim_frame[2:0]`、`star_phase`、`cat_y[6:0]`。
-- 圖塊類圖層（貓、星星）輸出 `in_box` 和 `rom_addr`。`renderer_core` 讀出 ROM 的調色盤索引，索引 0 代表透明。
+- 輸入：邏輯座標 `lx[7:0]`（0–159）、`ly[6:0]`（0–119），以及動畫狀態 `anim_frame[2:0]`、`star_phase`。
+- 圖塊類圖層（貓、星星）輸出 `in_box` 和 `rom_addr`。`tile_rom` 讀出 ROM 的調色盤索引，索引 0 代表透明。
 - 其他圖層（彩虹）輸出 `hit` 和 `idx[3:0]`；背景只輸出 `idx`。
-- 邏輯座標是螢幕座標右移 2 位（每個邏輯像素放大成 4×4），由平台換算好再傳進來。
+- 邏輯座標是螢幕座標右移 2 位（每個邏輯像素放大成 4×4），由組員 1 的 `coord_scale` 換算。
 
 ### 平台與內容的邊界
 
 組員寫的模組照下面的規則寫，就不需要處理時序問題：
 
-- 圖層、調色盤、`game_logic` 只用 `assign` 和 `always @*`。`always @*` 開頭先給每個輸出預設值，避免產生 latch。
+- `coord_scale`、圖層、`layer_mix`、調色盤只用 `assign` 和 `always @*`。`tile_rom` 照平台提供的範本寫。`always @*` 開頭先給每個輸出預設值，避免產生 latch。
 - `input_sync`、`ctrl_fsm`、`hex_led` 照平台提供的範本寫：一個 `always @(posedge clk)` 更新狀態暫存器，下一個狀態用 `always @*` 算。
 - 不直接接腳位、不建立新時脈、不跨時脈域；需要的訊號都由平台從頂層傳進來。
 - 需要新的輸入訊號時，先和平台負責人討論，更新介面後再寫。
@@ -117,8 +125,8 @@ AI 可以用在哪裡、怎麼記錄：[AI 使用政策](ai-policy.md)
 | 時脈 | 頻率 | 使用者 |
 | --- | --- | --- |
 | `CLOCK_50` | 50 MHz | 只給 PLL 用 |
-| `clk_pix` | 25 MHz（標準是 25.175 MHz，多數螢幕接受 25.000 MHz） | `vga_timing`、`renderer`、`out_mux`、`ctrl_fsm`、`hex_led`、`line_buffer` 讀端 |
-| `clk_mem` | 100 MHz | `frame_writer`、`sdram_ctrl`、`line_buffer` 寫端、`fps_counter` |
+| `clk_pix` | 25 MHz（標準是 25.175 MHz，多數螢幕接受 25.000 MHz） | `vga_timing`、`renderer_core`、`out_mux`、`ctrl_fsm`、`hex_led`、`line_buffer` 讀端 |
+| `clk_mem` | 100 MHz | `frame_writer`、SDRAM IP、`line_buffer` 寫端、`fps_counter` |
 | `DRAM_CLK` | 100 MHz，相位偏移 | SDRAM 晶片；偏移量要上板實測調整 |
 
 跨時脈域的位置與做法：
@@ -159,18 +167,18 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 - `row` = y（畫面的第幾行）
 - `column` = x
 
-讀一行只要開一次 row，很適合連續 burst 讀寫。頻寬預估：VGA 每秒要讀 640 × 480 × 60 ≈ 18.4 M 個 word，約占 100 MHz 峰值的 18%，其餘給寫入和 refresh。refresh 要在 64 ms 內跑完 8,192 個 row，平均每 7.8 µs 一次。
+讀一行只要開一次 row。Intel IP 在連續存取同一個 row 時會讓 row 保持開著，接近每個時脈一個 word；存取一中斷或換 bank，就要多花關開 row 的時脈，這也是效能提升 bonus 要改善的地方。頻寬預估：VGA 每秒要讀 640 × 480 × 60 ≈ 18.4 M 個 word，約占 100 MHz 峰值的 18%，其餘給寫入和 refresh。refresh 要在 64 ms 內跑完 8,192 個 row，平均每 7.8 µs 一次。
 
 ## 分工
 
-4 人分成兩層。平台負責所有需要時序思維的模組：時脈、VGA 時序、SDRAM、延遲對齊、頂層整合。3 位組員負責內容，寫的都是組合邏輯或照範本寫的單一 FSM，每個人至少負責一項核心功能。
+4 人分成三塊。平台端負責所有需要時序思維的模組：時脈、VGA 時序、SDRAM、延遲對齊、頂層整合。繪圖邏輯端：組員 1 寫座標換算和四個圖層，組員 2 寫圖塊 ROM、圖層合成和調色盤。控制與顯示端：組員 3 寫輸入同步、控制 FSM 和七段顯示。組員寫的都是組合邏輯，或照範本寫的 FSM 和 ROM，每個人至少負責一項核心功能。
 
 | 角色 | 負責模組 | 對應功能與 bonus | Q&A 準備範圍 |
 | --- | --- | --- | --- |
-| 平台：@Brian Duan | `clk_gen`、`vga_timing`、`renderer_core`、`out_mux`、`sdram_ctrl`、`frame_writer`、`line_buffer`、`fps_counter`、頂層整合與腳位、testbench 框架、範本 | C1、E1、E2；效能提升、進階 I/O 整合；降低資源（與組員 2） | VGA 時序、PLL、延遲對齊、圖層合成、SDRAM、跨時脈域、雙緩衝 |
-| 組員 1（姓名） | `layer_cat`、`layer_stars`、GIF 轉 .mif 工具 | C2（貓）、C3 | 圖塊範圍判斷、ROM 位址計算、透明色、星星移動與閃爍 |
-| 組員 2（姓名） | `layer_rainbow`、`layer_bg`、`palette` | C2（彩虹、背景）；降低資源（與平台） | 彩虹波浪怎麼由座標算出、調色盤索引、3 組配色、資源用量比較 |
-| 組員 3（姓名） | `input_sync`、`ctrl_fsm`、`hex_led`、`game_logic` | C4、C5、E3 | 防彈跳、FSM 狀態與轉移、二進位轉 BCD、碰撞判斷 |
+| 平台：@Brian Duan | `clk_gen`、`vga_timing`、`renderer_core`、`out_mux`、`frame_writer`、`line_buffer`、`fps_counter`、SDRAM IP 整合、頂層整合與腳位、testbench 框架、範本 | C1、E1、E2；進階 I/O 整合、效能提升（有時間再做） | VGA 時序、PLL、延遲對齊、`renderer_core` 怎麼接各模組、SDRAM、跨時脈域、雙緩衝 |
+| 組員 1（姓名） | `coord_scale`、`layer_cat`、`layer_stars`、`layer_rainbow`、`layer_bg`、GIF 轉 .mif 工具 | C2（貓、彩虹、背景）、C3；降低資源（彩虹用邏輯產生） | 座標換算、圖塊範圍判斷、ROM 位址計算、星星移動與閃爍、彩虹波浪怎麼由座標算出 |
+| 組員 2（姓名） | `tile_rom`、`layer_mix`、`palette` | C2（圖塊 ROM、圖層合成、調色盤）；降低資源（ROM 格式、調色盤） | ROM 格式與 .mif、透明色、圖層優先順序、調色盤索引、3 組配色、資源用量比較 |
+| 組員 3（姓名） | `input_sync`、`ctrl_fsm`、`hex_led` | C4、C5 | 同步與邊緣偵測、FSM 狀態與轉移、二進位轉 BCD |
 
 分工規則：
 
@@ -188,14 +196,14 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 | --- | --- | --- | --- |
 | `vga_timing` | 跑 2 張畫面，計算 hsync 週期、vsync 行數、active 區域 | 每行 800 個時脈、每張 525 行、active 剛好 640×480 | 平台 |
 | `layer_cat`、`layer_stars` | 放進框架輸出 `.ppm`；不同 `anim_frame`、`star_phase` 各一張 | 圖和預期一樣；存成標準答案檔，之後改程式時自動比對 | 組員 1 |
-| `layer_rainbow`、`layer_bg` | 放進框架輸出 `.ppm`；不同 `anim_frame` 各一張 | 色帶位置、波浪偏移正確 | 組員 2 |
+| `layer_rainbow`、`layer_bg` | 放進框架輸出 `.ppm`；不同 `anim_frame` 各一張 | 色帶位置、波浪偏移正確 | 組員 1 |
+| `tile_rom`、`layer_mix` | 用已知內容的 `.mif` 和測試索引檢查 | ROM 讀出的索引正確；透明色和優先順序正確 | 組員 2 |
 | `palette` | 每組配色的 16 個索引逐一檢查 | 輸出顏色和表一致 | 組員 2 |
-| `input_sync` | 模擬按鈕彈跳（按下時亂跳幾 ms） | 每次按下只出一個 `key_press` 脈波 | 組員 3 |
+| `input_sync` | 模擬按住按鈕多個時脈再放開，連按數次 | 每次按下只出一個 `key_press` 脈波 | 組員 3 |
 | `ctrl_fsm` | 依序送 `key_press` 和 `frame_tick` | 狀態轉移、速度、暫停都符合設計 | 組員 3 |
 | `hex_led` | 送入 0–9999 的數值 | 七段編碼正確 | 組員 3 |
-| `game_logic` | 給定貓和星星的座標 | 碰撞、扣命、game over 正確 | 組員 3 |
-| `renderer_core` | 用簡單的測試圖層檢查合成順序與 `LAT` | 圖層優先順序正確、沒有左右偏移 | 平台 |
-| `sdram_ctrl` | 接 SDRAM 晶片的 Verilog 模擬模型（廠商或 Micron 的 SDR SDRAM 模型），寫入後讀回 | 資料一致；refresh 間隔不超過 7.8 µs | 平台 |
+| `renderer_core` | 用簡單的測試圖層檢查接線與 `LAT` 延遲對齊 | 各圖層和 ROM 輸出對齊、沒有左右偏移 | 平台 |
+| SDRAM IP 整合 | 接 Platform Designer 產生的 SDRAM 模擬模型，寫入後讀回 | 資料一致 | 平台 |
 | `line_buffer` | 兩個不同頻率的時脈同時寫讀 | 資料不遺失、不重複；故意慢寫時 `underflow` 會亮 | 平台 |
 | 頂層 | 含 SDRAM 模型跑 3 張畫面，輸出 `.ppm` | SW9 = 0 和 SW9 = 1 輸出的圖一樣 | 平台 |
 
@@ -216,29 +224,45 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 | 項目 | 上限 | 改善前（v1） | 改善後（v2） | 量測方式 | 負責 |
 | --- | --- | --- | --- | --- | --- |
 | 進階 I/O 整合 | 5% | — | VGA 從 SDRAM frame buffer 讀畫面 | demo 時用 SW9 切換來源 | 平台 |
-| 降低資源 | 10% | 圖塊 ROM 每個像素直接存 12-bit 顏色；彩虹存成圖 | 改存 4-bit 調色盤索引 + 調色盤查表；彩虹用邏輯產生 | fitter report 的 M9K bit 數、LE 數 | 平台（ROM 格式）+ 組員 2（調色盤、彩虹） |
-| 效能提升 | 10% | 寫入器每個像素做一次單筆寫入（每次 ACTIVATE、WRITE、PRECHARGE） | 同一行在同一個 row 內連續 burst 寫入 | E2 的寫入 fps；timing report 的 Fmax | 平台 |
+| 降低資源 | 10% | 圖塊 ROM 每個像素直接存 12-bit 顏色；彩虹存成圖 | 改存 4-bit 調色盤索引 + 調色盤查表；彩虹用邏輯產生 | fitter report 的 M9K bit 數、LE 數 | 組員 2（ROM 格式、調色盤）+ 組員 1（彩虹） |
+| 效能提升 | 10% | 寫入器每筆寫入等 SDRAM IP 收下才送下一筆；line buffer 的讀取和寫入器的寫入一筆一筆輪流 | 繪圖器副本管線化，寫入連續送出；讀寫各自分批，減少換 bank。IP 在連續存取同一個 row 時會讓 row 保持開著 | E2 的寫入 fps；timing report | 平台 |
 
 照規定要做到的事：
 
-- v1 和 v2 都要有 commit，打 tag（例如 `v1-core`、`v2-palette`、`v2-burst`）方便找。
+- v1 和 v2 都要有 commit，打 tag（`v1-core`、`v1-sdram`、`v2-palette`、`v2-stream`）方便找。
 - 兩個版本都留 fitter report、timing report 截圖和實測數據。
 - 報告附兩個版本的關鍵 RTL，說明改了什麼、為什麼會比較好。
 - v1 必須是合理的寫法。上面兩個 v1 都是常見的第一版做法，但是否算數由助教判斷，提案時可以先問。
 
 ## 時程與里程碑
 
-提案前就先建 repo 開始 commit，讓開發過程從一開始就留在紀錄裡。期末 demo 日期還沒確定，後半段先用「第幾個里程碑」排順序。
+提案前就先建 repo 開始 commit，讓開發過程從一開始就留在紀錄裡。實作期約一個月，1/5（二）期末報告與 demo。前兩週做到兩個 bonus 的改善前版本（v1），第三週做改善後版本（v2），最後幾天只修 bug、準備 demo。12/25、1/1 放假。
 
-1. **11/22–12/7 提案準備**：定案功能清單、方塊圖、分工。每人先做一個小實驗：平台做 testbench 框架、範本、彩條上板、SDRAM 讀寫自我測試；組員 1 做 GIF 轉 .mif；組員 2 讓彩虹在框架裡出圖；組員 3 做防彈跳。
-2. **12/8–12/9 提案**：順便問助教 bonus 的 v1 是否算合理。
-3. **12/16 前**：repo 加助教為 collaborator。
-4. **里程碑 1**：C1 + C2 上板，貓會動。
-5. **里程碑 2**：C1–C5 全部完成，打 tag `v1-core`。這是保底版本，也是降低資源 bonus 的改善前版本。
-6. **里程碑 3**：E1 + E2 整合，量到單筆寫入的 fps。
-7. **里程碑 4**：burst 版本與調色盤版本完成，收集兩個版本的報告與數據。
-8. **里程碑 5（有時間才做）**：E3 遊戲模式。
-9. **demo 前 1 週**：停止加功能，只修 bug；錄 demo 影片、寫報告、做簡報、各自準備 Q&A。
+| 日期 | 里程碑 |
+| --- | --- |
+| 11/22–12/7 | 提案準備：定案功能清單、方塊圖、分工；repo 已加助教為 collaborator |
+| 12/8 | 提案，順便問助教 bonus 的 v1 是否算合理、書面報告何時交 |
+| 12/13 | 平台交 `renderer_core` 框架、`tile_rom` 範本、testbench `.ppm` 框架；C1 彩條上板 |
+| 12/16 | 里程碑 1：C1 + C2 上板，貓會動；SDRAM IP 讀寫自我測試通過 |
+| 12/20 | 里程碑 2：C1–C5 完成，tag `v1-core`。保底版本，也是降低資源的改善前版本，存 fitter report |
+| 12/23 | 里程碑 3：E1 + E2 完成，tag `v1-sdram`。效能提升的改善前版本，存寫入 fps 和 timing report |
+| 12/24–12/30 | 里程碑 4：tag `v2-palette`、`v2-stream`，收集兩個版本的報告與數據 |
+| 12/31–1/4 | 停止加功能，只修 bug；錄 demo 影片、寫報告、做簡報、各自準備 Q&A |
+| 1/5 | 期末報告與 demo |
+
+各人每週要做的事：
+
+| 期間 | 平台 | 組員 1 | 組員 2 | 組員 3 |
+| --- | --- | --- | --- | --- |
+| 第 1 週 12/10–12/16 | `clk_gen`、`vga_timing`、`out_mux`、彩條上板；框架、範本、testbench 框架；接 SDRAM IP 做自我測試 | GIF 轉 .mif 工具、`coord_scale`、`layer_bg`、`layer_rainbow` | `tile_rom`（照範本）、`palette`、`layer_mix` | `input_sync`、`ctrl_fsm`、`hex_led`，上板確認開關和按鈕 |
+| 第 2 週 12/17–12/23 | `frame_writer` v1、`line_buffer`、`fps_counter` | `layer_cat`、`layer_stars`、彩虹波動 | 3 組配色、整合圖層合成 | 接上速度和暫停狀態，HEX 顯示各模式 |
+| 第 3 週 12/24–12/30 | `v2-stream` | `v2-palette` 的彩虹改用邏輯產生 | `v2-palette` 的圖塊 ROM 改存 4-bit 索引 | 在教室螢幕實測；整理報告段落 |
+
+進度落後時的取捨：
+
+- E1 第 2 週沒做完：`v1-sdram` 最晚拖到 12/27，效能提升直接放棄。
+- `v2-stream` 到 12/30 還不穩定：放棄，不拖進 12/31 以後。
+- 核心卡住：先停 v2，全組回來顧 `v1-core`。系統完整性占 45%，比 bonus 重要。
 
 ## 風險與備案
 
@@ -247,9 +271,9 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 | 風險 | 影響 | 備案 |
 | --- | --- | --- |
 | 平台進度落後，全組被卡住 | 組員沒有環境可以開發或測試 | 平台最先交 testbench 框架和範本，組員先在模擬裡開發；核心路徑的平台模組很小，SDRAM 只在延伸功能 |
-| 工作量不平均，助教質疑分工 | Q&A 和分工評分受影響 | 分工表寫出每位組員模組的實際內容（圖層判斷、調色盤、FSM 狀態、碰撞判斷）；每人都至少負責一項核心功能 |
-| 自己寫的 SDRAM 控制器時序或相位調不好 | E1、E2 和兩個 bonus 做不出來 | 改用 Intel SDRAM Controller IP（報告註明）；這樣效能 bonus 改在讀寫排程和 line buffer 上做 |
-| 螢幕不接受 25.000 MHz | 畫面不顯示 | PLL 調到接近 25.175 MHz；demo 前用助教的螢幕先測 |
+| 工作量不平均，助教質疑分工 | Q&A 和分工評分受影響 | 分工表寫出每位組員模組的實際內容（圖層判斷、圖塊 ROM 與調色盤、FSM 狀態）；每人都至少負責一項核心功能 |
+| `DRAM_CLK` 相位調不好 | E1、E2、進階 I/O 整合和效能提升做不出來 | 參考 Terasic 範例的設定再上板實測；SDRAM 只在延伸，核心不受影響 |
+| 螢幕不接受 25.000 MHz | 畫面不顯示 | PLL 調到接近 25.175 MHz；demo 前在教室的螢幕先測 |
 | 繪圖器延遲和 sync 沒對齊 | 畫面左右偏移幾個像素 | `LAT` 只在 `renderer_core` 內處理；`vga_timing` + `renderer_core` 的 testbench 檢查 |
 | 圖層模組寫出 latch | 合成結果和模擬不同 | `always @*` 開頭先給預設值；看 Quartus 的 latch 警告 |
 | 跨時脈域沒處理好 | 偶發雜點或畫面錯亂 | 只在平台內處理；單一位元用 2 級正反器，多位元用雙時脈 RAM 或握手；timing report 加上正確的時脈約束 |
@@ -260,10 +284,12 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 ## 待確認事項
 
 - [ ] 組員姓名與角色對應（平台 + 組員 1–3）
-- [ ] SDRAM 控制器自己寫，還是用 Intel IP？自己寫 Q&A 和效能 bonus 的空間較大，風險也較高
-- [ ] 期末 demo、報告繳交的日期
+- [x] SDRAM 控制器：用 Intel SDRAM Controller IP
+- [ ] Intel SDRAM IP 有沒有「初始化完成」的狀態訊號可以接 LEDR8；沒有的話 LEDR8 要改顯示別的
+- [x] 期末報告與 demo：1/5（二）
+- [ ] 書面報告的繳交日期
 - [ ] 彩虹貓素材的來源、實際尺寸與格數（影響 ROM 大小）
-- [ ] 助教的 GitHub 帳號（公告後加為 collaborator）
+- [x] repo 已加助教為 collaborator
 - [ ] 全組共用的模擬工具：Questa 或 Icarus Verilog
-- [ ] E3 遊戲模式要不要寫進提案（寫了就是評分項目，沒做完會扣分）
-- [ ] demo 用的螢幕是否支援 VGA 輸入
+- [x] E3 遊戲模式：不寫進提案
+- [x] demo 用的螢幕和線材：教室提供；螢幕不能借回家，線材可以
