@@ -22,6 +22,7 @@
 | 禁止 | 產生 testbench | testbench 屬於繳交的原始碼，包括 `.ppm` 輸出框架 |
 | 禁止 | coding agent 寫入程式碼檔案 | Codex、Claude Code 這類工具不能寫入或修改 `.v`、`.sv` 和 testbench |
 | 禁止 | 複製 AI 產生的 Verilog 或 testbench 再小改 | 改過還是 AI 產生的 |
+| 禁止 | 產生或改寫專題模組的 Spade 程式和測試 | `playground/spade/` 比照 Verilog 和 testbench。AI 寫的 Spade 再手動翻成 Verilog，等於 AI 產生的 Verilog |
 
 ## 使用規則
 
@@ -30,7 +31,8 @@
 3. **平台的範本與 testbench 框架**：由平台負責人自己寫。組員照範本寫自己的模組，範本本身也是人寫的。
 4. **看不懂就不要用**：Q&A 會問到你交出去的每一行，AI 的解釋你講不出來，就等於沒學會。
 5. **每次用完就記錄**：在下面的紀錄表加一列，報告的「AI 使用說明」直接從這裡整理。
-6. **助教的答覆**：整個專題都可以用 AI agent，程式碼、文件、簡報都可以（2026-12-05 記錄）。原本「先問助教」的幾列已改為允許；剩下的「禁止」是本組自訂。
+6. **Spade 草稿區**：可以先在 `playground/spade/` 用 Spade 驗證自己的想法，再自己手寫成 Verilog。不要把編譯器產生的 `build/spade.sv` 複製進 `rtl/`；Spade 測試通過也不代表 Verilog 正確，Verilog 版本仍要有自己的 testbench。coding agent 可以設定草稿區的工具（dev shell、`swim.toml`、指令），不能寫專題模組的 Spade 和測試。
+7. **助教的答覆**：整個專題都可以用 AI agent，程式碼、文件、簡報都可以（2026-12-05 記錄）。原本「先問助教」的幾列已改為允許；剩下的「禁止」是本組自訂。
 
 ## AI 使用紀錄
 
@@ -38,6 +40,7 @@
 
 | 日期 | 組員 | 工具 | 用途 | 相關檔案或 commit |
 | --- | --- | --- | --- | --- |
+| 2026-12-07 | [Brian Duan](https://github.com/iceice666) | Claude Code | 建立 Spade 草稿區：查 nixpkgs 的 Spade／swim、實測 macOS 上 swim build／test 的問題（cocotb 需要 `gmake`），新增 `nix develop .#spade`、`just spade` 和只用來確認工具能跑的加法器範例；在本政策加上 Spade 的規則 | flake.nix、justfile、.gitignore、docs/project-structure.md、playground/spade/、docs/ai-policy.md；commit d27bdd4 |
 | 2026-12-07 | [Brian Duan](https://github.com/iceice666) | Claude Code | 依 spec、專案結構和 justfile 撰寫 README；查 GitHub Markdown 怎麼連到組員帳號，文件裡的名字改成 GitHub 個人頁連結 | README.md、docs/spec.md、docs/ai-policy.md；commit abade8f、3f3d337 |
 | 2026-12-07 | [Brian Duan](https://github.com/iceice666) | Claude Code | 建立 Icarus／Quartus 通用的專案結構（rtl、ip、sim、mem、quartus）、justfile、.gitignore、Quartus 專案檔與 DE10-Lite 腳位（查 Terasic 腳位表）；查 Quartus 對 $readmemh 的支援，ROM 初始化檔改用 .hex；spec v8 定案模擬工具；簡報分工頁改成 .hex 並重新匯出 PDF；修正上一列的 commit 編號 | justfile、.gitignore、quartus/、docs/project-structure.md、docs/spec.md、docs/proposal.pdf、提案簡報（Claude artifact）；commit 3f934da、b405490、8faec00、d0ce861、d6d3a91 |
 | 2026-12-07 | [Brian Duan](https://github.com/iceice666) | Claude Code | 查跨平台開發流程（Quartus 不支援 macOS，模擬改用 Icarus Verilog，各平台都能跑）、Quartus 專案哪些檔案要進版控、先建模組檔再手寫 .qsf 的做法；查 nixpkgs 的模擬工具版本，起草 Nix flake 開發環境（Icarus 13.0、GTKWave、Surfer、Verilator、Python） | flake.nix、flake.lock、.envrc；commit cf90191 |
