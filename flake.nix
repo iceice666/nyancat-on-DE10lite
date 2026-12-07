@@ -27,8 +27,9 @@
             pkgs.gtkwave # waveform viewer
             pkgs.surfer # waveform viewer, alternative to GTKWave
             pkgs.verilator # optional: `verilator --lint-only` for extra warnings
+            pkgs.just # task runner: `just sim tb_xxx`, `just lint`, see ./justfile
             (pkgs.python3.withPackages (ps: [
-              ps.pillow # read GIF frames for the GIF -> .mif tool
+              ps.pillow # read GIF frames for the GIF -> .hex tool
             ]))
           ];
 

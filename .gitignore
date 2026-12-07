@@ -1,0 +1,38 @@
+# --- Simulation output (Icarus Verilog) ---
+# Everything `just sim` produces goes to sim/out/.
+# Reference images that tests compare against live in sim/golden/ and ARE tracked.
+sim/out/
+*.vvp
+*.vcd
+*.fst
+
+# --- Quartus build output ---
+quartus/db/
+quartus/incremental_db/
+quartus/output_files/
+quartus/simulation/
+quartus/greybox_tmp/
+quartus/qdb/
+quartus/tmp-clearbox/
+quartus/.qsys_edit/
+quartus/*.qws
+quartus/*.qarlog
+quartus/*.rpt
+quartus/*.summary
+quartus/*.smsg
+quartus/*.done
+quartus/*.jdi
+quartus/*.pin
+quartus/*.sld
+quartus/*.cdf
+quartus/c5_pin_model_dump.txt
+quartus/PLLJ_PLLSPE_INFO.txt
+*.bak
+
+# Generated IP under ip/ is committed as generated: macOS has no Quartus to rebuild it.
+
+# --- Tools and OS ---
+.direnv/
+__pycache__/
+*.pyc
+.DS_Store
