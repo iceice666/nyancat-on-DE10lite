@@ -1,6 +1,6 @@
 # 彩虹貓 VGA 動畫系統 — 專題 Spec
 
-Nov 21, 2026 · @Brian Duan
+Nov 21, 2026 · [Brian Duan](https://github.com/iceice666)
 
 > 本檔是專題規格的正式版本，內容以 repo 為準。最早匯出自[原文件](https://claude.ai/artifact/DV2JxJEBGfeahHRjarKbXk)的「計劃」分頁（2026-12-05），之後的修改都在 repo 進行。
 
@@ -16,7 +16,7 @@ Nov 21, 2026 · @Brian Duan
 
 **變更紀錄（v3，2026-12-07）**：繪圖器的分工調整。組員 1 寫座標換算（新模組 `coord_scale`）和四個圖層；組員 2 寫圖塊 ROM（新模組 `tile_rom`）、圖層合成（新模組 `layer_mix`）和調色盤。平台的 `renderer_core` 改成框架：把這些模組接起來，並處理 ROM 讀取延遲和 `LAT` 延遲對齊。分工表、驗證計畫、Bonus、時程的負責人跟著調整。
 
-**變更紀錄（v2，2026-12-04）**：功能清單不變。分工改成「平台／內容」兩層：@Brian Duan 負責所有需要時序思維的平台模組，3 位組員負責圖層、調色盤、控制與顯示。新增「標準圖層介面」和「平台與內容的邊界」；驗證計畫、Bonus、時程、風險的負責人跟著調整。
+**變更紀錄（v2，2026-12-04）**：功能清單不變。分工改成「平台／內容」兩層：[Brian Duan](https://github.com/iceice666) 負責所有需要時序思維的平台模組，3 位組員負責圖層、調色盤、控制與顯示。新增「標準圖層介面」和「平台與內容的邊界」；驗證計畫、Bonus、時程、風險的負責人跟著調整。
 
 AI 可以用在哪裡、怎麼記錄：[AI 使用政策](ai-policy.md)
 
@@ -204,7 +204,7 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 
 | 角色 | 負責模組 | 對應功能與 bonus | Q&A 準備範圍 |
 | --- | --- | --- | --- |
-| 平台：@Brian Duan | `clk_gen`、`vga_timing`、`renderer_core`、`out_mux`、`frame_writer`、`line_buffer`、`sdram_arbiter`、`fps_counter`、SDRAM IP 整合、頂層邏輯（reset、延遲線、0.5 秒計時）、頂層整合與腳位、testbench 框架、範本 | C1、E1、E2；進階 I/O 整合、效能提升（有時間再做） | VGA 時序、PLL、延遲對齊、`renderer_core` 怎麼接各模組、SDRAM、跨時脈域、雙緩衝 |
+| 平台：[Brian Duan](https://github.com/iceice666) | `clk_gen`、`vga_timing`、`renderer_core`、`out_mux`、`frame_writer`、`line_buffer`、`sdram_arbiter`、`fps_counter`、SDRAM IP 整合、頂層邏輯（reset、延遲線、0.5 秒計時）、頂層整合與腳位、testbench 框架、範本 | C1、E1、E2；進階 I/O 整合、效能提升（有時間再做） | VGA 時序、PLL、延遲對齊、`renderer_core` 怎麼接各模組、SDRAM、跨時脈域、雙緩衝 |
 | 組員 1（姓名） | `coord_scale`、`layer_cat`、`layer_stars`、`layer_rainbow`、`layer_bg`、GIF 轉 .hex 工具 | C2（貓、彩虹、背景）、C3；降低資源（彩虹用邏輯產生） | 座標換算、圖塊範圍判斷、ROM 位址計算、星星移動與閃爍、彩虹波浪怎麼由座標算出 |
 | 組員 2（姓名） | `tile_rom`、`layer_mix`、`palette` | C2（圖塊 ROM、圖層合成、調色盤）；降低資源（ROM 格式、調色盤） | ROM 格式與 .hex、透明色、圖層優先順序、調色盤索引、3 組配色、資源用量比較 |
 | 組員 3（姓名） | `input_sync`、`ctrl_fsm`、`hex_led` | C4、C5 | 同步與邊緣偵測、FSM 狀態與轉移、二進位轉 BCD |
