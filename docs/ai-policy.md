@@ -38,6 +38,7 @@
 
 | 日期 | 組員 | 工具 | 用途 | 相關檔案或 commit |
 | --- | --- | --- | --- | --- |
+| 2026-12-07 | @Brian Duan | Claude Code | 畫介面關係圖與接線表（三張 SVG）；逐題討論跨時脈域和接線的待確認事項，決定後寫進 spec v5；查 Intel SDRAM IP 有沒有初始化完成訊號；提案簡報同步 spec v5（I/O、分工、關鍵設計三頁）並重新匯出 PDF | docs/interfaces.md、docs/interface-top.svg、docs/interface-renderer.svg、docs/interface-e1.svg、docs/spec.md、提案簡報（Claude artifact）、docs/proposal.pdf；commit 27ce431、bd7eade |
 | 2026-12-07 | @Brian Duan | Claude Code | 提案簡報製作；系統方塊圖重繪（簡報與 docs/block-diagram.svg）；依新分工更新 spec（新增 coord_scale、tile_rom、layer_mix）；spec、AI 使用政策和 AGENTS.md 改成以 repo 為準；查 Intel SDRAM IP 資料、整理效能提升 bonus 的做法；排實作日程；匯出提案 PDF；依簡報定稿同步 spec（拿掉 E3、改用 Intel IP 等） | 提案簡報（Claude artifact）、docs/proposal.pdf、docs/block-diagram.svg、docs/spec.md、docs/ai-policy.md、AGENTS.md |
 | 2026-12-05 | @Brian Duan | Claude Code | 整理要問助教的問題；依助教答覆更新本政策與 spec 風險表、重新匯出 docs/ai-policy.md、改寫 AGENTS.md | docs/ai-policy.md、docs/spec.md、AGENTS.md |
 | 2026-12-05 | @Brian Duan | Claude Code | 把 spec 與本政策匯出成 Markdown、把系統方塊圖轉成 SVG、撰寫 AGENTS.md 初稿；檔案由組員自己放進 repo | docs/spec.md、docs/ai-policy.md、docs/block-diagram.svg、AGENTS.md |
