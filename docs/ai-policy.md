@@ -38,6 +38,7 @@
 
 | 日期 | 組員 | 工具 | 用途 | 相關檔案或 commit |
 | --- | --- | --- | --- | --- |
+| 2026-12-07 | [Brian Duan](https://github.com/iceice666) | Claude Code | 依 spec、專案結構和 justfile 撰寫 README；查 GitHub Markdown 怎麼連到組員帳號，文件裡的名字改成 GitHub 個人頁連結 | README.md、docs/spec.md、docs/ai-policy.md；commit abade8f、3f3d337 |
 | 2026-12-07 | [Brian Duan](https://github.com/iceice666) | Claude Code | 建立 Icarus／Quartus 通用的專案結構（rtl、ip、sim、mem、quartus）、justfile、.gitignore、Quartus 專案檔與 DE10-Lite 腳位（查 Terasic 腳位表）；查 Quartus 對 $readmemh 的支援，ROM 初始化檔改用 .hex；spec v8 定案模擬工具；簡報分工頁改成 .hex 並重新匯出 PDF；修正上一列的 commit 編號 | justfile、.gitignore、quartus/、docs/project-structure.md、docs/spec.md、docs/proposal.pdf、提案簡報（Claude artifact）；commit 3f934da、b405490、8faec00、d0ce861、d6d3a91 |
 | 2026-12-07 | [Brian Duan](https://github.com/iceice666) | Claude Code | 查跨平台開發流程（Quartus 不支援 macOS，模擬改用 Icarus Verilog，各平台都能跑）、Quartus 專案哪些檔案要進版控、先建模組檔再手寫 .qsf 的做法；查 nixpkgs 的模擬工具版本，起草 Nix flake 開發環境（Icarus 13.0、GTKWave、Surfer、Verilator、Python） | flake.nix、flake.lock、.envrc；commit cf90191 |
 | 2026-12-07 | [Brian Duan](https://github.com/iceice666) | Claude Code | 在介面文件加偽代碼版接線（頂層、renderer_core 內部、E1/E2）；寫的時候發現 frame_writer 和 sdram_arbiter 之間少兩條線（有寫入請求、寫入收下了），補進接線表、圖 3 和 spec v7 | docs/interfaces.md、docs/interface-e1.svg、docs/spec.md；commit 307bc42 |
