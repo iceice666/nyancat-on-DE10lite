@@ -1,6 +1,6 @@
 # AI 使用政策
 
-> 匯出自[原文件](https://claude.ai/artifact/DV2JxJEBGfeahHRjarKbXk)的「AI 使用政策」分頁（2026-12-05）。內容以原文件為準；專題規格見 [spec.md](spec.md)。
+> 本檔是 AI 使用政策的正式版本，內容以 repo 為準。最早匯出自[原文件](https://claude.ai/artifact/DV2JxJEBGfeahHRjarKbXk)的「AI 使用政策」分頁（2026-12-05），之後的修改都在 repo 進行。專題規格見 [spec.md](spec.md)。
 
 助教補充說明：整個期末專題都可以用 AI agent，程式碼、文件、簡報都可以。但 Q&A 會假設每個人對自己的子模組非常了解，從架構設計到 RTL 實作的取捨都可能被問，講不出合理的理由分數會非常低。所以本組訂得比課程嚴格：Verilog 和 testbench 仍由組員自己寫，AI 用在文件、簡報和行政工作。用過 AI 都要在報告註明工具與用途。
 
@@ -38,6 +38,7 @@
 
 | 日期 | 組員 | 工具 | 用途 | 相關檔案或 commit |
 | --- | --- | --- | --- | --- |
+| 2026-12-07 | @Brian Duan | Claude Code | 提案簡報製作；系統方塊圖重繪（簡報與 docs/block-diagram.svg）；依新分工更新 spec（新增 coord_scale、tile_rom、layer_mix）；spec、AI 使用政策和 AGENTS.md 改成以 repo 為準 | 提案簡報（Claude artifact）、docs/block-diagram.svg、docs/spec.md、docs/ai-policy.md、AGENTS.md |
 | 2026-12-05 | @Brian Duan | Claude Code | 整理要問助教的問題；依助教答覆更新本政策與 spec 風險表、重新匯出 docs/ai-policy.md、改寫 AGENTS.md | docs/ai-policy.md、docs/spec.md、AGENTS.md |
 | 2026-12-05 | @Brian Duan | Claude Code | 把 spec 與本政策匯出成 Markdown、把系統方塊圖轉成 SVG、撰寫 AGENTS.md 初稿；檔案由組員自己放進 repo | docs/spec.md、docs/ai-policy.md、docs/block-diagram.svg、AGENTS.md |
 | 2026-12-04 | @Brian Duan | Claude | 修改 spec 分工（v2）、撰寫本 AI 使用政策 | spec 文件 |
