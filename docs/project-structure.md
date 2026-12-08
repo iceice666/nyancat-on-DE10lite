@@ -26,7 +26,7 @@ nyancat-on-DE10lite/
 ├── quartus/             nyancat.qpf、nyancat.qsf、nyancat.sdc；建置輸出不進版控
 ├── docs/
 ├── justfile             常用指令
-└── flake.nix            模擬環境（Icarus、GTKWave、Surfer、Verilator、Python、just）；`.#spade` 另外加 Spade 工具
+└── flake.nix            開發環境（Icarus、GTKWave、Surfer、Verilator、Python、just，以及給 assembler 用的 Rust）；`.#spade` 另外加 Spade 工具
 ```
 
 `rtl/` 照 spec 的分工分資料夾：每個人只改自己那一塊，PR 一看路徑就知道是誰的範圍。組員 1 有兩個資料夾，`top/` 放把大家接起來的部分，`cpu/` 放 CPU 自己。spec 的提案是把 `clk_gen`、主記憶體、reset 產生交給組員 3，還沒經過全組同意，所以上面的目錄先不動；定案後檔案跟著搬，資料夾要不要改名到時候再定。
