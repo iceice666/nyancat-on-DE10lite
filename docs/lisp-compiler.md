@@ -26,7 +26,7 @@ spec 對 compiler 的要求只有一句：做最簡單的版本，一趟做完�
 compiler 輸出的是組合語言，所以它排在兩個工具後面：
 
 1. **assembler**：沒有它，compiler 的輸出變不成 `.hex`。組合語言的寫法（label、註解、立即值）定在 [assembler.md](assembler.md)，是提案。
-2. **SLM32 模擬器**：沒有它，編出來的程式沒有地方跑，compiler 就沒辦法測。
+2. **SLM32 模擬器**：沒有它，編出來的程式沒有地方跑，compiler 就沒辦法測。設計在 [emulator.md](emulator.md)，是提案。
 3. **Lisp compiler**。
 
 這也是 spec 的順序：compiler 屬於 X3，N4、X1、X2 的程式都只靠 assembler。先寫 compiler 的話，只能產生文字，不能驗證。

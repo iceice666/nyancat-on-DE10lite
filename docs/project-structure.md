@@ -26,12 +26,12 @@ nyancat-on-DE10lite/
 ├── quartus/             nyancat.qpf、nyancat.qsf、nyancat.sdc；建置輸出不進版控
 ├── docs/
 ├── justfile             常用指令
-└── flake.nix            開發環境（Icarus、GTKWave、Surfer、Verilator、Python、just，以及給 assembler 用的 Rust）；`.#spade` 另外加 Spade 工具
+└── flake.nix            開發環境（Icarus、GTKWave、Surfer、Verilator、Python、just，以及給 assembler、模擬器用的 Rust）；`.#spade` 另外加 Spade 工具
 ```
 
 `rtl/` 照 spec 的分工分資料夾：每個人只改自己那一塊，PR 一看路徑就知道是誰的範圍。組員 1 有兩個資料夾，`top/` 放把大家接起來的部分，`cpu/` 放 CPU 自己。spec 的提案是把 `clk_gen`、主記憶體、reset 產生交給組員 3，還沒經過全組同意，所以上面的目錄先不動；定案後檔案跟著搬，資料夾要不要改名到時候再定。
 
-assembler、Lisp compiler、OS 和各個程式的原始碼放哪裡也還沒定。
+assembler、SLM32 模擬器、Lisp compiler、OS 和各個程式的原始碼放哪裡也還沒定。
 
 ## 兩邊通用的規則
 
@@ -88,6 +88,6 @@ testbench 裡的檔案路徑（`$dumpfile`、`$fopen` 寫 `.ppm`、`$readmemh`�
 - [ ] `$readmemh` 的相對路徑：Icarus 從 repo 根目錄算；Quartus 從哪裡算（`quartus/` 還是原始檔所在的資料夾）官方文件沒寫清楚，第一次合成有初始內容的記憶體時實測。
 - [ ] Platform Designer 產生的 SDRAM 模擬模型 Icarus 能不能編：產生的模型有時是 SystemVerilog，或需要 Intel 的 `altera_mf` 模擬庫。第一次產生 SDRAM IP 時先跑 `just sim` 確認；編不過就改用手寫替身，或只在 Linux 上用 Quartus 附的 Questa 跑用到 SDRAM 的 testbench。
 - [x] `rtl/` 的子資料夾照新分工重分成 `top/`、`cpu/`、`display/`、`sdram/`、`io/`（2026-12-08）。
-- [ ] assembler、Lisp compiler、OS 和各個程式的原始碼放哪個資料夾；assembler 產生的 `.hex` 要不要進版控。
+- [ ] assembler、SLM32 模擬器、Lisp compiler、OS 和各個程式的原始碼放哪個資料夾；assembler 產生的 `.hex` 要不要進版控。
 - [ ] 頂層模組名稱暫定 `nyancat_top`（`.qsf` 的 `TOP_LEVEL_ENTITY`），改名要同時改 `.qsf`。
 - [ ] 腳位取自第三方 GitHub 上的 Terasic System Builder `.qsf` 副本，第一次上板前對照 DE10-Lite User Manual 的腳位表。

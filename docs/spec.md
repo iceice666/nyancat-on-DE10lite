@@ -6,6 +6,8 @@ Nov 21, 2026 建立 · Dec 8, 2026 改版 · [Brian Duan](https://github.com/ice
 
 **狀態（2026-12-08）**：新的功能清單還沒經過助教核准，要問助教的事列在最後的「待確認事項」。文中寫「還沒定」或 `[?]` 的地方都還沒決定，不要當成定案的規格來實作。標「提案」的地方是 Brian 在 12/8 選的做法，還沒經過全組同意，全組同意後才算定案。
 
+**變更紀錄（v13，2026-12-08）**：SLM32 模擬器的設計逐題選了做法，寫成 [emulator.md](emulator.md)，都是提案：`[opt]` 的指令預設由模擬器自己做，加一個開關讓它和 CPU 一樣觸發 UNIMPL；vblank 用指令數換算；和 CPU 比對時兩邊每條指令各印一行；畫面只存圖檔；開關和按鈕用腳本檔；比硬體嚴格的檢查；`out` 當除錯輸出；用 Rust 寫，編碼從規格檔讀；分三版做。assembler 多輸出一份給模擬器讀的對照表。
+
 **變更紀錄（v12，2026-12-08）**：assembler 的設計逐題選了做法，寫成 [assembler.md](assembler.md)，都是提案：用 Rust 重寫，執行時讀 SLM32 的規格檔當指令表；`.org`、`.word`、`.equ` 三個指示詞；所有檔案一次組成一份 `.hex`；GIF 工具改成輸出組合語言檔。SLM32 的規格檔把 `pushi` 的運算元改標 `S16`，升成 v0.2.3。
 
 **變更紀錄（v11，2026-12-08）**：把專案層面還沒定的事也逐題選了做法，寫成提案：主記憶體、`clk_gen`、reset 產生交給組員 3；12/15 檢查點、12/22 完成核心；寫一個電腦上跑的 SLM32 模擬器，由組員 1 負責；電腦上跑的工具可以用 AI 寫，SLM32 上跑的程式自己寫；效能提升的 bonus 用「軟體模擬的指令改成硬體做」；降低資源的 bonus 不排專門的工作，只訂打 tag 的規則。reset 後的狀態和 `in`、`out` 寫進 SLM32 的規格檔，升成 v0.2.2。
@@ -19,6 +21,7 @@ Nov 21, 2026 建立 · Dec 8, 2026 改版 · [Brian Duan](https://github.com/ice
 - [介面關係圖與接線表](interfaces.md)：每一條線的名稱、寬度、方向
 - [SLM32 v0.2.3](slm32-v0.2.3.txt)：指令集的正式定義
 - [Assembler 設計](assembler.md)：組合語言的寫法、指示詞、怎麼產生 `.hex`（提案）
+- [SLM32 模擬器設計](emulator.md)：模擬到多細、和 CPU 怎麼比對、畫面和按鈕怎麼進出（提案）
 - [AI 使用政策](ai-policy.md)：AI 可以用在哪裡、怎麼記錄
 - [專案結構與工具流程](project-structure.md)：目錄和指令
 - [proposal.pdf](proposal.pdf)：12/8 的提案簡報，內容是改版前的設計
@@ -193,8 +196,8 @@ Lisp compiler 排在 X3，所以 N4、X1、X2 的程式要能只靠 assembler �
 
 | 工具 | 負責 | 說明 |
 | --- | --- | --- |
-| assembler | 組員 1 | 用 Rust 重寫（提案）：執行時讀 SLM32 的規格檔當指令表，把多個組合語言檔一次組成一份 Quartus 和 Icarus 都能讀的 `.hex`。舊的 [turing-complete-assembler](https://github.com/iceice666/turing-complete-assembler) 讀過之後只沿用「掃兩遍」的做法，程式幾乎都要重寫。設計見 [assembler.md](assembler.md) |
-| SLM32 模擬器（提案） | 組員 1 | 在電腦上跑的普通程式，不是 Verilog。讀 assembler 產生的同一份 `.hex`，一條一條執行指令，把 frame buffer 存成圖檔。不管時脈和 TOS cache，只管每條指令做完的結果 |
+| assembler | 組員 1 | 用 Rust 重寫（提案）：執行時讀 SLM32 的規格檔當指令表，把多個組合語言檔一次組成一份 Quartus 和 Icarus 都能讀的 `.hex`。舊的 [turing-complete-assembler](https://github.com/iceice666/turing-complete-assembler) 讀過之後只沿用「掃兩遍」的做法，程式幾乎都要重寫。另外輸出一份給模擬器讀的對照表。設計見 [assembler.md](assembler.md) |
+| SLM32 模擬器（提案） | 組員 1 | 在電腦上跑的普通程式，不是 Verilog。讀 assembler 產生的同一份 `.hex`，一條一條執行指令，把 frame buffer 存成圖檔。不管時脈和 TOS cache，只管每條指令做完的結果。用 Rust 寫，分三版做。設計見 [emulator.md](emulator.md) |
 | Lisp compiler（X3） | 組員 1 | 做最簡單的版本（提案）：一趟做完，不做最佳化；每一種 Lisp 寫法對應一段固定的堆疊機指令；輸出組合語言，再交給 assembler |
 | GIF 轉 `.hex` 工具 | 還沒定 | 沿用舊版的工具，改成產生程式要用的圖塊資料。提案是輸出組合語言檔（label、`.word`、`.equ`），和程式一起交給 assembler，見 [assembler.md](assembler.md) |
 | Bad Apple 壓縮工具（X2） | 組員 3 | 把影片轉成放進 SDRAM 的資料 |
@@ -485,6 +488,7 @@ Brian 的提案，要全組同意（每一題的理由見 [interfaces.md](interf
 - [ ] 電腦上跑的工具可以用 AI 寫，SLM32 上跑的程式自己寫；同意後要更新 [ai-policy.md](ai-policy.md) 和 `AGENTS.md`
 - [ ] Lisp compiler 做最簡單的版本，用 AI 寫
 - [ ] assembler 的設計（見 [assembler.md](assembler.md)）：用 Rust 寫，預設開發環境加 Rust；GIF 工具改成輸出組合語言檔；label 用程式的名字當前綴；SLM32 規格檔 v0.2.3 把 `pushi` 改標 `S16`
+- [ ] 模擬器的設計（見 [emulator.md](emulator.md)）：`[opt]` 的指令預設由模擬器自己做，另有開關；vblank 用指令數換算；畫面只存圖檔；開關和按鈕用腳本檔；比硬體嚴格的檢查；`out` 當除錯輸出；用 Rust 寫；assembler 多輸出一份對照表
 - [ ] 效能提升的 bonus：把一條軟體模擬的指令改成硬體做
 - [ ] 降低資源的 bonus：不排專門的工作，只訂「改小之前先打 tag、留報告」的規則
 
@@ -513,4 +517,4 @@ Brian 的提案，要全組同意（每一題的理由見 [interfaces.md](interf
 
 ---
 
-本檔 v9–v12 由 Claude 依 2026-12-08 與 Brian Duan 的討論整理。
+本檔 v9–v13 由 Claude 依 2026-12-08 與 Brian Duan 的討論整理。

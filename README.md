@@ -109,6 +109,7 @@ assembler、OS 和程式要放哪裡還沒定。每個資料夾放什麼、檔�
 | [docs/interfaces.md](docs/interfaces.md) | 介面關係圖、每一條線的名稱、寬度和方向 |
 | [docs/slm32-v0.2.3.txt](docs/slm32-v0.2.3.txt) | SLM32 指令集的正式定義 |
 | [docs/assembler.md](docs/assembler.md) | assembler 的設計（提案）：組合語言的寫法、指示詞、怎麼產生 `.hex` |
+| [docs/emulator.md](docs/emulator.md) | SLM32 模擬器的設計（提案）：模擬到多細、和 CPU 怎麼比對、畫面和按鈕怎麼進出 |
 | [docs/project-structure.md](docs/project-structure.md) | 目錄、工具流程、指令 |
 | [docs/ai-policy.md](docs/ai-policy.md) | AI 使用政策與使用紀錄 |
 | [docs/proposal.pdf](docs/proposal.pdf) | 12/8 提案簡報，內容是改版前的設計 |
