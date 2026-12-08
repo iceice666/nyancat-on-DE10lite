@@ -26,7 +26,7 @@
 | N4 | 核心 | 彩虹貓程式：在 CPU 上跑，畫出會動的彩虹貓 |
 | X1 | 延伸 1 | vblank 中斷 + 搶占式多工：最多 4 個 task，各有自己的畫面，用 2 個開關選要看哪個 |
 | X2 | 延伸 2 | Bad Apple：影格存在 SDRAM，由程式讀出來播放 |
-| X3 | 延伸 3 | Lisp compiler + TinyLM |
+| X3 | 延伸 3 | TinyLM：用 Lisp 寫的很小的語言模型 |
 
 驗收條件見 [spec 的功能清單](docs/spec.md#功能清單)。
 

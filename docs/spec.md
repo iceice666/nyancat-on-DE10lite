@@ -6,6 +6,8 @@ Nov 21, 2026 建立 · Dec 8, 2026 改版 · [Brian Duan](https://github.com/ice
 
 **狀態（2026-12-08）**：新的功能清單還沒經過助教核准，要問助教的事列在最後的「待確認事項」。文中寫「還沒定」或 `[?]` 的地方都還沒決定，不要當成定案的規格來實作。標「提案」的地方是 Brian 在 12/8 選的做法，還沒經過全組同意，全組同意後才算定案。
 
+**變更紀錄（v15，2026-12-09）**：把 SLM32 規格檔沒寫清楚的地方逐題選了做法，升成 v0.2.4，都是提案：`SP` 指下一個空格；`FP` = 0 代表沒有 frame，`ret` 這時觸發 BAD_FRAME；`ldarg`、`starg` 每次讀 `argc` 來檢查，之後再改成 CPU 自己記一份；不認得的 opcode 一律 UNIMPL；`ldenv`、`stenv`、`makeclosure` 硬體只檢查 tag；位元組順序是小端；stack 滿了硬體不擋，由 OS 放哨兵。見「SLM32 為這個專題補的部分」。CPU 的指令分兩批做：12/15 前做完組合語言用得到的，12/22 前補完 heap 和 closure 的 18 條，見「時程與里程碑」。12/22 之後所有人新寫的程式都用 Lisp，Lisp compiler 從 X3 提早到 12/22 前要能用，X3 改成只有 TinyLM；彩虹貓和在 trap 裡執行的程式留在組合語言，見「功能清單」。介面多一條「已停機」的線：CPU 停機時 `io_periph` 點亮一顆固定的 LED，見 [interfaces.md](interfaces.md) 的 P16。
+
 **變更紀錄（v14，2026-12-08）**：Lisp compiler 從「一趟做完、不做最佳化」改成「先建 AST，再跑 pass」，都是提案：算術最佳化用 egg，規定最佳化前後 trap 行為不變；tail call 用另一個 pass 標出來，自己呼叫自己編成 `starg` 加 `jmp`，其他的輸出 `tailcall`、`tailcallc`（min 版 CPU 上由 OS 的 UNIMPL handler 做）；compiler 用 Rust 寫；closure 和外層要共用可以改的狀態時，用明確的 `ref`；`lambda` 可以呼叫自己，寫法用 named let。設計見 [lisp-compiler.md](lisp-compiler.md)。
 
 **變更紀錄（v13，2026-12-08）**：SLM32 模擬器的設計逐題選了做法，寫成 [emulator.md](emulator.md)，都是提案：`[opt]` 的指令預設由模擬器自己做，加一個開關讓它和 CPU 一樣觸發 UNIMPL；vblank 用指令數換算；和 CPU 比對時兩邊每條指令各印一行；畫面只存圖檔；開關和按鈕用腳本檔；比硬體嚴格的檢查；`out` 當除錯輸出；用 Rust 寫，編碼從規格檔讀；分三版做。assembler 多輸出一份給模擬器讀的對照表。
@@ -53,11 +55,18 @@ Nov 21, 2026 建立 · Dec 8, 2026 改版 · [Brian Duan](https://github.com/ice
 | N4 | 核心 | 彩虹貓程式：在 CPU 上跑，畫出會動的彩虹貓 | 貓的動畫連續播放 |
 | X1 | 延伸 1 | vblank 中斷 + 搶占式多工：最多 4 個 task，每個 task 有自己的 ping-pong frame buffer，用 2 個開關選要看哪個 | 切換後看到不同 task 的畫面；切回來時，背景 task 的動畫已經往前走 |
 | X2 | 延伸 2 | Bad Apple：影格存在 SDRAM，由程式讀出來播放 | 影片連續播放；解析度和 fps 還沒定 |
-| X3 | 延伸 3 | Lisp compiler + TinyLM：用 Lisp 寫程式，跑一個很小的語言模型，把產生的文字顯示在畫面上 | 能產生並顯示文字；模型大小和速度還沒定 |
+| X3 | 延伸 3 | TinyLM：用 Lisp 寫的很小的語言模型，把產生的文字顯示在畫面上 | 能產生並顯示文字；模型大小和速度還沒定 |
 
 只做到核心，就已經是「自己的 CPU 跑自己的程式畫出彩虹貓」。做到 X1，就有真正的 OS 多工。
 
-Lisp compiler 排在 X3，所以 N4、X1、X2 的程式要能只靠 assembler 寫出來。
+程式用什麼語言寫（提案，2026-12-09，待全組同意）：
+
+- **12/22 之後，所有人新寫的程式都用 Lisp**。Bad Apple 播放程式和 TinyLM 都是。所以 Lisp compiler 不再排在最後，12/22 前就要能用；v14 以前寫的是「compiler 排在 X3，N4、X1、X2 只靠 assembler」。
+- **12/22 前上板的程式用組合語言**：彩虹貓（N4）和 N3 的 I/O 程式。核心不靠 Lisp compiler 這一點沒有變。
+- **在 trap 裡執行的程式一律用組合語言**，不管哪一天寫：trap 的進出、切換 task、GC、UNIMPL 的 handler，還有在 vblank 中斷裡讀按鈕的程式。理由有兩個。在 trap 裡再觸發一次 trap，CPU 會 HALT，而 Lisp 程式隨時可能觸發（配置記憶體會遇到 heap 滿，`tailcall` 和乘除法在 min 版是 UNIMPL）。切換 task 要換掉整個 stack，Lisp 函式自己的 frame 就在那個 stack 上，寫不出來。
+- 好處：12/22 之後全組用同一種語言，「自己的 CPU 跑自己的 Lisp」在 demo 上看得到的部分變多。
+- 代價：四個人的進度都靠 compiler，它有 bug 時全組一起被卡住；其他三位要學這個 Lisp 的寫法；Lisp 程式比手寫的組合語言慢，Bad Apple 的 fps 會受影響；FIXNUM 只有 29 位元，Lisp 程式不能直接拿一個完整的 32 位元的字（8 個像素），要拆成兩個 16 位元來讀寫，寫法見 [lisp-compiler.md](lisp-compiler.md) 的「32 位元的字」（提案）。
+- 沒選的做法：只有組員 1 的程式用 Lisp，其他人自己選。compiler 出問題時不會卡住別人，但專題裡會有兩種語言寫的程式。
 
 ## 使用的 I/O
 
@@ -142,15 +151,6 @@ Lisp compiler 排在 X3，所以 N4、X1、X2 的程式要能只靠 assembler �
 
 1. **`pushi` 的運算元改標 `S16`**：`pushi` 的立即值本來就是有號數，原本標的 `U16` 只表示寬度。assembler 把規格檔當指令表讀，改標之後才分得出 `pushi -1` 合法、`jmp -4` 不合法。只改標示，CPU 不受影響。理由見 [assembler.md](assembler.md)。
 
-設計代價（Q&A 要能講）：
-
-- GC 執行超過一張畫面的時間（約 16.8 ms）時，這段時間不會切換 task，畫面會停住一下。允許在 GC 中被中斷就要保存兩份 `EPC`、`CAUSE`，trap 機制會複雜很多，所以不做。
-- 切換 task 時要用 `wrreg sp` 換掉整個 stack。換之前，TOS cache 裡的值要先寫回記憶體，否則新 task 會看到舊 task 的 stack 頂端。這件事由硬體在 `wrreg sp` 裡自動處理，代價是 `wrreg sp` 多 1～2 個 FSM state。testbench 要專門測這一點。
-- `jmp`、`call`、`pushraw`、`load_abs`、`store_abs` 的立即值只有 16 位元。程式碼要放在前 64 KB。所以 I/O 暫存器排在前 64 KB 的最後一小段，一條 `load_abs` 或 `store_abs` 就碰得到；frame buffer 和 SDRAM 在 64 KB 以上，程式要先把位址放上 stack。
-
-### 跨人的介面
-
-依提案，CPU 只接 `bus_decoder` 和中斷的兩條線，其他對象都接在解碼器後面。訊號的細節見 [interfaces.md](interfaces.md)。
 下面七點是 v0.2.4 加的（2026-12-09），是提案，還沒經過全組同意。它們補的是規格檔原本沒寫清楚的地方；CPU 和模擬器要做得一模一樣，所以每一點都要有確定的答案：
 
 1. **`SP` 指下一個空格**：push 是「寫在 `SP`，然後 `SP` 加 4」，stack 最上面的值在 `SP − 4`。reset 值 `0x0001_0000` 就是第一個值的位置；stack 的範圍是「底到 `SP`，不含 `SP`」，GC 照這個範圍掃；`call` 時新的 `FP` 就是當時的 `SP`。`rdreg sp` 讀到的是這條指令執行前的 `SP`。沒選的做法是 `SP` 指最上面的值：比較直覺，但 `0x0001_0000` 那格永遠空著，範圍的兩端都要加 4。CPU 內部有 TOS cache，用哪種指法都可以，只要 `rdreg sp`、`wrreg sp` 給出約定的值。
@@ -163,6 +163,15 @@ Lisp compiler 排在 X3，所以 N4、X1、X2 的程式要能只靠 assembler �
 
 stack 滿了硬體不擋（提案）：CPU 不知道每個 task 的 stack 到哪裡為止，push 太多會寫進相鄰的記憶體。做法是 OS 在每段 stack 的頂端放一格固定的值（哨兵），每次切換 task 時檢查它還在不在，不在就結束那個 task；記憶體排成每個 task 的 stack 上面接它自己的 heap，先被蓋掉的就是它自己的資料。代價是最晚要到下一次切換才發現。沒選的做法是加一個「stack 上限」的系統暫存器，硬體每次 push 都比：錯誤當場抓到，但要改指令集、多一個比較器，handler 開始執行時 stack 還是滿的。核心只有一支程式，X1 多工才需要這個。
 
+設計代價（Q&A 要能講）：
+
+- GC 執行超過一張畫面的時間（約 16.8 ms）時，這段時間不會切換 task，畫面會停住一下。允許在 GC 中被中斷就要保存兩份 `EPC`、`CAUSE`，trap 機制會複雜很多，所以不做。
+- 切換 task 時要用 `wrreg sp` 換掉整個 stack。換之前，TOS cache 裡的值要先寫回記憶體，否則新 task 會看到舊 task 的 stack 頂端。這件事由硬體在 `wrreg sp` 裡自動處理，代價是 `wrreg sp` 多 1～2 個 FSM state。testbench 要專門測這一點。
+- `jmp`、`call`、`pushraw`、`load_abs`、`store_abs` 的立即值只有 16 位元。程式碼要放在前 64 KB。所以 I/O 暫存器排在前 64 KB 的最後一小段，一條 `load_abs` 或 `store_abs` 就碰得到；frame buffer 和 SDRAM 在 64 KB 以上，程式要先把位址放上 stack。
+
+### 跨人的介面
+
+依提案，CPU 只接 `bus_decoder` 和中斷的兩條線，其他對象都接在解碼器後面。訊號的細節見 [interfaces.md](interfaces.md)。
 
 - **CPU ↔ 組員 4（`bus_decoder`）**：整組匯流排：位址、寫入資料、讀寫請求、讀回資料、「等一下」。
 - **CPU ↔ 組員 4（`io_periph`）**：「vblank 待處理」、「CPU 已接受，請清除」兩條訊號。待處理位元屬於周邊，要不要接受（IE、`in_trap`）屬於 CPU。兩條同一拍來時，待處理位元留著（提案）。
@@ -199,13 +208,13 @@ stack 滿了硬體不擋（提案）：CPU 不知道每個 task 的 stack 到哪
 
 ### 程式
 
-| 程式 | 層級 | 負責 | 說明 |
-| --- | --- | --- | --- |
-| 彩虹貓 | N4 | 組員 2 | 畫出會動的彩虹貓。圖塊資料由 GIF 轉 `.hex` 工具產生 |
-| OS 核心：排程器、GC | X1 | 組員 1 | 見上一節 |
-| OS 的 I/O 程式 | N3、X1 | 組員 4 | 讀按鈕、七段的二進位轉十進位、切換顯示的 task |
-| Bad Apple 播放程式 | X2 | 組員 3 | 從 SDRAM 讀影格畫到 frame buffer。解析度、fps、壓縮方式還沒定 |
-| TinyLM | X3 | 組員 2 | 很小的語言模型，權重放 SDRAM，把產生的文字畫到畫面上。模型大小還沒定 |
+| 程式 | 層級 | 負責 | 語言（提案） | 說明 |
+| --- | --- | --- | --- | --- |
+| 彩虹貓 | N4 | 組員 2 | 組合語言 | 畫出會動的彩虹貓。圖塊資料由 GIF 轉 `.hex` 工具產生 |
+| OS 核心：排程器、GC | X1 | 組員 1 | 組合語言 | 見上一節。在 trap 裡執行，不能用 Lisp |
+| OS 的 I/O 程式 | N3、X1 | 組員 4 | 組合語言 | 讀按鈕、七段的二進位轉十進位、切換顯示的 task。N3 的部分在 12/22 前寫；在 vblank 中斷裡執行的部分不能用 Lisp |
+| Bad Apple 播放程式 | X2 | 組員 3 | Lisp | 從 SDRAM 讀影格畫到 frame buffer。解析度、fps、壓縮方式還沒定 |
+| TinyLM | X3 | 組員 2 | Lisp | 很小的語言模型，權重放 SDRAM，把產生的文字畫到畫面上。模型大小還沒定 |
 
 ### 工具
 
@@ -213,7 +222,7 @@ stack 滿了硬體不擋（提案）：CPU 不知道每個 task 的 stack 到哪
 | --- | --- | --- |
 | assembler | 組員 1 | 用 Rust 重寫（提案）：執行時讀 SLM32 的規格檔當指令表，把多個組合語言檔一次組成一份 Quartus 和 Icarus 都能讀的 `.hex`。舊的 [turing-complete-assembler](https://github.com/iceice666/turing-complete-assembler) 讀過之後只沿用「掃兩遍」的做法，程式幾乎都要重寫。另外輸出一份給模擬器讀的對照表。設計見 [assembler.md](assembler.md) |
 | SLM32 模擬器（提案） | 組員 1 | 在電腦上跑的普通程式，不是 Verilog。讀 assembler 產生的同一份 `.hex`，一條一條執行指令，把 frame buffer 存成圖檔。不管時脈和 TOS cache，只管每條指令做完的結果。用 Rust 寫，分三版做。設計見 [emulator.md](emulator.md) |
-| Lisp compiler（X3） | 組員 1 | 提案：用 Rust 寫；先建 AST，再跑幾個 pass 做最佳化（算術用 egg，tail call 另一個 pass），最佳化不能改變程式會不會觸發 trap；每一種 Lisp 寫法對應一段固定的堆疊機指令；輸出組合語言，再交給 assembler。設計見 [lisp-compiler.md](lisp-compiler.md) |
+| Lisp compiler | 組員 1 | 12/22 前要能用，之後所有人新寫的程式都靠它（提案）。用 Rust 寫；先建 AST，再跑幾個 pass 做最佳化（算術用 egg，tail call 另一個 pass），最佳化不能改變程式會不會觸發 trap；每一種 Lisp 寫法對應一段固定的堆疊機指令；輸出組合語言，再交給 assembler。設計見 [lisp-compiler.md](lisp-compiler.md) |
 | GIF 轉 `.hex` 工具 | 還沒定 | 沿用舊版的工具，改成產生程式要用的圖塊資料。提案是輸出組合語言檔（label、`.word`、`.equ`），和程式一起交給 assembler，見 [assembler.md](assembler.md) |
 | Bad Apple 壓縮工具（X2） | 組員 3 | 把影片轉成放進 SDRAM 的資料 |
 
@@ -235,7 +244,7 @@ stack 滿了硬體不擋（提案）：CPU 不知道每個 task 的 stack 到哪
 
 理由：Q&A 問的是設計取捨，取捨在硬體和跑在硬體上的程式裡；工具只是把東西搬上去的手段，和 GIF 腳本是同一個道理。assembler 和模擬器是全組都在等的東西，要最快到位。沒選的兩個做法：全部自己寫，組員 1 的工作量做不完；全部可以用 AI 寫，OS 的排程和 task 切換是 Q&A 會追問的題目，不是自己寫的最容易答不出來。
 
-Lisp compiler 雖然是工具，「Lisp 怎麼變成堆疊機指令」Q&A 可能會問，負責人要讀懂到能自己講。
+Lisp compiler 雖然是工具，「Lisp 怎麼變成堆疊機指令」Q&A 可能會問，負責人要讀懂到能自己講。用 Lisp 寫的程式（Bad Apple 播放程式、TinyLM）是在 SLM32 上跑的程式，和組合語言寫的一樣由負責人自己寫。
 
 這是全組的約定。全組同意並更新 [ai-policy.md](ai-policy.md) 之前，照現在的政策：這些軟體都先不用 AI 寫。
 
@@ -396,8 +405,8 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 2. CPU + I/O：指令測試程式在板子上跑，結果顯示在七段或 LED。
 3. 彩虹貓程式。到這裡核心 N1–N4 完成。
 4. vblank 中斷和多工（X1）。
-5. SDRAM 自我測試，然後 Bad Apple（X2）。
-6. Lisp compiler 和 TinyLM（X3）。
+5. SDRAM 自我測試，然後 Bad Apple（X2）。播放程式用 Lisp 寫，這是第一支上板的 Lisp 程式（提案）。
+6. TinyLM（X3）。
 
 上板除錯用 Quartus 的 Signal Tap 看內部訊號。
 
@@ -430,8 +439,8 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 | 日期 | 事項 |
 | --- | --- |
 | 12/8 | 提案（已完成），之後改版 |
-| 12/15（二） | 檢查點（提案）：每個模組通過自己的 testbench；assembler 能產生 `.hex`。到這裡大家還不用互相等 |
-| 12/22（二） | 核心完成（提案）：模組接起來，彩虹貓上板。效能提升 bonus 的 v1 打 tag |
+| 12/15（二） | 檢查點（提案）：每個模組通過自己的 testbench，CPU 做完第一批指令（見下）；assembler 能產生 `.hex`。到這裡大家還不用互相等 |
+| 12/22（二） | 核心完成（提案）：CPU 補完第二批指令，min profile 全部做完；模組接起來，彩虹貓上板；Lisp compiler 能用，編出來的程式在模擬器上跑得對。效能提升 bonus 的 v1 打 tag |
 | 12/22 之後 | 延伸功能 X1 → X2 → X3、報告、簡報、排練。細分的日期還沒排 |
 | 12/25、1/1 | 放假 |
 | 1/5（二） | 期末報告與 demo |
@@ -439,6 +448,13 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 做的順序照分層承諾：核心 N1–N4 → X1 → X2 → X3。第一階段的終點是「彩虹貓在 VGA 上動起來」。進度落後時不往下一層做，停在已經完成的那一層，把它修穩。
 
 核心訂在 12/22 而不是 12/29，是因為整合通常比預期久：訂 12/22 晚一週還有救，訂 12/29 晚一週就是 demo 當天核心還沒好；而且延伸功能才是回應助教意見的部分，要留時間給它。代價是 CPU 的 FSM 和 assembler 要在一週內寫完。
+
+CPU 的指令分兩批做（提案，2026-12-09）：
+
+- **第一批，12/15 前**：組合語言程式用得到的全部。包括 stack 和常數、raw 和 FIXNUM 的算術、tag 的操作、跳躍、`call` 和 `ret`、讀寫記憶體、frame 和全域變數、系統暫存器、trap 和中斷。彩虹貓只需要這一批。
+- **第二批，12/22 前**：只有 Lisp 程式會用的 18 條。配置和讀寫 heap 的 `cons`、`car`、`cdr`、`rplaca`、`rplacd`、`alloc`、`allocv`、`objref`、`objset`、`objlen`、`objtype`；closure 和環境的 `makeenv`、`makeclosure`、`closureenv`、`closurecode`、`ldenv`、`stenv`、`callc`。
+
+第二批做好之前，這些指令觸發 UNIMPL。規格檔 v0.2.4 規定沒實作的 opcode 一律 UNIMPL，所以分批不用多寫任何硬體。分批的理由：第二批是 FSM 裡步驟最多的指令（要比 heap 上限、要讀 header、出錯時不能留下任何效果），但彩虹貓用不到；先做第一批，寫程式的人和整合就不用等它們。N1 的驗收條件不變，12/22 還是 min profile 全部做完。代價是 12/15 到 12/22 這一週同時有第二批指令和整合上板兩件事，第二批落後時會擠到彩虹貓上板。
 
 CPU 完成之前，寫程式的人用電腦上的 SLM32 模擬器開發和測試（提案，見「工具」）。
 
@@ -456,6 +472,7 @@ CPU 完成之前，寫程式的人用電腦上的 SLM32 模擬器開發和測試
 | 範圍太大，1/5 前做不完 | 延伸功能沒做完 | 分層承諾：核心 N1–N4 不靠 SDRAM、不靠中斷、不靠 Lisp compiler；延伸依順序做，做不完就停在上一層 |
 | 助教不接受新的功能清單 | 要再改一次 | 盡快拿這份 spec 問助教；核准前先做新舊設計都用得到的部分（`vga_timing`） |
 | CPU 進度落後，全組被卡住 | 其他人的程式沒有地方跑 | 寫程式的人用 SLM32 模擬器開發，只等 assembler，不等 CPU；12/15 的檢查點只看各模組自己的 testbench；核心訂在 12/22，晚一週還有緩衝（都是提案） |
+| Lisp compiler 來不及，或編出錯的程式 | 12/22 之後所有人的新程式都被卡住 | compiler 先用測試程式在模擬器上驗證；它輸出的是組合語言，被卡住的那支程式可以先改用手寫的組合語言（提案） |
 | 模擬器和 CPU 的行為不一樣 | 程式在模擬器上對，上板卻錯 | 以 SLM32 的規格檔為準；同一支指令測試程式兩邊都跑，結果不同就查 |
 | 每個 task 分到的 CPU 時間太少 | 動畫的 fps 很低 | 一次寫 8 個像素（提案），整張重畫只要 2,400 次寫入。實際的 fps 要等 CPU 每條指令幾拍確定後才能估 |
 | GC 執行超過一張畫面 | 畫面停住一下 | 接受這個代價；每個 task 只掃自己的 heap，時間比較短 |
@@ -488,32 +505,33 @@ Brian 的提案，要全組同意（每一題的理由見 [interfaces.md](interf
 - [ ] 程式讀寫的暫存器都放在 `io_periph`
 - [ ] `bus_decoder` 由組員 4 做
 - [ ] reset 是第 0 號進入點；`TVEC` = 0；`SP` 的 reset 值
+- [ ] SLM32 規格檔 v0.2.4 補的七點（見「SLM32 為這個專題補的部分」）：`SP` 指下一個空格；`FP` = 0 代表沒有 frame；`ldarg`、`starg` 每次讀 `argc`；不認得的 opcode 一律 UNIMPL；其他沒寫到的錯誤情況；`ldenv` 這類只檢查 tag；位元組順序是小端
+- [ ] stack 滿了硬體不擋，OS 放哨兵
 - [ ] `KEY0` 是硬體 reset
 - [ ] `in`、`out` 當成 UNIMPL
 - [ ] 每個七段一個暫存器
 - [ ] 一組固定的 16 色調色盤
 - [ ] vblank 脈波和「已接受中斷」同一拍來時，待處理位元留著
 - [ ] SDRAM 一次 load 讀 32 位元
+- [ ] CPU 多一條「已停機」的線到 `io_periph`，點亮一顆固定的 LED（[interfaces.md](interfaces.md) 的 P16）
 
 專案層面的提案，也要全組同意（理由寫在各節）：
 
 - [ ] 主記憶體、`clk_gen`、reset 產生交給組員 3（見「分工」）
-- [ ] 12/15 檢查點、12/22 完成核心（見「時程與里程碑」）
+- [ ] 12/15 檢查點、12/22 完成核心；CPU 的指令分兩批，12/15 第一批、12/22 第二批（見「時程與里程碑」）
 - [ ] 寫一個電腦上跑的 SLM32 模擬器，由組員 1 負責（見「工具」）
 - [ ] 電腦上跑的工具可以用 AI 寫，SLM32 上跑的程式自己寫；同意後要更新 [ai-policy.md](ai-policy.md) 和 `AGENTS.md`
+- [ ] 12/22 之後所有人新寫的程式都用 Lisp；彩虹貓和在 trap 裡執行的程式用組合語言；Lisp compiler 12/22 前要能用（見「功能清單」下面的說明）
 - [ ] Lisp compiler 用 AI 寫；設計見 [lisp-compiler.md](lisp-compiler.md)：先建 AST 再跑 pass，最佳化不改變 trap 行為，用 Rust 寫
 - [ ] assembler 的設計（見 [assembler.md](assembler.md)）：用 Rust 寫，預設開發環境加 Rust；GIF 工具改成輸出組合語言檔；label 用程式的名字當前綴；SLM32 規格檔 v0.2.3 把 `pushi` 改標 `S16`
 - [ ] 模擬器的設計（見 [emulator.md](emulator.md)）：`[opt]` 的指令預設由模擬器自己做，另有開關；vblank 用指令數換算；畫面只存圖檔；開關和按鈕用腳本檔；比硬體嚴格的檢查；`out` 當除錯輸出；用 Rust 寫；assembler 多輸出一份對照表
 - [ ] 效能提升的 bonus：把一條軟體模擬的指令改成硬體做
-- [ ] SLM32 規格檔 v0.2.4 補的七點（見「SLM32 為這個專題補的部分」）：`SP` 指下一個空格；`FP` = 0 代表沒有 frame；`ldarg`、`starg` 每次讀 `argc`；不認得的 opcode 一律 UNIMPL；其他沒寫到的錯誤情況；`ldenv` 這類只檢查 tag；位元組順序是小端
-- [ ] stack 滿了硬體不擋，OS 放哨兵
 - [ ] 降低資源的 bonus：不排專門的工作，只訂「改小之前先打 tag、留報告」的規則
 
 全組要決定的事：
 
 - [ ] 組員姓名與角色對應（組員 2–4）
 - [ ] 速度預算：4 個 task 共用 CPU，每個 task 能有幾 fps
-- [ ] CPU 多一條「已停機」的線到 `io_periph`，點亮一顆固定的 LED（[interfaces.md](interfaces.md) 的 P16）
 - [ ] 開機時怎麼把資料放進 SDRAM
 - [ ] SDRAM 用什麼時脈
 - [ ] Bad Apple 的解析度、fps 和壓縮方式
@@ -535,4 +553,4 @@ Brian 的提案，要全組同意（每一題的理由見 [interfaces.md](interf
 
 ---
 
-本檔 v9–v13 由 Claude 依 2026-12-08 與 Brian Duan 的討論整理。
+本檔 v9–v15 由 Claude 依 2026-12-08、12-09 與 Brian Duan 的討論整理。

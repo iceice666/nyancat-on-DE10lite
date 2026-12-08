@@ -10,7 +10,7 @@ Dec 8, 2026 · [Brian Duan](https://github.com/iceice666)
 
 輸入是一個或多個組合語言檔，加上 SLM32 的規格檔。輸出是一份 `$readmemh` 讀得懂的 `.hex`，當主記憶體的初始內容；另外有一份給模擬器讀的對照表（提案，見「輸出」）。
 
-spec 把 assembler 放在所有程式的前面：N4、X1、X2 的程式都只靠它寫出來，Lisp compiler 的輸出也要交給它。12/15 的檢查點（提案）要求它能產生 `.hex`。
+spec 把 assembler 放在所有程式的前面：彩虹貓和 OS 核心是手寫的組合語言，Lisp compiler 的輸出也要交給它（spec v15 的提案是 12/22 之後新寫的程式都用 Lisp）。12/15 的檢查點（提案）要求它能產生 `.hex`。
 
 | 做 | 不做（第一版） |
 | --- | --- |
@@ -123,7 +123,7 @@ label 和 `.equ` 的名字只能用英文字母、數字、`_`、`.`，而且不
 
 這條規則和 Lisp compiler 有關。Lisp 的名字常有 `-`、`?`、`!`（`make-adder`、`empty?`），compiler 把函式名字變成 label 時要自己換成可以用的字元。
 
-為什麼不乾脆讓 assembler 收這些字元：收了 `-` 之後，`IO_BASE-4` 會被當成一個名字，assembler 以後就不能再加算式。assembler 在 N4、X1、X2 都是手寫程式在用，compiler 排在最後的 X3，所以讓 compiler 多做一點，把彈性留給手寫的人。
+為什麼不乾脆讓 assembler 收這些字元：收了 `-` 之後，`IO_BASE-4` 會被當成一個名字，assembler 以後就不能再加算式。彩虹貓和 OS 核心都是手寫的組合語言，所以讓 compiler 多做一點，把彈性留給手寫的人。
 
 現在一樣不做算式，只是不把路堵死。
 
