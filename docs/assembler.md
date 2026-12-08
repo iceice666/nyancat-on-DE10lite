@@ -298,11 +298,11 @@ compiler 另外可以用到的：註解是 `;`；需要放資料時有 `.word`�
 - [ ] label 的前綴用什麼（每支程式一個固定的名字）
 - [ ] 預設開發環境加 Rust
 - [ ] SLM32 規格檔 v0.2.3（`pushi` 改標 `S16`）
-- [ ] assembler 產生的 `.hex` 要不要進版控（[project-structure.md](project-structure.md) 的待確認）
+- [x] assembler 產生的 `.hex` 不進版控，放 `build/hex/`，由 `just` 現場產生（2026-12-09，提案，見 [project-structure.md](project-structure.md)）
 
 負責人決定：
 
-- [ ] 原始碼放哪個資料夾（[project-structure.md](project-structure.md) 寫著還沒定）
+- [x] 原始碼放 `tools/` 的 Cargo workspace，讀規格檔的程式是共用的 crate；測試放 `tests/`，不寫在 `src/` 裡（2026-12-09，提案，見 [project-structure.md](project-structure.md)）
 - [ ] 對照表的確切格式。它要在模擬器的第二版之前做好（見 [emulator.md](emulator.md)）
 - [ ] 指令列的參數：輸出檔名怎麼給、規格檔的路徑怎麼給
 - [ ] 用名字的運算元能不能直接寫數字。例如 `user` 是 128，之後的編號沒有名字，`trap 129` 要不要收

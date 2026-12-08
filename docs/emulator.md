@@ -310,7 +310,7 @@ frame buffer 的行為照 spec：寫入一律進「目前 task」（`0xFF40`）�
 
 負責人決定：
 
-- [ ] 原始碼放哪個資料夾（[project-structure.md](project-structure.md) 寫著還沒定）
+- [x] 原始碼放 `tools/` 的 Cargo workspace，和 assembler 共用讀規格檔的 crate；測試放 `tests/`，不寫在 `src/` 裡（2026-12-09，提案，見 [project-structure.md](project-structure.md)）
 - [ ] 每條指令那一行紀錄的欄位和排版；最後的狀態印哪些東西、stack 印多深
 - [ ] 腳本檔和設定檔的格式
 - [ ] 指令列的參數

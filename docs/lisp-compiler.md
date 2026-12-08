@@ -621,7 +621,7 @@ fact_L2:
 - [x] `lambda` 呼叫自己的寫法用 named let；`(fn 名字 (參數) ...)` 之後需要再加（12/8，提案）
 - [x] compiler 用 Rust 寫：egg 是 Rust 的函式庫，也可以和 assembler 共用讀規格檔的程式（12/8，提案）
 - [ ] `fxmul`、`fxdiv`、`fxmod` 的成本設多少（等模擬器能量）
-- [ ] 原始碼放哪個資料夾（[project-structure.md](project-structure.md) 寫著還沒定）
+- [x] 原始碼放 `tools/` 的 Cargo workspace，和 assembler 共用讀規格檔的 crate；測試放 `tests/`，不寫在 `src/` 裡；輸出的組合語言放 `build/asm/`，不進版控（2026-12-09，提案，見 [project-structure.md](project-structure.md)）
 - [ ] `make-vector` 怎麼把內容填好：compiler 直接輸出一段填值的迴圈，或另外寫一個用 Lisp 寫的小函式庫。後者是在 SLM32 上跑的程式，算不算 compiler 的一部分要先定（compiler 本身不能用 AI 寫，見 [ai-policy.md](ai-policy.md)）
 - [x] tail call：自己呼叫自己編成 `starg` 加 `jmp`；其他的輸出 `tailcall`、`tailcallc`（12/8，提案）
 - [ ] 上面「需要 OS 配合的事」

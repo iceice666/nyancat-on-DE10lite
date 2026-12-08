@@ -79,14 +79,21 @@ rtl/display/    顯示：VGA 時序、frame buffer、調色盤（組員 2）
 rtl/sdram/      CPU 讀取 SDRAM 的路徑（組員 3）
 rtl/io/         I/O 周邊、匯流排解碼器（組員 4）
 ip/             Quartus 產生的 IP（PLL、SDRAM 控制器）
-mem/            記憶體初始化檔（.hex）
 sim/            testbench、共用工具、模擬替身、標準答案圖
-scripts/        GIF 轉 .hex 工具
+tools/          assembler、SLM32 模擬器、Lisp compiler（Rust workspace，組員 1）
+sw/os/core/     OS 核心（組員 1）
+sw/os/io/       OS 的 I/O 程式（組員 4）
+sw/nyan/        彩虹貓（組員 2）
+sw/tinylm/      TinyLM（組員 2）
+sw/badapple/    Bad Apple 播放程式（組員 3）
+sw/tests/cpu/   CPU 指令測試程式
+scripts/        轉檔工具：GIF 轉組合語言、Bad Apple 壓縮
+build/          產生的 .hex 和組合語言，不進版控
 quartus/        Quartus 專案檔、腳位、時序約束
 docs/           規格與文件
 ```
 
-assembler、OS 和程式要放哪裡還沒定。每個資料夾放什麼、檔案命名、兩套工具通用的寫法規則，見 [docs/project-structure.md](docs/project-structure.md)。
+軟體的目錄是 2026-12-09 的提案。每個資料夾放什麼、哪些路徑可以用 AI 寫、檔案命名、兩套工具通用的寫法規則，見 [docs/project-structure.md](docs/project-structure.md)。
 
 ## 分工
 
