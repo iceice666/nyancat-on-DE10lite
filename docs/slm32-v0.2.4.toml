@@ -25,13 +25,14 @@ version = "0.2.4"
 #               不是照 pattern 裡的位置。沒有 operand 的指令省略這個鍵。
 #               例如 call 寫成 call target, argc，所以 a 在前；
 #               但 pattern 裡 b 在 a 的左邊。
-#               每個 operand 是下面兩種之一：
-#                 { letter, field }          名字，從 [fields.<field>] 查。
-#                                            字母的個數等於那一組的位元寬度。
-#                 { letter, type, accepts }  數字。type 是 U8、U16、S16
-#                                            （U 只收非負數，S 收有號數）；
-#                                            accepts 列出可以寫 "immediate"、
-#                                            "label" 的哪幾種。
+#               每個 operand 都有 letter 和 type，type 是下面兩種之一：
+#                 "fields.<組名>"     名字，從 [fields.<組名>] 查，
+#                                     例如 "fields.cause"。沒有 accepts。
+#                                     字母的個數等於那一組的位元寬度。
+#                 "U8"、"U16"、"S16"  數字。U 只收非負數，S 收有號數。
+#                                     另有 accepts，列出可以寫 "immediate"、
+#                                     "label" 的哪幾種。
+#               所以 type 以 "fields." 開頭就是名字，否則是數字。
 #     opt       true 表示 [opt]，見「Profiles」。沒寫就是 false。
 #     alias_of  assembler alias，不是獨立的 opcode。
 #               值是它展開成的指令，例如 pushnil 是 pushspecial nil。
@@ -51,7 +52,8 @@ version = "0.2.4"
 #   - 註解由 ; 改成 #。
 #   - [fields] 的每一組改成 [fields.<組名>]，值改成位元字串。
 #   - 每條指令原本是「一行寫法接一行樣式」，改成一個 [[instructions]]。
-#     原本寫法裡的 %a:U16(immediate | label) 拆成 operands 裡的欄位，
+#     原本寫法裡的 %a:U16(immediate | label) 拆成 operands 裡的欄位；
+#     %a(cause) 這類用名字的 operand 寫成 type = "fields.cause"。
 #     [opt] 改成 opt = true，pushnil 等四個 alias 加上 alias_of。
 #   格式的說明見上面的「檔案格式」。
 #   以上修改由 Claude 依 2026-12-09 Brian Duan 的要求起草，是提案，
@@ -498,7 +500,7 @@ pattern  = "00000001 00000000 00000000 00000000"
 [[instructions]]
 name     = "trap"
 pattern  = "00000010 aaaaaaaa 00000000 00000000"
-operands = [{ letter = "a", field = "cause" }]
+operands = [{ letter = "a", type = "fields.cause" }]
 # 主動觸發 trap。
 # CAUSE = %a
 # EPC = PC + 4
@@ -521,7 +523,7 @@ pattern  = "00000011 00000000 00000000 00000000"
 [[instructions]]
 name     = "rdreg"
 pattern  = "00000100 aaaa0000 00000000 00000000"
-operands = [{ letter = "a", field = "sysreg" }]
+operands = [{ letter = "a", type = "fields.sysreg" }]
 # 將 special register %a 的值 push 到 operand stack。
 #
 # 結果為 raw value，受 raw value liveness rule 約束。
@@ -534,7 +536,7 @@ operands = [{ letter = "a", field = "sysreg" }]
 [[instructions]]
 name     = "wrreg"
 pattern  = "00000101 aaaa0000 00000000 00000000"
-operands = [{ letter = "a", field = "sysreg" }]
+operands = [{ letter = "a", type = "fields.sysreg" }]
 # pop stack top，寫入 special register %a。
 #
 # SP / FP / HP / HL / TVEC / EPC / CAUSE / GB / STATUS 為 raw value。
@@ -593,7 +595,7 @@ operands = [{ letter = "a", type = "U16", accepts = ["immediate", "label"] }]
 [[instructions]]
 name     = "pushspecial"
 pattern  = "00010010 aaaaaaaa 00000000 00000000"
-operands = [{ letter = "a", field = "special" }]
+operands = [{ letter = "a", type = "fields.special" }]
 # push SPECIAL value。
 #
 # result = (%a << 3) | 0b110
@@ -673,7 +675,7 @@ operands = [{ letter = "a", type = "U8", accepts = ["immediate"] }]
 [[instructions]]
 name     = "pushptr"
 pattern  = "00011010 aaa00000 bbbbbbbb bbbbbbbb"
-operands = [{ letter = "a", field = "tag" }, { letter = "b", type = "U16", accepts = ["immediate", "label"] }]
+operands = [{ letter = "a", type = "fields.tag" }, { letter = "b", type = "U16", accepts = ["immediate", "label"] }]
 # 將 8-byte aligned address %b 加上 pointer tag %a 並 push。
 #
 # %a 必須為 cons/object/closure。
@@ -960,7 +962,7 @@ pattern  = "10110100 00000000 00000000 00000000"
 [[instructions]]
 name     = "settag"
 pattern  = "10110101 aaa00000 00000000 00000000"
-operands = [{ letter = "a", field = "tag" }]
+operands = [{ letter = "a", type = "fields.tag" }]
 # ALU_MODE = SET_TAG
 # result = (value & ~7) | %a
 # 低階 primitive，不檢查 payload 有效性。
@@ -972,7 +974,7 @@ operands = [{ letter = "a", field = "tag" }]
 [[instructions]]
 name     = "tagp"
 pattern  = "10110110 aaa00000 00000000 00000000"
-operands = [{ letter = "a", field = "tag" }]
+operands = [{ letter = "a", type = "fields.tag" }]
 # ALU_MODE = TAG_EQ
 # ... value -- ... bool
 
@@ -1259,7 +1261,7 @@ pattern  = "01100100 00000000 00000000 00000000"
 [[instructions]]
 name     = "alloc"
 pattern  = "01100101 aaaaaaaa bbbbbbbb bbbbbbbb"
-operands = [{ letter = "a", field = "otype" }, { letter = "b", type = "U16", accepts = ["immediate"] }]
+operands = [{ letter = "a", type = "fields.otype" }, { letter = "b", type = "U16", accepts = ["immediate"] }]
 # 配置 generic OBJECT。
 #
 #   +0 header
@@ -1286,7 +1288,7 @@ operands = [{ letter = "a", field = "otype" }, { letter = "b", type = "U16", acc
 [[instructions]]
 name     = "allocv"
 pattern  = "01100110 aaaaaaaa 00000000 00000000"
-operands = [{ letter = "a", field = "otype" }]
+operands = [{ letter = "a", type = "fields.otype" }]
 # ... length -- ... object
 # length 必須為非負 FIXNUM，否則 TYPE_ERROR / BOUNDS。
 

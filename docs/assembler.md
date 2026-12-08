@@ -58,7 +58,9 @@ operands = [{ letter = "a", type = "U16", accepts = ["immediate", "label"] }, { 
 | `type = "U16"`、`accepts = ["immediate", "label"]` | 數字、`.equ` 的名字、label | 0 到 65535 |
 | `type = "U8"`、`accepts = ["immediate"]` | 數字、`.equ` 的名字 | 0 到 255 |
 | `type = "S16"`、`accepts = ["immediate"]` | 數字、`.equ` 的名字 | −32768 到 32767 |
-| `field = "sysreg"`，或 `tag`、`otype`、`cause`、`special` | 規格檔 `[fields.<那一組>]` 裡的名字，例如 `rdreg sp`、`settag char` | 名字要在表裡 |
+| `type = "fields.sysreg"`，或 `fields.tag`、`fields.otype`、`fields.cause`、`fields.special` | 規格檔 `[fields.<那一組>]` 裡的名字，例如 `rdreg sp`、`settag char` | 名字要在表裡 |
+
+每個運算元都有 `type`。`type` 以 `fields.` 開頭的是名字，指向規格檔裡的那一組，沒有 `accepts`；其他的是數字，另有 `accepts`。
 
 `[fields]` 裡的值是位元字串（例如 `fixnum = "000"`），字串的長度就是位元寬度，和 `pattern` 裡那個字母的個數一樣。
 
