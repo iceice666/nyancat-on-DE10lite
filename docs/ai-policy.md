@@ -40,6 +40,7 @@
 
 | 日期 | 組員 | 工具 | 用途 | 相關檔案或 commit |
 | --- | --- | --- | --- | --- |
+| 2026-12-08 | [Brian Duan](https://github.com/iceice666) | Claude Code | 提案後依助教意見整份改版：討論並整理 SLM32 堆疊機 + 多工 OS 的新題目，改寫 spec v9–v11（功能清單、模組、軟體、分工、bonus），介面上和專案層面還沒定的事逐題寫成提案；改寫 interfaces.md 與方塊圖、介面圖；SLM32 規格升到 v0.2.2（reset 後狀態、`in`/`out` 改 [opt]）；README、AGENTS.md 同步；`rtl/` 照新分工重分資料夾，Quartus 檔只改註解 | docs/spec.md、docs/interfaces.md、docs/slm32-v0.2.2.txt、docs/block-diagram.svg、docs/interface-top.svg、README.md、AGENTS.md、docs/project-structure.md、rtl/、quartus/；commit 1e8362b、b970752 |
 | 2026-12-07 | [Brian Duan](https://github.com/iceice666) | Claude Code | 建立 Spade 草稿區：查 nixpkgs 的 Spade／swim、實測 macOS 上 swim build／test 的問題（cocotb 需要 `gmake`），新增 `nix develop .#spade`、`just spade` 和只用來確認工具能跑的加法器範例；在本政策加上 Spade 的規則 | flake.nix、justfile、.gitignore、docs/project-structure.md、playground/spade/、docs/ai-policy.md；commit d27bdd4 |
 | 2026-12-07 | [Brian Duan](https://github.com/iceice666) | Claude Code | 依 spec、專案結構和 justfile 撰寫 README；查 GitHub Markdown 怎麼連到組員帳號，文件裡的名字改成 GitHub 個人頁連結 | README.md、docs/spec.md、docs/ai-policy.md；commit abade8f、3f3d337 |
 | 2026-12-07 | [Brian Duan](https://github.com/iceice666) | Claude Code | 建立 Icarus／Quartus 通用的專案結構（rtl、ip、sim、mem、quartus）、justfile、.gitignore、Quartus 專案檔與 DE10-Lite 腳位（查 Terasic 腳位表）；查 Quartus 對 $readmemh 的支援，ROM 初始化檔改用 .hex；spec v8 定案模擬工具；簡報分工頁改成 .hex 並重新匯出 PDF；修正上一列的 commit 編號 | justfile、.gitignore、quartus/、docs/project-structure.md、docs/spec.md、docs/proposal.pdf、提案簡報（Claude artifact）；commit 3f934da、b405490、8faec00、d0ce861、d6d3a91 |
