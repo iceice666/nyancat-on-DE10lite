@@ -367,11 +367,65 @@ pushnil
 
 | 寫法 | 意思 |
 | --- | --- |
-| `(mem-hi <addr>)` | 讀一個字，回傳高 16 位元 |
-| `(mem-lo <addr>)` | 讀一個字，回傳低 16 位元 |
-| `(mem-set2! <addr> <hi> <lo>)` | 寫入 `hi × 65536 + lo` |
+| `(mem-set2! <addr> <hi> <lo>)` | 寫入一個字：高 16 位元是 `hi`，低 16 位元是 `lo`。只寫一次記憶體 |
+| `(let-word (<hi> <lo>) <addr> <body>...)` | 讀一個字，高 16 位元放進變數 `hi`，低 16 位元放進變數 `lo`，然後執行 `<body>`。只讀一次記憶體 |
+| `(mem-hi <addr>)`、`(mem-lo <addr>)` | 讀一個字，只回傳其中一半。只要一半時用 |
 
-代價是讀一個完整的字要 load 兩次，讀 SDRAM 時特別慢。這會影響 TinyLM 怎麼讀權重，要和寫 TinyLM 的人一起定。
+`hi`、`lo` 要在 0 到 65535 之間，compiler 不檢查。16 位元剛好是 4 個像素，所以畫圖的程式一次處理 4 個像素，兩組合起來寫一次。
+
+`(mem-set2! <addr> <hi> <lo>)`：
+
+```text
+<addr>
+<hi>
+<lo>
+fixraw         ; lo 變成 raw
+swap
+fixraw         ; hi 變成 raw
+pushraw 16
+rshl           ; hi 移到高 16 位元
+ror            ; 合成一個 32 位元的 raw 字
+swap
+fixraw         ; addr 變成 raw
+swap
+store_32
+pushnil
+```
+
+`(let-word (<hi> <lo>) <addr> <body>...)`：
+
+```text
+<addr>
+fixraw
+load_32        ; 只讀這一次
+dup
+pushraw 16
+rshr
+rawfix         ; 高 16 位元，一定裝得下
+stlocal i
+pushraw 65535
+rand
+rawfix         ; 低 16 位元
+stlocal i+1
+<body>
+```
+
+`hi`、`lo` 和 `let` 的變數一樣各佔一格 local。`mem-hi`、`mem-lo` 是上面這段的前半或後半，結果留在 stack 上。
+
+三個樣式都照「和 GC 的約定」的寫法：子運算式全部算完才產生 raw value，用掉之前沒有會觸發 GC 的指令。
+
+`hi`、`lo` 都是常數時（例如整張塗成同一個顏色），compiler 在編譯時就把整個字算出來，用「常數」那一節的五條指令放上 stack，不用執行時再合。
+
+- 好處：compiler 只多一個和 `let` 很像的節點；Lisp 的值永遠是 tagged 的，GC 的約定不用改；在 min 版 CPU 上全部是硬體有做的指令，不會進 UNIMPL handler。
+- 代價：寫一個字，除了算三個運算元以外還要 11 條指令，比手寫的組合語言多；程式要自己把 8 個像素分成兩組；`let-word` 不是標準的 Lisp 寫法，要另外教。
+- 有號數：SDRAM 裡的 16 位元如果是有號數（TinyLM 的權重可能是），讀出來是 0 到 65535，程式要自己轉。要不要再加有號的版本，和寫 TinyLM 的人一起定。
+
+沒選的做法：
+
+- **用兩個分開的 `mem-hi`、`mem-lo` 讀**（12/8 的提案）：compiler 最簡單，但讀一個完整的字要 load 兩次。SDRAM 每次 load 都要讓 CPU 停下來等，播 Bad Apple 時成本加倍。所以加上 `let-word`。
+- **把 32 位元的值放進 heap 的 object**：每讀一個字就配置一次記憶體。一張畫面 2,400 個字，GC 會一直跑。
+- **在 Lisp 裡加一種「raw 的運算式」**：可以直接寫 32 位元的運算。但 compiler 要多一套規則分辨哪些運算式是 raw 的，還要保證它們不跨過函式呼叫，比現在的 compiler 複雜很多。
+- **把指令集改成變長的**（負責人 12/9 提過）：多一種後面跟著一個 32 位元常數的指令。它解決的是另一個問題：把 32 位元的常數放上 stack 要五條指令，改了以後只要一條。這裡卡住的是執行時算出來的值沒有地方放，不是常數。而且常用的大常數（frame buffer 和 SDRAM 的位址）可以先放進變數，迴圈裡不用重新合成。代價是 CPU 的取指令、trap 的 `EPC`、UNIMPL handler、assembler 算 label 的位址、模擬器都要改，而 CPU 的第一批指令 12/15 就要做完。之後量出來常數真的是瓶頸，再考慮。
 
 ## 最佳化（提案）
 
@@ -547,7 +601,7 @@ fact_L2:
 要全組決定：
 
 - [ ] Lisp compiler 能不能用 AI 寫（spec 的提案是可以，還沒同意）
-- [ ] 讀寫 32 位元的字用什麼寫法（影響 TinyLM 和畫圖的程式）
+- [ ] 讀寫 32 位元的字用什麼寫法（影響 TinyLM 和畫圖的程式）。提案是拆成兩個 16 位元：`mem-set2!`、`let-word`、`mem-hi`、`mem-lo`，見「32 位元的字」。要不要加有號的版本還沒定
 
 負責人決定：
 
