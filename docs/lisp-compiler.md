@@ -8,16 +8,19 @@ Dec 8, 2026 · [Brian Duan](https://github.com/iceice666)
 
 ## 範圍
 
-spec 對 compiler 的要求只有一句：做最簡單的版本，一趟做完，不做最佳化；每一種 Lisp 寫法對應一段固定的堆疊機指令；輸出組合語言，再交給 assembler。
+spec 原本對 compiler 的要求是：做最簡單的版本，一趟做完，不做最佳化；每一種 Lisp 寫法對應一段固定的堆疊機指令；輸出組合語言，再交給 assembler。
+
+12/8 負責人改了前半句（提案）：先把原始碼建成 AST，再跑幾個 pass 做最佳化，最後才產生指令。理由是現在連 tail call 都沒處理，程式跑不快；負責人也比較熟這種寫法。「每一種寫法對應一段固定的指令」和「輸出組合語言」不變。最佳化有一條硬規定：不能改變程式會不會觸發 trap，見「最佳化」一節。
 
 | 做 | 不做（第一版） |
 | --- | --- |
 | 整數（FIXNUM）、`nil`、`t`、字元 | 浮點數、bignum |
 | 函式、區域變數、全域變數 | macro、`eval` |
-| `if`、`while`、`and`、`or` | 例外處理、continuation |
-| closure（`lambda` 抓外層變數） | 修改被 closure 抓走的變數 |
+| `if`、`while`、`and`、`or`、named let | 例外處理、continuation |
+| closure（`lambda` 抓外層變數）、`ref` | 用 `set!` 修改被 closure 抓走的變數（改用 `ref`） |
 | cons、vector | symbol、`quote` 的 list、字串常數 |
-| 直接讀寫記憶體位址（I/O、frame buffer、SDRAM） | 最佳化、tail call |
+| 直接讀寫記憶體位址（I/O、frame buffer、SDRAM） | 會讓 trap 消失的最佳化 |
+| 不改變 trap 行為的最佳化、tail call | |
 
 不做 symbol 和字串常數的原因：它們要在程式映像裡放靜態資料，GC 要知道這些物件不在 heap 裡。資料本身用 assembler 的 `.word` 放得進去（見 [assembler.md](assembler.md)），麻煩的是 GC 那一半。TinyLM 處理的是數字，用不到。
 
@@ -33,11 +36,13 @@ compiler 輸出的是組合語言，所以它排在兩個工具後面：
 
 ## compiler 的結構
 
-三個部分，順序執行：
+五個部分，順序執行：
 
 1. **讀取**：把原始碼的文字變成巢狀的 list。`(+ 1 (f x))` 變成 `["+", 1, ["f", "x"]]` 這種資料。
-2. **編譯**：一個遞迴的函式，看 list 的第一個元素決定是哪一種寫法，照下面各節的固定樣式輸出指令。子運算式就遞迴呼叫自己。
-3. **輸出**：把指令寫成組合語言文字檔。
+2. **建 AST**：看 list 的第一個元素決定是哪一種寫法，建成對應的節點（`if` 節點、呼叫節點、`let` 節點……）。名字在這一步查表，決定是參數、local、environment、全域還是函式。寫錯的程式（沒定義的名字、參數數量不對、修改被抓走的變數）在這一步報錯。
+3. **pass**：一個一個跑，每個 pass 讀 AST、產生新的 AST。有哪些 pass 見「最佳化」一節。
+4. **產生指令**：一個遞迴的函式，照下面各節的固定樣式輸出指令。子節點就遞迴呼叫自己。
+5. **輸出**：把指令寫成組合語言文字檔。
 
 編譯時要一張表記錄「每個名字放在哪裡」。一個名字只會是五種之一：
 
@@ -49,10 +54,12 @@ compiler 輸出的是組合語言，所以它排在兩個工具後面：
 | 全域變數 | 全域區（`GB` 起算） | `ldglobal n` | `stglobal n` |
 | 最外層定義的函式 | 程式碼的 label | 見「函式呼叫」 | （不允許寫） |
 
-「一趟做完」的意思是原始碼只讀一次，沒有中間表示法，也不回頭改已經決定的指令。有兩處要先把輸出存在暫存區，等資訊齊了再寫出去，這不算第二趟：
+有兩件事要看完整個函式才知道。有了 AST，它們在產生指令之前就能先算好，不用把輸出先存起來：
 
-- 函式開頭的 `enter n`：`n` 是函式裡 `let` 變數同時存在的最大數量，要編完函式本體才知道。
-- `lambda`：要先編完本體，才知道它抓了哪些外層變數。
+- 函式開頭的 `enter n`：`n` 是函式裡 `let` 變數同時存在的最大數量。
+- `lambda` 抓了哪些外層變數。
+
+沒選的做法：原本提案的「一趟做完」，原始碼只讀一次、沒有中間表示法。它比較短，但每個最佳化都要擠進產生指令的那個函式裡，很快就難以修改。
 
 ## 最重要的一條規則
 
@@ -151,7 +158,7 @@ pushnil
 
 `(begin <a> <b> <c>)`：`<a>`、`drop`、`<b>`、`drop`、`<c>`。
 
-為什麼要有 `while`：純 Lisp 用遞迴寫迴圈，每跑一圈多一層 frame，永遠不結束的畫圖迴圈會把 stack 用完。解法有兩個，`while` 或 tail call。`tailcall` 在 SLM32 是 `[opt]`，硬體沒做就要靠 OS 用軟體搬 frame；`while` 只用 `brnil` 和 `jmp`，一定有。所以第一版提供 `while`，不輸出 `tailcall`。
+為什麼要有 `while`：純 Lisp 用遞迴寫迴圈，每跑一圈多一層 frame，永遠不結束的畫圖迴圈會把 stack 用完。解法有兩個，`while` 或 tail call。`tailcall` 在 SLM32 是 `[opt]`，硬體沒做就要靠 OS 用軟體搬 frame；`while` 只用 `brnil` 和 `jmp`，一定有。所以第一版一定提供 `while`；tail call 怎麼做見「最佳化」一節。
 
 ### 區域變數
 
@@ -229,14 +236,89 @@ ret
 
 做法是「把值複製進去」：建立 closure 的那一刻，把用到的外層變數的值各複製一份，放進一個 environment 物件。之後 closure 讀的是自己那一份。
 
-這帶來一條限制：**被 closure 抓走的變數不能再用 `set!` 修改**，compiler 遇到就報錯。因為複製之後有兩份，改了其中一份，另一份不會跟著變，程式的行為會和一般的 Lisp 不一樣。要共用可以改的狀態，用全域變數，或把值放進 cons、vector 裡再抓那個 cons。
+這帶來一條限制：**被 closure 抓走的變數不能再用 `set!` 修改**，compiler 遇到就報錯。因為複製之後有兩份，改了其中一份，另一份不會跟著變，程式的行為會和一般的 Lisp 不一樣。SLM32 的 `stenv` 也解決不了：它只改 closure 自己那份。
+
+要在 closure 和外層之間共用可以改的狀態，用 `ref`（12/8 負責人選的做法，提案）：
+
+| 寫法 | 指令（在參數之後） | 留下的值 |
+| --- | --- | --- |
+| `(ref v)` | `pushnil`、`cons` | 新的 ref |
+| `(deref r)` | `car` | ref 裡的值 |
+| `(set-ref! r v)` | `rplaca` | ref 本身 |
+
+ref 就是一個 cdr 放 `nil` 的 cons。closure 抓的是 ref 本身，外層和 closure 拿到的是同一個 cons，改哪邊另一邊都看得到。例如計數器：
+
+```lisp
+(define (make-counter)
+  (let ((n (ref 0)))
+    (lambda ()
+      (set-ref! n (+ (deref n) 1))
+      (deref n))))
+```
+
+`n` 本身沒有被 `set!`，所以可以被抓；改的是 `n` 指向的盒子。
+
+為什麼這樣做：
+
+- **成本看得見**：只有 `(ref v)` 會配置記憶體。原始碼裡每一次配置都看得到，不會因為多寫一個 `set!` 就偷偷多出 heap 配置和 GC。這和 Rust 用 `RefCell` 明確寫出「這裡可以改」是同一個想法。
+- **compiler 不用多一個 pass**：三個寫法都是固定樣式，和 `cons`、`car`、`set-car!` 一樣。
+- **錯誤在編譯時抓到**：忘了用 `ref`、直接 `set!` 被抓的變數，仍然是編譯錯誤，不會靜靜地算錯。
+
+代價：
+
+- 寫法比一般的 Lisp 囉嗦，每次讀都要 `deref`。
+- ref 在執行時就是一個 cons，`(pair? r)` 會是 `t`，`(car r)` 也讀得到值。compiler 不區分兩者，程式不要依賴這點。
+- `ref` 和 `set-ref!` 的名字來自 ML 和 Rust，不是標準的 Scheme。
 
 沒選的做法：
 
-- 每個被抓又被修改的變數都自動包成一格 heap 物件。行為完整，但 compiler 要多一趟分析，也多了 heap 配置。
+- 被抓又被修改的變數自動放進盒子（Scheme compiler 常見的 assignment conversion）。行為和一般的 Lisp 一樣，有 AST 之後分析也不難；代價是 `set!` 會偷偷帶出 heap 配置，看原始碼看不出哪裡會觸發 GC。
+- 像 Rust 的 `let mut` 一樣，宣告時標記可以改的變數，被抓的 `mut` 變數自動放進盒子。配置看得見一半；代價是用 `while` 寫的迴圈，計數器全部都要標 `mut`。
+- 不提供 `ref`，要共用狀態就自己包一個 cons。效果一樣，只是沒有名字，讀程式時看不出那個 cons 是當盒子用。
 - environment 一層接一層串起來，不複製。讀外層變數要沿著鏈走，SLM32 的 `ldenv` 只能讀目前這一層。
 
-另一條限制：`lambda` 不能直接呼叫自己。要遞迴就用最外層的 `define`。
+之後如果 `ref` 太囉嗦，可以改成上面前兩個做法之一。已經用 `ref` 寫好的程式不受影響。
+
+### `lambda` 呼叫自己（提案）
+
+問題：`lambda` 沒有名字，要呼叫自己就得先拿到自己這個 closure。但 closure 是「建立的那一刻把外層變數複製進去」，那一刻 closure 還沒做出來，沒有東西可以複製。一般的 Scheme 用 `letrec` 先放空位、做好再 `set!` 填回去；我們規定被抓走的變數不能 `set!`，這條路走不通。
+
+12/8 負責人選的做法：讓 `lambda` 有一個只有自己本體看得到的名字。名字表多一種東西「自己」，用兩個固定樣式處理：
+
+| 名字出現在哪 | 指令 | 為什麼對 |
+| --- | --- | --- |
+| 呼叫的位置 `(self <x>)` | 參數由右到左編，`call L_lambda, n` | 直接 `call` 不改 `ENV`。本體執行時 `ENV` 就是自己的 environment，所以呼叫自己時 environment 自然是對的。不用配置記憶體 |
+| 當成值（例如傳給別的函式） | `rdreg env`、`makeclosure L_lambda` | 用目前的 `ENV` 做出一個一模一樣的 closure。`ENV` 是 tagged value，不受 raw value 規則限制。代價是配置一次記憶體 |
+
+限制：
+
+- **只在自己的本體裡直接 `call`**。本體裡如果還有另一個 `lambda` 用到這個名字，執行到內層時 `ENV` 已經是內層的 environment，不能直接 `call`。這時把名字當成值：建立內層 closure 時用第二個樣式做出自己，放進內層的 environment，內層再用 `callc` 呼叫。
+- **兩個區域 `lambda` 互相呼叫不支援**。互相遞迴還是要用最外層的 `define`。
+- 呼叫自己而且在最後一步時，編成「換掉參數、跳回開頭」，見「最佳化」的 tail call 一節。
+
+寫法用 named let（12/8 負責人選的，提案）：
+
+```lisp
+(let loop ((i 0) (acc 1))
+  (if (< i 10)
+      (loop (+ i 1) (* acc 2))
+      acc))
+```
+
+意思是「定義一個名叫 `loop`、參數是 `i`、`acc` 的 `lambda`，並馬上用 `0`、`1` 呼叫它一次」。`i`、`acc` 是這個 `lambda` 的參數，本體裡用 `ldarg`、`starg` 讀寫。
+
+第一次呼叫的指令：
+
+| 本體有沒有抓外層變數 | 指令 |
+| --- | --- |
+| 沒有 | 初始值由右到左編，`call L_loop, n`。本體不讀 `ENV`，所以不用做 closure，也不用配置記憶體 |
+| 有 | 初始值由右到左編，讀出要抓的變數，`makeenv k`、`makeclosure L_loop`、`callc n`。每次進入這個 named let 配置一次記憶體，之後每一圈都不用 |
+
+本體裡的 `(loop ...)` 就是上表「呼叫的位置」的樣式。如果它在最後一步，就編成「換掉參數、跳回開頭」：每一圈是幾條 `starg` 加一條 `jmp`，不會多一層 frame。
+
+沒選的寫法：`(fn 名字 (參數) ...)`，建一個有名字、可以存起來或傳出去的遞迴 closure。用途比較廣，但不是標準的 Scheme，而且 TinyLM 和畫圖程式最常用到的是迴圈。之後需要再加，它和 named let 用的是同一套樣式。
+
+沒選的做法：保留「`lambda` 不能呼叫自己」的限制，遞迴一律寫成最外層的 `define`，用到外層的值就多傳參數。compiler 不用改；代價是輔助函式用到很多外層變數時參數列很長。
 
 ### cons 和 vector
 
@@ -291,6 +373,75 @@ pushnil
 
 代價是讀一個完整的字要 load 兩次，讀 SDRAM 時特別慢。這會影響 TinyLM 怎麼讀權重，要和寫 TinyLM 的人一起定。
 
+## 最佳化（提案）
+
+12/8 負責人選的做法：算術最佳化用 [egg](https://egraphs-good.github.io/) 做。egg 是 Rust 的 e-graph 函式庫：把一個運算式所有等價的寫法都放進同一張圖，最後依照成本挑最便宜的寫法。tail call 是另一個獨立的 pass，不交給 egg。
+
+### 最重要的規定：trap 行為不能變
+
+SLM32 的 FIXNUM 指令在硬體裡檢查型別和溢位，錯了就觸發 TYPE_ERROR、OVERFLOW 或 DIV_ZERO。最佳化前後，對同樣的輸入：
+
+- 原本不會觸發 trap 的，改寫後也不會，而且結果相同。
+- 原本會觸發 trap 的，改寫後也觸發同一種 trap。
+
+所以有些看起來沒問題的改寫是不允許的：
+
+| 改寫 | 為什麼不行 |
+| --- | --- |
+| `(+ x 0)` → `x`、`(* x 1)` → `x` | `x` 不是 FIXNUM 時，原本會觸發 TYPE_ERROR，改寫後不會 |
+| `(- x x)` → `0`、`(* x 0)` → `0` | 同上 |
+| `(* x 8)` → raw 的左移 3 位 | 左移不檢查型別，也不檢查溢位 |
+
+允許的例子：
+
+| 改寫 | 為什麼可以 |
+| --- | --- |
+| `(+ 3 4)` → `7` | 兩邊都是常數，編譯時就能算出結果。算出來超過 29 位元，或除數是 0 時不摺疊，留給執行時觸發 trap |
+| `(* x 2)` → `(+ x x)` | `fxadd` 的型別檢查和溢位條件，跟 `fxmul` 乘 2 完全一樣，而且不會進 UNIMPL |
+| `(* x 4)` → `(+ (+ x x) (+ x x))` | 中間的 `x + x` 溢位時，最後的 `x * 4` 一定也溢位，所以 trap 的條件不變 |
+
+`(+ x x)` 產生指令時是 `<x>`、`dup`、`fxadd`：兩邊是同一個子樹，算一次就好。
+
+沒選的做法：假設程式不會觸發 trap，像 C 的「未定義行為」一樣，能用的規則比較多。代價是有 bug 的程式開了最佳化之後，錯誤會靜靜消失，算出錯的數字；模擬器上不開最佳化抓得到的錯，上板開了最佳化就抓不到。而且 CPU 花了資源在硬體裡檢查型別，compiler 再把檢查拿掉，Q&A 不好解釋。
+
+### egg 只改沒有副作用的子樹
+
+e-graph 只知道「哪些寫法等價」，不知道誰要先做。所以 egg 只用在由這些東西組成的子樹上：常數、讀變數、算術、比較、`eq?`、`not`。
+
+這些都不能進 egg，照原樣留著：`set!`、`mem-ref`、`mem-set!`（I/O 暫存器讀一次值就可能變）、函式呼叫、`cons` 和其他會配置記憶體的寫法、`car`、`cdr`、`deref`、`vector-ref`（讀的是可以被改的資料）。
+
+### 成本怎麼算
+
+每條指令成本 1。`fxmul`、`fxdiv`、`fxmod` 是 `[opt]`，min 版 CPU 要進 UNIMPL handler 用軟體算，成本要設得很高。實際的數字等模擬器能量出 handler 跑一次要幾條指令再定，不要先猜。
+
+在這台機器上，最佳化最大的好處是避開這三條指令，不是省一兩條普通指令。
+
+除以 2 的次方（`(/ x 4)`）也想換成移位，但要額外處理兩件事：負數要「往 0 截斷」，跟 `fxdiv` 一樣；型別檢查也不能少。多出來的指令值不值得，等量過再說。
+
+### tail call
+
+tail call 不是代數改寫，而是看 AST 的結構：一個呼叫是不是函式的最後一步。最後一步的定義是：函式本體（包括 named let 的本體）的最後一個運算式；`if` 在最後一步時，它的兩個分支；`begin`、`let` 在最後一步時，它們的最後一個運算式；`and`、`or` 在最後一步時，它們的最後一個運算元。
+
+用一個 pass 把這些呼叫標出來，再依呼叫的對象編成不同的指令（12/8 負責人選的做法，提案）：
+
+| 最後一步呼叫的是 | 指令 | 在 min 版 CPU 上 |
+| --- | --- | --- |
+| 自己（最外層 `define` 的函式呼叫自己，或 named let 呼叫自己） | 新參數照 `call` 的順序由右到左全部算完，從 `starg 0` 開始依序寫回參數區，`jmp` 到 `enter` 之後 | 只用一定有的指令，比 `call` 加 `ret` 還快 |
+| 其他最外層的函式 | 參數由右到左編，`tailcall f, n` | `tailcall` 是 `[opt]`，進 UNIMPL handler 用軟體搬 frame，比 `call` 慢 |
+| closure | 參數由右到左編，再編 closure，`tailcallc n` | 同上 |
+
+自己呼叫自己的幾個細節：
+
+- 新參數要**全部算完**才開始覆寫，因為算新參數時可能還要讀舊參數。
+- 跳到 `enter` 之後，不重新配置 local。local 裡留著上一圈的值，但 `let` 一定先寫再讀，所以讀不到舊值；舊值都是 tagged 的，GC 看到也沒問題。
+- 參數數量在編譯時就檢查過，和原本一樣，參數區不用伸縮。
+
+為什麼其他 tail call 也要處理：兩個函式互相呼叫、或在最後一步呼叫 closure（例如把「下一步做什麼」當成參數傳下去的寫法），stack 才不會一直長。代價是在 min 版 CPU 上這些呼叫變慢。
+
+這和效能提升的 bonus 有關：bonus 是「把一條軟體模擬的指令改成硬體做」，用哪一條還沒定，要全組決定（[spec.md](spec.md)）。`tailcall` 是候選之一：規格檔估計硬體只多約 2 個 FSM state；compiler 輸出了 `tailcall` 之後，同一份 binary 在 v1（UNIMPL）和 v2（硬體做）上跑，速度差別量得出來。
+
+沒選的做法：只處理自己呼叫自己，其他 tail call 照舊用 `call`。不會變慢，也不依賴 OS 的 handler；代價是互相遞迴和 closure 的 tail call 會讓 stack 一直長。
+
 ## 和 GC 的約定
 
 SLM32 的 raw value liveness rule：raw value 不能跨過可能觸發 GC 的指令留在 stack、local、參數或 environment 裡。硬體不檢查，要 compiler 保證。
@@ -325,6 +476,7 @@ assembler 還沒有放進 repo，但寫法已經有提案，見 [assembler.md](a
 - **`main` 回傳之後做什麼**：停住、重跑，還是通知 OS，要 OS 決定。
 - **全域區多大**：compiler 知道程式用了幾個全域變數，要有辦法告訴 OS，OS 才能設 `GB` 並留空間。
 - **stack 和 heap 多大**：由 OS 決定，compiler 不管。
+- **UNIMPL handler 要做 `tailcall`、`tailcallc`**：compiler 會輸出這兩條 `[opt]` 指令，min 版 CPU 上要由 handler 用軟體搬 frame。搬的方法照規格檔：新參數蓋掉舊參數區、更新 argc、SP 退回 frame header 之後。
 
 ## 例子
 
@@ -370,6 +522,7 @@ fact_L2:
 - 每一種寫法一個小程式，經過 assembler，在 SLM32 模擬器上跑，比對最後留下的值。
 - 故意寫錯的程式（沒定義的名字、參數數量不對、修改被抓走的變數）要在編譯時報錯。
 - 一個會一直配置的程式，確認 GC 發生之後結果還是對的。這同時測到「和 GC 的約定」。
+- 每個測試程式都開、關最佳化各跑一次，最後的值和觸發的 trap 都要一樣。這是在測「trap 行為不能變」。
 
 ## Q&A 可能會問的取捨
 
@@ -379,9 +532,15 @@ fact_L2:
 | 為什麼每個運算式要剛好留一個值 | 每種寫法可以單獨編，分支兩邊的 stack 高度一定一樣 |
 | 為什麼參數由右到左算 | `call` 規定第 0 個參數最後 push；反過來做每次呼叫要多幾條指令 |
 | closure 為什麼用複製的 | `makeenv` 一條指令就做完，讀取是一條 `ldenv`。代價是被抓走的變數不能修改 |
+| `lambda` 怎麼呼叫自己 | 直接 `call` 不改 `ENV`，本體執行時 `ENV` 就是自己的 environment，所以直接 `call` 自己的 label 就對了。要當成值時用 `rdreg env` 加 `makeclosure` 重做一個 |
+| 要共用可以改的狀態為什麼用 `ref`，不自動放進盒子 | 配置記憶體的地方在原始碼裡看得見，不會因為一個 `set!` 偷偷多出 GC；compiler 也不用多一個 pass。自動放盒子的做法（assignment conversion）知道怎麼做，之後需要再換 |
 | 位元運算為什麼可以用 raw 指令 | FIXNUM 的 tag 是 `000`，AND、OR、XOR、左移都不會弄髒低 3 位元 |
 | raw value 規則怎麼保證 | 靠樣式的寫法：子運算式全部算完才產生 raw value，用掉之前不放會觸發 GC 的指令 |
-| 為什麼有 `while` 而不是 tail call | `tailcall` 是 `[opt]`，`while` 只用一定有的指令 |
+| 有 tail call 為什麼還要 `while` | `while` 只用一定有的指令，不依賴 OS 的 handler；寫畫圖迴圈的人不用懂 tail call |
+| tail call 為什麼分兩種 | 自己呼叫自己可以只用 `starg` 和 `jmp`，比 `call` 還快；其他的要搬 frame，用 `tailcall`，min 版 CPU 上靠軟體，換成硬體就是效能 bonus 的候選 |
+| 為什麼先建 AST 再做 pass | 每個最佳化各自是一個 pass，可以單獨開關、單獨測；一趟做完的話，最佳化都擠在產生指令的函式裡 |
+| 最佳化為什麼不能讓 trap 消失 | 開不開最佳化行為都一樣，模擬器上抓到的錯上板也抓得到；硬體做的型別檢查也不會被 compiler 拿掉 |
+| 最佳化主要省在哪 | 避開 `fxmul`、`fxdiv`、`fxmod`：min 版 CPU 要進 UNIMPL handler，比普通指令慢很多 |
 
 ## 要決定的事
 
@@ -393,13 +552,19 @@ fact_L2:
 負責人決定：
 
 - [ ] 語法用 Scheme 的名字（`define`、`set!`、`begin`，本檔暫用）還是 Common Lisp 的名字（`defun`、`setq`、`progn`）。本檔暫用 Scheme 的名字，因為函式和變數共用一種名字，呼叫 closure 不用另外寫 `funcall`
-- [ ] compiler 用什麼語言寫。開發環境有 Python 和 Rust；assembler 的提案是用 Rust，和它用同一種語言的話可以共用讀規格檔的程式
+- [x] 先建 AST 再跑 pass，不是一趟做完（12/8，提案）
+- [x] 算術最佳化用 egg，而且不能改變 trap 行為（12/8，提案）
+- [x] 被 closure 抓走的變數仍然不能 `set!`；要共用可以改的狀態用 `ref`、`deref`、`set-ref!`（12/8，提案）
+- [x] `lambda` 可以呼叫自己：呼叫的位置用直接 `call`，當成值時用 `rdreg env`、`makeclosure`；不支援區域 `lambda` 互相呼叫（12/8，提案）
+- [x] `lambda` 呼叫自己的寫法用 named let；`(fn 名字 (參數) ...)` 之後需要再加（12/8，提案）
+- [x] compiler 用 Rust 寫：egg 是 Rust 的函式庫，也可以和 assembler 共用讀規格檔的程式（12/8，提案）
+- [ ] `fxmul`、`fxdiv`、`fxmod` 的成本設多少（等模擬器能量）
 - [ ] 原始碼放哪個資料夾（[project-structure.md](project-structure.md) 寫著還沒定）
 - [ ] `make-vector` 怎麼把內容填好：compiler 直接輸出一段填值的迴圈，或另外寫一個用 Lisp 寫的小函式庫。後者是在 SLM32 上跑的程式，照提案要自己寫
-- [ ] 之後要不要輸出 `tailcall`
+- [x] tail call：自己呼叫自己編成 `starg` 加 `jmp`；其他的輸出 `tailcall`、`tailcallc`（12/8，提案）
 - [ ] 上面「需要 OS 配合的事」
 - [ ] 換掉 `-`、`?`、`!` 的規則，和 label 前面加的程式名字怎麼寫（assembler 那一邊的答案見 [assembler.md](assembler.md)）
 
 ---
 
-本檔由 Claude 依 2026-12-08 與 Brian Duan 的討論起草。內容是設計提案，沒有包含 compiler 的程式碼。
+本檔由 Claude 依 2026-12-08 與 Brian Duan 的討論起草；同日依討論改成「先建 AST 再跑 pass」，並加上「最佳化」一節，closure 一節加上 `ref` 和「`lambda` 呼叫自己」，並定了 tail call 的做法。內容是設計提案，沒有包含 compiler 的程式碼。
