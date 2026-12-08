@@ -23,7 +23,8 @@ set_global_assignment -name SDC_FILE nyancat.sdc
 # ==== Source files ====
 # Paths are relative to this quartus/ folder. Add one line per file when you
 # create it, in the same commit as the file:
-#   set_global_assignment -name VERILOG_FILE ../rtl/platform/<module>.v
+#   set_global_assignment -name VERILOG_FILE ../rtl/<folder>/<module>.v
+#     (<folder> is top, cpu, display, sdram or io: see docs/project-structure.md)
 #   set_global_assignment -name QIP_FILE ../ip/<ip_name>/<ip_name>.qip
 # Do not list anything from sim/ here: sim/models/ only stands in for ip/ in Icarus.
 
@@ -34,7 +35,8 @@ set_global_assignment -name SDC_FILE nyancat.sdc
 set_location_assignment PIN_P11 -to CLOCK_50
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to CLOCK_50
 
-# ---- Push buttons (active low; KEY[0] = reset, KEY[1] = palette) ----
+# ---- Push buttons (active low. Proposal in docs/spec.md, not yet agreed by the group:
+#      KEY[0] is the hardware reset, KEY[1] is read by software) ----
 set_location_assignment PIN_B8 -to KEY[0]
 set_location_assignment PIN_A7 -to KEY[1]
 set_instance_assignment -name IO_STANDARD "3.3 V SCHMITT TRIGGER" -to KEY[0]
@@ -212,7 +214,7 @@ set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_HS
 set_location_assignment PIN_N1 -to VGA_VS
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to VGA_VS
 
-# ---- SDRAM (E1) ----
+# ---- SDRAM (X2, X3) ----
 set_location_assignment PIN_U17 -to DRAM_ADDR[0]
 set_location_assignment PIN_W19 -to DRAM_ADDR[1]
 set_location_assignment PIN_V18 -to DRAM_ADDR[2]

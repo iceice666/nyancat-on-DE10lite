@@ -7,19 +7,21 @@
 ```text
 nyancat-on-DE10lite/
 ├── rtl/                 手寫、可合成的 Verilog，Icarus 和 Quartus 都讀
-│   ├── platform/        平台：clk_gen、vga_timing、renderer_core、out_mux、E1/E2 模組、頂層 nyancat_top
-│   ├── render/          繪圖邏輯：組員 1（coord_scale、layer_*）、組員 2（tile_rom、layer_mix、palette）
-│   └── control/         控制與顯示：組員 3（input_sync、ctrl_fsm、hex_led）
+│   ├── top/             組員 1：頂層 nyancat_top、clk_gen、reset 產生
+│   ├── cpu/             組員 1：CPU 核心、主記憶體
+│   ├── display/         組員 2：vga_timing、frame buffer 和交換、調色盤
+│   ├── sdram/           組員 3：CPU 讀取 SDRAM 的路徑（X2）
+│   └── io/              組員 4：I/O 周邊、匯流排解碼器
 ├── ip/                  Quartus 產生的 IP（PLL、Platform Designer 的 SDRAM 控制器），只給 Quartus
-├── mem/                 ROM 初始化檔 .hex（GIF 轉出來的圖塊資料），兩邊共用
+├── mem/                 記憶體初始化檔 .hex（assembler 產生的程式、GIF 轉出來的圖塊資料），兩邊共用
 ├── sim/
 │   ├── tb/              testbench，檔名 tb_<模組>.v
-│   ├── lib/             全組共用的 testbench 工具（平台提供的 .ppm 輸出框架）
+│   ├── lib/             全組共用的 testbench 工具（.ppm 輸出這類）
 │   ├── models/          只給模擬用的替身：取代 ip/ 裡的模組，模組名稱和 IP 一樣
 │   ├── ip-models.f      （需要時才建）要拿來模擬的 Quartus 產生模型清單
 │   ├── golden/          標準答案圖（.ppm），進版控，改程式後拿來比對
 │   └── out/             模擬輸出（.vvp、.vcd、.ppm），不進版控
-├── scripts/             GIF 轉 ROM 檔的工具
+├── scripts/             GIF 轉 .hex 的工具
 ├── playground/spade/    Spade 草稿區：先用 Spade 驗證想法再手動翻成 Verilog，不屬於繳交的程式碼
 ├── quartus/             nyancat.qpf、nyancat.qsf、nyancat.sdc；建置輸出不進版控
 ├── docs/
@@ -27,7 +29,9 @@ nyancat-on-DE10lite/
 └── flake.nix            模擬環境（Icarus、GTKWave、Surfer、Verilator、Python、just）；`.#spade` 另外加 Spade 工具
 ```
 
-`rtl/` 照 spec 分工的三塊分資料夾。每個人只改自己那一塊，PR 一看路徑就知道是誰的範圍。
+`rtl/` 照 spec 的分工分資料夾：每個人只改自己那一塊，PR 一看路徑就知道是誰的範圍。組員 1 有兩個資料夾，`top/` 放把大家接起來的部分，`cpu/` 放 CPU 自己。spec 的提案是把 `clk_gen`、主記憶體、reset 產生交給組員 3，還沒經過全組同意，所以上面的目錄先不動；定案後檔案跟著搬，資料夾要不要改名到時候再定。
+
+assembler、Lisp compiler、OS 和各個程式的原始碼放哪裡也還沒定。
 
 ## 兩邊通用的規則
 
@@ -35,7 +39,7 @@ nyancat-on-DE10lite/
 | --- | --- |
 | 一個檔案一個模組，檔名和模組名稱一樣（`vga_timing` 放在 `vga_timing.v`） | 找檔案、寫 `.qsf` 檔案清單、看 PR 都靠檔名 |
 | 只用 Verilog-2001 | Quartus Lite 預設用 Verilog-2001 解析；`just` 呼叫 Icarus 時加 `-g2001`，Icarus 接受的語法 Quartus 也接受 |
-| `rtl/` 不直接例化 Intel 原語（`altpll`、`altsyncram` 這類） | Icarus 沒有 Intel 的模擬庫。IP 一律放在 `ip/`，模擬時由 `sim/models/` 的同名替身取代；ROM 用 HDL 寫法讓 Quartus 推斷成 M9K |
+| `rtl/` 不直接例化 Intel 原語（`altpll`、`altsyncram` 這類） | Icarus 沒有 Intel 的模擬庫。IP 一律放在 `ip/`，模擬時由 `sim/models/` 的同名替身取代；記憶體用 HDL 寫法讓 Quartus 推斷成 M9K |
 | `rtl/` 不放只能模擬的語法（`#` 延遲、`$display`） | Quartus 合成時會忽略，模擬和上板的行為就不一樣 |
 | `sim/` 的東西不加進 `.qsf` | 替身和 testbench 不能合成 |
 
@@ -45,8 +49,8 @@ Quartus 的 IP（PLL、SDRAM 控制器）放 `ip/<名稱>/`，由 Quartus 產生
 
 模擬時有兩種做法，同一個模組只能選一種：
 
-- 手寫替身：`sim/models/` 放一個同名、只描述行為的替身。例如 `clk_gen` 裡例化 PLL 模組 `pll_main`：合成時這個名字對到 `ip/pll_main/`，模擬時對到 `sim/models/pll_main.v`（直接產生 25 MHz 時脈的行為模型）。替身也是 Verilog，由平台負責人自己寫。PLL 用這種。
-- 用 Quartus 產生的模擬模型：Platform Designer 會在 `ip/<名稱>/simulation/` 產生 SDRAM 控制器和 SDRAM 晶片的模擬模型。把要用的檔案路徑（相對於 repo 根目錄，一行一個，`#` 開頭是註解）寫進 `sim/ip-models.f`，`just sim` 會一起編。spec 的「SDRAM IP 整合」和「頂層」testbench 用這種。
+- 手寫替身：`sim/models/` 放一個同名、只描述行為的替身。例如 `clk_gen` 裡例化 PLL 模組 `pll_main`：合成時這個名字對到 `ip/pll_main/`，模擬時對到 `sim/models/pll_main.v`（直接產生 25 MHz 時脈的行為模型）。替身也是 Verilog，由負責的組員自己寫。PLL 用這種。
+- 用 Quartus 產生的模擬模型：Platform Designer 會在 `ip/<名稱>/simulation/` 產生 SDRAM 控制器和 SDRAM 晶片的模擬模型。把要用的檔案路徑（相對於 repo 根目錄，一行一個，`#` 開頭是註解）寫進 `sim/ip-models.f`，`just sim` 會一起編。spec 的「SDRAM IP 整合」testbench 用這種。
 
 ### 檔案清單
 
@@ -80,8 +84,10 @@ testbench 裡的檔案路徑（`$dumpfile`、`$fopen` 寫 `.ppm`、`$readmemh`�
 
 ## 待確認
 
-- [x] ROM 初始化檔格式：全組用 `.hex`，`tile_rom` 用 `$readmemh` 讀。Icarus 讀不了 `.mif`，Quartus 合成支援 `$readmemh`（[Intel 文件](https://www.intel.com/content/www/us/en/docs/programmable/683283/18-1/initial-constructs-and-memory-system-tasks.html)），所以同一份檔案兩邊都能用。這裡的 `.hex` 是 `$readmemh` 的格式（一行一個十六進位值，可以用 `//` 註解），不是 Intel HEX；不要在 Quartus 的 IP 設定裡把它當成 memory initialization file 指定。
-- [ ] `$readmemh` 的相對路徑：Icarus 從 repo 根目錄算；Quartus 從哪裡算（`quartus/` 還是原始檔所在的資料夾）官方文件沒寫清楚，第一次合成 `tile_rom` 時實測。
-- [ ] Platform Designer 產生的 SDRAM 模擬模型 Icarus 能不能編：產生的模型有時是 SystemVerilog，或需要 Intel 的 `altera_mf` 模擬庫。第一次產生 SDRAM IP 時先跑 `just sim` 確認；編不過就改用手寫替身，或只在 Linux 上用 Quartus 附的 Questa 跑這兩個 testbench。
+- [x] 記憶體初始化檔格式：全組用 `.hex`，用 `$readmemh` 讀。assembler 也輸出這個格式。Icarus 讀不了 `.mif`，Quartus 合成支援 `$readmemh`（[Intel 文件](https://www.intel.com/content/www/us/en/docs/programmable/683283/18-1/initial-constructs-and-memory-system-tasks.html)），所以同一份檔案兩邊都能用。這裡的 `.hex` 是 `$readmemh` 的格式（一行一個十六進位值，可以用 `//` 註解），不是 Intel HEX；不要在 Quartus 的 IP 設定裡把它當成 memory initialization file 指定。
+- [ ] `$readmemh` 的相對路徑：Icarus 從 repo 根目錄算；Quartus 從哪裡算（`quartus/` 還是原始檔所在的資料夾）官方文件沒寫清楚，第一次合成有初始內容的記憶體時實測。
+- [ ] Platform Designer 產生的 SDRAM 模擬模型 Icarus 能不能編：產生的模型有時是 SystemVerilog，或需要 Intel 的 `altera_mf` 模擬庫。第一次產生 SDRAM IP 時先跑 `just sim` 確認；編不過就改用手寫替身，或只在 Linux 上用 Quartus 附的 Questa 跑用到 SDRAM 的 testbench。
+- [x] `rtl/` 的子資料夾照新分工重分成 `top/`、`cpu/`、`display/`、`sdram/`、`io/`（2026-12-08）。
+- [ ] assembler、Lisp compiler、OS 和各個程式的原始碼放哪個資料夾；assembler 產生的 `.hex` 要不要進版控。
 - [ ] 頂層模組名稱暫定 `nyancat_top`（`.qsf` 的 `TOP_LEVEL_ENTITY`），改名要同時改 `.qsf`。
 - [ ] 腳位取自第三方 GitHub 上的 Terasic System Builder `.qsf` 副本，第一次上板前對照 DE10-Lite User Manual 的腳位表。
