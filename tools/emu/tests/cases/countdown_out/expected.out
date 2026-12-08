@@ -1,0 +1,15 @@
+out 0x00000018
+out 0x00000010
+out 0x00000008
+halt at 0x00000024
+sp     0x00010004
+fp     0x00000000
+hp     -
+hl     -
+env    -
+tvec   0x00000000
+epc    -
+cause  -
+gb     -
+status 0x00000000
+stack  0x00000000

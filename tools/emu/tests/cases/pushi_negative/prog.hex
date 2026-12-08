@@ -1,0 +1,8 @@
+// pushi_negative: 負的立即值和 fxneg。
+// pushi -1：0xffff 先做 sign extend 再左移 3 位 -> 0xfffffff8；fxneg 後得到 1 -> 0x08。
+// pushi -32768：最小的 S16，0x8000 -> 0xffff8000 -> 左移 3 位 0xfffc0000。
+// 每行：機器碼  // 位址  指令  說明
+1000ffff  // 00000000  pushi -1
+8f000000  // 00000004  fxneg
+10008000  // 00000008  pushi -32768
+01000000  // 0000000c  halt
