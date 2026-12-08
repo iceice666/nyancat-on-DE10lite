@@ -1,48 +1,38 @@
-# 彩虹貓 VGA 動畫系統（nyancat-on-DE10lite）
+# SLM32 堆疊機與多工 OS（nyancat-on-DE10lite）
 
-課程期末專題：在 Terasic DE10-Lite（MAX 10 10M50）上用 Verilog 產生 VGA 時序和繪圖邏輯，即時畫出會動的彩虹貓、彩虹和星星。延伸功能把畫面改存到 SDRAM 的雙緩衝 frame buffer，再由 VGA 讀出。
+課程期末專題：在 Terasic DE10-Lite（MAX 10 10M50）上用 Verilog 實作一顆 32 位元的堆疊機 CPU，指令集是自己設計的 SLM32。CPU 上跑一個小 OS，用 vblank 中斷輪流執行最多 4 個程式：彩虹貓、Bad Apple、TinyLM。每個程式有自己的畫面，經 VGA 輸出，用開關切換要看哪一個。
+
+原題目是「彩虹貓 VGA 動畫系統」，12/8 提案後改版，repo 名稱沒有改。
 
 完整規格在 [docs/spec.md](docs/spec.md)，本檔只是入口。兩者不一致時，以 spec 為準。
 
 ## 目前進度
 
-- 提案準備完成，12/8 提案，1/5（二）期末報告與 demo。
-- 已有：規格、介面接線、專案目錄、模擬環境、Quartus 專案檔與腳位。
-- 還沒有：Verilog 和 testbench。`rtl/`、`sim/` 目前是空的資料夾，由負責的組員自己寫。
+- 12/8 提案完成，之後整份改版。新的功能清單還沒經過助教核准。1/5（二）期末報告與 demo。
+- 已有：改版後的規格、介面接線、SLM32 v0.2.2 指令集、模擬環境、Quartus 專案檔與腳位。
+- 還沒有：Verilog、testbench、assembler 和程式。`rtl/`、`sim/` 目前是空的資料夾，由負責的組員自己寫。
+- 提案中，待全組同意：CPU 的時脈、匯流排的節奏、記憶體配置和 I/O 暫存器的位址；主記憶體和時脈交給組員 3；12/15 檢查點、12/22 完成核心；SLM32 模擬器；哪些軟體可以用 AI 寫；Bonus 的做法。
+- 還沒定：SDRAM 的時脈、開機時怎麼把資料放進 SDRAM、12/22 之後的日程。清單在 [spec 的待確認事項](docs/spec.md#待確認事項)。
 
 ## 功能
 
-核心功能（C1–C5）只用 FPGA 內部記憶體，不用 SDRAM，確保一定能 demo。延伸功能（E1、E2）依順序做。
+核心功能（N1–N4）只用 FPGA 內部記憶體，不用 SDRAM。延伸功能（X1–X3）依順序做。
 
-| 編號 | 功能 |
-| --- | --- |
-| C1 | VGA 640×480 @ 60 Hz；SW8 打開測試彩條 |
-| C2 | 深藍背景、會波動的 6 色彩虹、彩虹貓動畫（邏輯解析度 160×120，放大 4×4） |
-| C3 | 至少 4 顆星星往左捲動並閃爍 |
-| C4 | SW 調速度和暫停，KEY0 重設，KEY1 切換 3 組配色 |
-| C5 | 七段顯示配色、速度、動畫格數；LED 顯示心跳和目前動畫格 |
-| E1 | SDRAM 雙緩衝 frame buffer；SW9 切換「直接繪圖」和「SDRAM」來源 |
-| E2 | 量測畫面寫入器每秒寫完幾張 frame，顯示在七段 |
+| 編號 | 層級 | 功能 |
+| --- | --- | --- |
+| N1 | 核心 | SLM32 CPU（min profile）：多週期 FSM、TOS cache、trap |
+| N2 | 核心 | 顯示：VGA 640×480 @ 60 Hz；160×120、4-bit 調色盤索引的 frame buffer，放大 4×4；ping-pong 交換 |
+| N3 | 核心 | SW、KEY、HEX、LED 都對應到記憶體位址，由程式控制 |
+| N4 | 核心 | 彩虹貓程式：在 CPU 上跑，畫出會動的彩虹貓 |
+| X1 | 延伸 1 | vblank 中斷 + 搶占式多工：最多 4 個 task，各有自己的畫面，用 2 個開關選要看哪個 |
+| X2 | 延伸 2 | Bad Apple：影格存在 SDRAM，由程式讀出來播放 |
+| X3 | 延伸 3 | Lisp compiler + TinyLM |
 
 驗收條件見 [spec 的功能清單](docs/spec.md#功能清單)。
 
 ## 板子操作
 
-| 輸入或輸出 | 作用 |
-| --- | --- |
-| `SW[3:0]` | 動畫速度：每（值 + 1）個 vsync 前進一格 |
-| `SW4` | 暫停 |
-| `SW8` | 測試模式（彩條） |
-| `SW9` | 畫面來源：0 = 直接繪圖、1 = SDRAM（E1） |
-| `KEY0` | 重設 |
-| `KEY1` | 切換配色 |
-| `HEX5` | 配色編號 |
-| `HEX4` | 速度（0–F），暫停時顯示 P |
-| `HEX3`–`HEX0` | SW9 = 0：動畫累計格數；SW9 = 1：寫入 fps（E2） |
-| `LEDR[5:0]` | 目前動畫格 |
-| `LEDR7` | SDRAM 讀取來不及（underflow），發生過就保持亮 |
-| `LEDR8` | SDRAM 有回應 |
-| `LEDR9` | 1 Hz 心跳 |
+開關、按鈕、七段和 LED 都由程式控制，硬體沒有寫死的功能；唯一的例外是提案把 `KEY0` 留給硬體 reset。各個程式怎麼用它們還沒定，定了以後補在這裡。
 
 ## 開發環境
 
@@ -83,42 +73,45 @@ Intel Mac 不在 flake 支援範圍內，請用 Homebrew 裝 Icarus Verilog。
 ## 目錄
 
 ```text
-rtl/platform/   平台模組：時脈、VGA 時序、繪圖器框架、輸出選擇、SDRAM 相關、頂層
-rtl/render/     繪圖邏輯：座標換算、圖層、圖塊 ROM、圖層合成、調色盤
-rtl/control/    控制與顯示：輸入同步、控制 FSM、七段與 LED
+rtl/top/        頂層、時脈、reset（組員 1）
+rtl/cpu/        CPU 核心、主記憶體（組員 1）
+rtl/display/    顯示：VGA 時序、frame buffer、調色盤（組員 2）
+rtl/sdram/      CPU 讀取 SDRAM 的路徑（組員 3）
+rtl/io/         I/O 周邊、匯流排解碼器（組員 4）
 ip/             Quartus 產生的 IP（PLL、SDRAM 控制器）
-mem/            ROM 初始化檔（.hex）
+mem/            記憶體初始化檔（.hex）
 sim/            testbench、共用工具、模擬替身、標準答案圖
 scripts/        GIF 轉 .hex 工具
 quartus/        Quartus 專案檔、腳位、時序約束
 docs/           規格與文件
 ```
 
-每個資料夾放什麼、檔案命名、兩套工具通用的寫法規則，見 [docs/project-structure.md](docs/project-structure.md)。
+assembler、OS 和程式要放哪裡還沒定。每個資料夾放什麼、檔案命名、兩套工具通用的寫法規則，見 [docs/project-structure.md](docs/project-structure.md)。
 
 ## 分工
 
-分成「平台」和「內容」兩層。平台負責所有和時序有關的模組，組員寫的都是組合邏輯，或照平台範本寫的 FSM 和 ROM。
+每個人都有自己寫的 Verilog，也有自己的程式。
 
-| 角色 | 負責 | 功能 |
+| 人 | Verilog | 軟體 |
 | --- | --- | --- |
-| 平台（[Brian Duan](https://github.com/iceice666)） | 時脈、VGA 時序、繪圖器框架、輸出選擇、SDRAM frame buffer、頂層整合、testbench 框架、範本 | C1、E1、E2 |
-| 組員 1 | 座標換算、四個圖層（貓、星星、彩虹、背景）、GIF 轉 .hex 工具 | C2、C3 |
-| 組員 2 | 圖塊 ROM、圖層合成、調色盤 | C2 |
-| 組員 3 | 輸入同步、控制 FSM、七段與 LED | C4、C5 |
+| 組員 1（[Brian Duan](https://github.com/iceice666)） | CPU 核心、頂層整合 | Lisp compiler、assembler、SLM32 模擬器、OS 核心（排程器、GC） |
+| 組員 2 | 顯示：VGA 時序、frame buffer 和交換、調色盤 | 彩虹貓、TinyLM |
+| 組員 3 | 主記憶體、時脈、reset（提案）；SDRAM：Intel IP 整合、CPU 讀取 SDRAM 的路徑 | Bad Apple 壓縮工具和播放程式 |
+| 組員 4 | I/O 周邊：程式讀寫的暫存器、同步、vblank 待處理位元；匯流排解碼器（提案） | OS 的 I/O 程式 |
 
-每人在自己的 branch 開發、自己 commit，用 pull request 合併，由另一位組員看過。模組介面已經定案，要改必須全組同意並更新 spec。
+每人在自己的 branch 開發、自己 commit，用 pull request 合併，由另一位組員看過。介面一旦定案，要改必須全組同意並更新 spec。
 
 ## 文件
 
 | 文件 | 內容 |
 | --- | --- |
-| [docs/spec.md](docs/spec.md) | 功能清單、模組規格、時脈與記憶體、分工、驗證計畫、bonus、時程、風險 |
-| [docs/interfaces.md](docs/interfaces.md) | 介面關係圖、每一條線的訊號名稱、寬度和時脈域 |
+| [docs/spec.md](docs/spec.md) | 功能清單、模組規格、軟體、時脈與記憶體、分工、驗證計畫、bonus、時程、風險 |
+| [docs/interfaces.md](docs/interfaces.md) | 介面關係圖、每一條線的名稱、寬度和方向 |
+| [docs/slm32-v0.2.2.txt](docs/slm32-v0.2.2.txt) | SLM32 指令集的正式定義 |
 | [docs/project-structure.md](docs/project-structure.md) | 目錄、工具流程、指令 |
 | [docs/ai-policy.md](docs/ai-policy.md) | AI 使用政策與使用紀錄 |
-| [docs/proposal.pdf](docs/proposal.pdf) | 12/8 提案簡報 |
+| [docs/proposal.pdf](docs/proposal.pdf) | 12/8 提案簡報，內容是改版前的設計 |
 
 ## AI 使用
 
-本組的規則比課程嚴格：**Verilog 和 testbench 由負責的組員自己寫，AI 只用在文件、簡報和行政工作。** 用過 AI 都要在 [docs/ai-policy.md](docs/ai-policy.md) 的紀錄表加一列。給 coding agent 的規則在 [AGENTS.md](AGENTS.md)。
+本組的規則比課程嚴格：**Verilog 和 testbench 由負責的組員自己寫，AI 只用在文件、簡報和行政工作。** assembler、compiler、OS 和各個程式能不能用 AI 寫還沒定；提案是電腦上跑的工具可以、SLM32 上跑的程式自己寫，見 [spec 的「工具」](docs/spec.md#工具)。用過 AI 都要在 [docs/ai-policy.md](docs/ai-policy.md) 的紀錄表加一列。給 coding agent 的規則在 [AGENTS.md](AGENTS.md)。

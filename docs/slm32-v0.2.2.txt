@@ -1,0 +1,1133 @@
+[settings]
+name    = "SLM32"
+version = "0.2.2"
+
+
+; ================================================================
+; 變更紀錄
+; ================================================================
+;
+; v0.2.2（2026-12-08）
+;   補上 reset 後的狀態，並把 in / out 改成 [opt]。encoding 不變，未新增 opcode。
+;   - Trap 總則新增「Reset」：reset 後 PC = TVEC + 4 * 0，也就是把 reset
+;     當成第 0 號進入點；SP 有固定的 reset 值；IE 與 in_trap 為 0。
+;   - cause 註解補充：00000000 不是 cause code，該進入點保留給 reset。
+;   - in / out 標為 [opt]。沒有標準輸入／輸出裝置的實作不實作它們，
+;     執行時觸發 UNIMPL。
+;   以上修改由 Claude 依 2026-12-08 與 Brian Duan 的討論起草，是提案，
+;   尚未經全組同意。
+;
+; v0.2.1（2026-12-08）
+;   為 DE10-Lite 專題的多工 OS 加入外部中斷。encoding 不變，未新增 opcode。
+;   - 新增 sysreg STATUS = 1001（IE 中斷開關、唯讀的 in_trap）。
+;   - 新增 cause VBLANK = 00010000。
+;   - Trap 總則新增「外部中斷」：接受條件、進入語意，以及 in_trap 期間
+;     中斷保持待處理、不算 nested fault。
+;   - sysreg 註解補充：多工系統的 HL / GB 必須可寫。
+;   - 實作說明 (7)：TOS cache 對軟體不可見，rdreg / wrreg sp 的一致性
+;     由硬體負責。
+;   以上修改由 Claude 依 2026-12-08 的討論起草，尚未經全組同意。
+;
+; v0.2
+;   原始版本。
+;
+;
+; ================================================================
+; Profiles
+; ================================================================
+;
+; 本規格定義兩個 profile：
+;
+;   SLM32-min   最小硬體實作。標記 [opt] 的 instruction 未實作，
+;               執行時觸發 UNIMPL trap，由軟體 handler 模擬。
+;
+;   SLM32       完整實作。所有 instruction 由硬體執行。
+;
+; 兩個 profile 共用完全相同的 encoding 與語意。
+; 同一份 binary 可在兩者上執行，差別僅在速度。
+;
+; 實作可自由選擇介於兩者之間的任意子集：
+; 只要未實作的 instruction 一律觸發 UNIMPL，binary 相容性即成立。
+;
+;
+; UNIMPL trap 語意：
+;
+;   CAUSE = UNIMPL
+;   EPC   = PC              (指向未實作的 instruction 本身)
+;   PC    = TVEC + 4 * UNIMPL
+;
+; 必須為 precise fault：
+; operand stack、SP、FP、HP、ENV 皆不得被修改。
+;
+; handler 流程：
+;
+;   1. 讀取 [EPC] 取得 instruction word
+;   2. 解碼並以軟體完成該操作（含 stack 效果）
+;   3. EPC = EPC + 4
+;   4. IRET
+;
+; 步驟 3 以 rdreg/wrreg 完成：
+;
+;   rdreg epc
+;   pushi 4
+;   radd
+;   wrreg epc
+;   iret
+;
+;
+; ================================================================
+; Hardware implementation notes
+; ================================================================
+;
+; 以下性質是刻意設計的，實作時不應重新發明：
+;
+; (1) FIXNUM tag = 000，因此 tagged fixnum 可直接做 ADD / SUB / NEG
+;     與 signed 比較，不需 untag。
+;
+; (2) FIXNUM overflow 偵測等同 32-bit signed adder 的 V flag：
+;
+;         V = ((A ^ R) & (B ^ R)) >> 31
+;
+;     不需要額外的 29-bit 範圍比較器。
+;
+; (3) 常數 shift 一律是接線，不得接上 barrel shifter：
+;
+;         rawfix / fixraw / codeaddr     shift = 3
+;         objref / objset index scaling  shift = 1  (FIXNUM 已含 <<3)
+;         tagof                          (A[2:0] << 3)
+;         TVEC + 4*cause / GB + 4*n      shift = 2
+;
+;     全機只需要「一個」32-bit barrel shifter，
+;     供 rshl / rshr / rsar 共用（dir + arith 兩條控制線）。
+;
+; (4) 全機只需要「一個」32-bit adder。
+;     PC+4、SP±4、FP±offset、HP+8、trap vector、global base、
+;     ALU ADD/SUB 全部共用。
+;
+;     沒有任何 instruction 需要在單一 cycle 內做兩次 32-bit 加法。
+;     ldarg / ldlocal 的 4*(n+1)、20+4*n 由 decoder 以
+;     8-bit immediate 算出 10-bit 常數後送入主 adder。
+;
+; (5) 建議微架構：多週期 FSM + 單埠記憶體 + 一級 TOS cache。
+;     不建議 pipeline。TOS cache 面積小但效益大，建議保留。
+;
+; (6) instruction word 固定 32-bit。
+;     若 code size 成為瓶頸，可另定 16-bit 短格式 profile；
+;     目前不納入本規格。
+;
+; (7) TOS cache 對軟體不可見（v0.2.1）。
+;
+;     切換 task 時以 wrreg sp 換掉整個 operand stack。一致性由硬體負責，
+;     軟體不需要、也不得依賴 TOS cache 的存在：
+;
+;     rdreg sp  讀到的值，等同 operand stack 內容全部都在記憶體時的 SP。
+;
+;     wrreg sp  pop 出新的 SP 值之後，若 TOS cache 仍持有舊 stack 的
+;               內容，必須先寫回舊 SP 所指的位置，再換上新的 SP。
+;               換上之後，TOS cache 必須反映新 stack 的內容
+;               （重新從記憶體載入，或標記為空）。
+;
+;     成本：wrreg sp 多 1～2 個 FSM state。
+;     testbench 必須涵蓋「切換 SP 前後 stack top 正確」。
+;
+;
+; ================================================================
+; Raw value liveness rule  (GC contract)
+; ================================================================
+;
+; operand stack 上可能同時存在 tagged value 與 raw value
+; (pushraw / load_* / rdreg sp|fp|hp|hl|tvec|epc|cause|gb|status 的結果)。
+;
+; collector 無法區分兩者，因此：
+;
+;   raw value 不得跨越任何可能觸發 GC 的 instruction 存活於
+;   operand stack、local slot、argument slot 或 environment slot。
+;
+; 可能觸發 GC 的 instruction：
+;
+;   cons / alloc / allocv / makeenv / makeclosure
+;   call / callc / tailcall / tailcallc   (可能觸發 UNIMPL handler)
+;
+; compiler 必須保證此性質。硬體不檢查。
+;
+; RAW POINTER 例外：
+; ptraddr 的結果是 raw address，同樣受本規則約束。
+; 需要跨越 allocation 時應保留 tagged pointer，事後重新 ptraddr。
+;
+;
+; ================================================================
+; Precise allocation fault
+; ================================================================
+;
+; cons / alloc / allocv / makeenv / makeclosure 若空間不足，
+; 必須觸發 precise 的 HEAP_FULL：
+;
+;   EPC = PC
+;   operand stack、SP、HP 均未被修改
+;
+; handler 完成 GC 後 IRET，該 instruction 原樣重新執行。
+
+
+[fields]
+
+tag
+fixnum   000
+cons     001
+object   010
+closure  011
+char     100
+code     101
+special  110
+reserved 111
+
+
+special
+nil     00000000
+true    00000001
+unbound 00000010
+eof     00000011
+
+
+otype
+vector      00000001
+string      00000010
+symbol      00000011
+bignum      00000100
+environment 00000101
+bytevector  00000110
+record      00000111
+
+
+; sysreg
+;
+; v0.2 變更：移除 DYN。
+; v0.2.1 變更：新增 STATUS = 1001。1010..1111 reserved。
+;
+; TVEC / HL / GB 允許實作為 read-only 常數。
+; 該情況下 wrreg 觸發 INVALID trap。
+; SLM32-min 建議如此實作，可省去三組 32-bit FF 與 mux port。
+;
+; 例外（v0.2.1）：若系統要在多個 task 之間切換，且每個 task 有各自的
+; heap 與 global 區，HL / GB 必須可寫，因為切換 task 時要換掉它們。
+; TVEC 全系統共用，仍可為 read-only。
+;
+; SP / FP / HP / ENV 必須可讀可寫。
+; EPC / CAUSE 必須可讀可寫（handler 需要調整 EPC 以跳過 instruction）。
+;
+; STATUS（v0.2.1）：
+;
+;   bit 0  IE       可讀可寫。1 = 接受外部中斷。reset 後為 0。
+;   bit 1  in_trap  唯讀。wrreg 時忽略此 bit。
+;   其餘   reserved，讀為 0，寫入忽略。
+;
+; 開關中斷以 wrreg status 完成，例如關中斷：
+;
+;   pushraw 0
+;   wrreg status
+
+sysreg
+sp    0000
+fp    0001
+hp    0010
+hl    0011
+env   0100
+tvec  0101
+epc   0110
+cause 0111
+gb    1000
+status 1001
+
+
+cause
+type_error 00000001
+overflow   00000010
+div_zero   00000011
+bounds     00000100
+heap_full  00000101
+invalid    00000110
+alignment  00000111
+bad_frame  00001000
+unimpl     00001001
+vblank     00010000
+user       10000000
+
+; v0.2.1：vblank 為外部中斷，見 Trap 總則的「外部中斷」。
+; v0.2.2：00000000 不是 cause code，任何 fault 或中斷都不會產生它。
+;         TVEC + 4 * 0 這個進入點保留給 reset，見 Trap 總則的「Reset」。
+; 00010001..01111111 reserved，保留給之後的外部中斷。
+
+
+; ================================================================
+; Trap 總則
+; ================================================================
+;
+; 硬體 fault：
+;   CAUSE = cause code
+;   EPC   = PC              (指向出錯的 instruction)
+;   PC    = TVEC + 4 * cause
+;
+; explicit trap instruction：
+;   EPC   = PC + 4          (指向下一條 instruction)
+;
+; 所有 fault 必須 precise：
+; 觸發 fault 的 instruction 不得產生任何 architectural side effect。
+;
+; Nested fault：
+; 硬體維護一個 in_trap bit，於進入 trap 時設定、IRET 時清除。
+; 若 in_trap 為 1 時再次發生 fault，CPU 進入 HALT，
+; CAUSE 保留第二次 fault 的 cause code，EPC 保留第一次的值。
+;
+; 此規則使 handler 的 bug 表現為確定性停機而非靜默損壞。
+; 成本為 1 個 FF。
+;
+;
+; 外部中斷（v0.2.1）：
+;
+; 中斷來源（目前只有 VBLANK）由 CPU 外部的周邊產生「待處理」訊號。
+; 中斷不是 fault，不適用 nested fault 規則。
+;
+; 接受條件，在一條 instruction 完整執行完、下一條開始之前檢查：
+;
+;   待處理 && STATUS.IE == 1 && in_trap == 0
+;
+; 接受時：
+;
+;   CAUSE   = VBLANK
+;   EPC     = 下一條尚未執行的 instruction 的位址
+;   PC      = TVEC + 4 * VBLANK
+;   in_trap = 1
+;   通知周邊清除待處理
+;
+; 被中斷的 instruction 必須已完整執行，或完全未執行，不得只做一半。
+; operand stack、SP、FP、HP、ENV 不得被修改。
+;
+; in_trap 為 1 時（例如 GC 中的 HEAP_FULL handler、UNIMPL handler、
+; 或中斷 handler 本身），中斷保持待處理，不觸發 HALT。
+; IRET 清除 in_trap 後，若仍有待處理的中斷且 IE 為 1，
+; 在返回位置的 instruction 執行前即被接受。
+;
+; 代價：handler 執行超過一張畫面（約 16.7 ms）時，該段期間不會切換 task。
+;
+;
+; Reset（v0.2.2）：
+;
+; reset 不是 trap，不設定 CAUSE 與 EPC。reset 後：
+;
+;   PC        = TVEC + 4 * 0     (reset 視為第 0 號進入點)
+;   SP        = 實作定義的固定值
+;   STATUS.IE = 0
+;   in_trap   = 0
+;
+; 其他 sysreg 的內容未定義，由開機程式設定。
+; TVEC 若實作為可寫，其 reset 值由實作定義。
+;
+; 第 0 號進入點只有一條 instruction 的空間，通常放一條 jmp 跳到開機程式。
+; SP 需要 reset 值，因為開機程式在設定 SP 之前就要用到 operand stack
+; （wrreg sp 本身就要先 push 一個值）。
+;
+; DE10-Lite 專題的實作：TVEC 為 read-only 常數 0，所以 reset 後 PC = 0；
+; SP 的 reset 值為 0x00010000。
+
+
+[instructions]
+
+; ================================================================
+; System
+; ================================================================
+
+nop
+00000000 00000000 00000000 00000000
+; 不執行任何操作。
+
+
+halt
+00000001 00000000 00000000 00000000
+; 停止 CPU。
+
+
+trap %a(cause)
+00000010 aaaaaaaa 00000000 00000000
+; 主動觸發 trap。
+; CAUSE = %a
+; EPC = PC + 4
+; PC = TVEC + 4 * %a
+
+
+iret
+00000011 00000000 00000000 00000000
+; 從 trap 返回。
+; PC = EPC
+; in_trap = 0
+
+
+rdreg %a(sysreg)
+00000100 aaaa0000 00000000 00000000
+; 將 special register %a 的值 push 到 operand stack。
+;
+; 結果為 raw value，受 raw value liveness rule 約束。
+; ENV 為 tagged Lisp value，不受此限。
+
+
+wrreg %a(sysreg)
+00000101 aaaa0000 00000000 00000000
+; pop stack top，寫入 special register %a。
+;
+; SP / FP / HP / HL / TVEC / EPC / CAUSE / GB / STATUS 為 raw value。
+; ENV 為 tagged Lisp value。
+;
+; 若目標 register 實作為 read-only -> INVALID。
+
+
+in  [opt]
+00000110 00000000 00000000 00000000
+; 從標準輸入讀取一個 raw 32-bit word 並 push。
+;
+; v0.2.2：[opt]。沒有標準輸入裝置的實作不實作，觸發 UNIMPL。
+
+
+out  [opt]
+00000111 00000000 00000000 00000000
+; pop 一個 32-bit word 並送至標準輸出裝置。
+;
+; v0.2.2：[opt]。沒有標準輸出裝置的實作不實作，觸發 UNIMPL。
+; 系統可以在 UNIMPL handler 裡給 in / out 意義，
+; 例如讓 out 在畫面上印一個字元。
+
+
+; ================================================================
+; Stack / literals
+; ================================================================
+
+pushi %a:U16(immediate)
+00010000 00000000 aaaaaaaa aaaaaaaa
+; 將 16-bit immediate 視為 signed two's-complement integer，
+; sign-extend 後轉為 FIXNUM 並 push。
+;
+; result = sign_extend(%a) << 3
+;
+; sign-extend 與 <<3 皆為接線。
+
+
+pushraw %a:U16(immediate | label)
+00010001 00000000 aaaaaaaa aaaaaaaa
+; 將 %a zero-extend 成 raw 32-bit value 並 push。
+; 不加入任何 tag。
+
+
+pushspecial %a(special)
+00010010 aaaaaaaa 00000000 00000000
+; push SPECIAL value。
+;
+; result = (%a << 3) | 0b110
+
+
+; 以下四者為 pushspecial 的 assembler alias，非獨立 opcode。
+
+pushnil
+00010010 00000000 00000000 00000000
+
+pusht
+00010010 00000001 00000000 00000000
+
+pushunbound
+00010010 00000010 00000000 00000000
+
+pusheof
+00010010 00000011 00000000 00000000
+
+
+pushcode %a:U16(immediate | label)
+00010011 00000000 aaaaaaaa aaaaaaaa
+; 將 code address %a 編碼成 tagged CODE value。
+;
+; result = (%a << 3) | 0b101
+
+
+dup
+00010100 00000000 00000000 00000000
+; ... a -- ... a a
+
+
+drop
+00010101 00000000 00000000 00000000
+; ... a -- ...
+
+
+swap
+00010110 00000000 00000000 00000000
+; ... a b -- ... b a
+
+
+over
+00010111 00000000 00000000 00000000
+; ... a b -- ... a b a
+
+
+rot
+00011000 00000000 00000000 00000000
+; ... a b c -- ... b c a
+
+
+pick %a:U8(immediate)
+00011001 aaaaaaaa 00000000 00000000
+; 複製距離 stack top %a 格的值。
+;
+; pick 0 == dup
+
+
+pushptr %a(tag), %b:U16(immediate | label)
+00011010 aaa00000 bbbbbbbb bbbbbbbb
+; 將 8-byte aligned address %b 加上 pointer tag %a 並 push。
+;
+; %a 必須為 cons/object/closure。
+;
+; result = %b | %a
+
+
+; ================================================================
+; ALU encoding
+;
+; opcode[4:0] = ALU_MODE
+; opcode[7:5] = semantic class
+;
+;   001xxxxx  Raw ALU
+;   100xxxxx  FIXNUM ALU
+;   101xxxxx  Tagged / conversion ALU
+;
+; ALU_MODE:
+;
+;   00000 ADD      01001 EQ       10000 LE
+;   00001 SUB      01010 ULT      10001 GT
+;   00010 AND      01011 SLT      10010 GE
+;   00011 OR       01100 MUL      10011 TAG
+;   00100 XOR      01101 DIV      10100 CLEAR_TAG
+;   00101 NOT      01110 MOD      10101 SET_TAG
+;   00110 SHL      01111 NEG      10110 TAG_EQ
+;   00111 SHR                     10111..11111 reserved
+;   01000 SAR
+;
+; 型別檢查、overflow trap、operand untag/retag、B 輸入常數、
+; T/NIL result encoding 等皆為 decoder-side control，
+; 不佔用 ALU mode。
+;
+; TAG:        result = (A[2:0] << 3)
+; CLEAR_TAG:  result = A & 0xfffffff8
+; SET_TAG:    result = (A & 0xfffffff8) | B[2:0]
+; TAG_EQ:     result = ((A & 7) == B[2:0]) ? T : NIL
+;
+; TAG / CLEAR_TAG / SET_TAG / TAG_EQ 全為接線與比較，無算術成本。
+; ================================================================
+
+
+; ================================================================
+; Raw ALU -- 001xxxxx
+;
+; binary:  ... a b -- ... (a OP b)
+; ================================================================
+
+radd
+00100000 00000000 00000000 00000000
+; ALU_MODE = ADD
+
+
+rsub
+00100001 00000000 00000000 00000000
+; ALU_MODE = SUB
+
+
+rand
+00100010 00000000 00000000 00000000
+; ALU_MODE = AND
+
+
+ror
+00100011 00000000 00000000 00000000
+; ALU_MODE = OR
+
+
+rxor
+00100100 00000000 00000000 00000000
+; ALU_MODE = XOR
+
+
+rnot
+00100101 00000000 00000000 00000000
+; ALU_MODE = NOT
+; ... a -- ... ~a
+
+
+rshl
+00100110 00000000 00000000 00000000
+; ALU_MODE = SHL
+; ... value shift -- ... value<<shift
+; shift 取低 5 bits。
+
+
+rshr
+00100111 00000000 00000000 00000000
+; ALU_MODE = SHR
+; Logical right shift。
+
+
+rsar
+00101000 00000000 00000000 00000000
+; ALU_MODE = SAR
+; Arithmetic right shift。
+
+
+req
+00101001 00000000 00000000 00000000
+; ALU_MODE = EQ
+; Raw bit equality。返回 tagged T / NIL。
+
+
+rult
+00101010 00000000 00000000 00000000
+; ALU_MODE = ULT
+; Raw unsigned a < b。
+
+
+rslt
+00101011 00000000 00000000 00000000
+; ALU_MODE = SLT
+; Raw signed a < b。
+
+
+; 00101100..00111111 reserved.
+
+
+; ================================================================
+; FIXNUM ALU -- 100xxxxx
+;
+; operand 非 FIXNUM -> TYPE_ERROR。
+; ================================================================
+
+fxadd
+10000000 00000000 00000000 00000000
+; ALU_MODE = ADD
+; ... a b -- ... a+b
+;
+; tagged FIXNUM 直接相加，tag 自動保持 000。
+; overflow 以 adder 的 V flag 偵測 -> OVERFLOW。
+
+
+fxsub
+10000001 00000000 00000000 00000000
+; ALU_MODE = SUB
+; 同 fxadd，overflow -> OVERFLOW。
+
+
+fxeq
+10001001 00000000 00000000 00000000
+; ALU_MODE = EQ
+; 返回 T / NIL。
+
+
+fxlt
+10001011 00000000 00000000 00000000
+; ALU_MODE = SLT
+; FIXNUM encoding 保持 signed ordering，可直接比較 tagged word。
+
+
+fxmul  [opt]
+10001100 00000000 00000000 00000000
+; ALU_MODE = MUL
+;
+; 需要 signed 29x29 -> 58-bit 中間結果以偵測 overflow。
+; overflow -> OVERFLOW。
+;
+; 實作建議：
+;   有 DSP block  -> 直接使用
+;   無 DSP block  -> sequential shift-add，或列為 UNIMPL
+
+
+fxdiv  [opt]
+10001101 00000000 00000000 00000000
+; ALU_MODE = DIV
+; FIXNUM signed division，truncate toward zero。
+; divide by zero -> DIV_ZERO。
+;
+; 組合式 divider 面積極大，SLM32-min 一律列為 UNIMPL。
+; 需要硬體實作時應採 sequential restoring division（32 cycles），
+; 共用主 adder 與 barrel shifter。
+
+
+fxmod  [opt]
+10001110 00000000 00000000 00000000
+; ALU_MODE = MOD
+; 符號跟隨被除數。
+; divide by zero -> DIV_ZERO。
+
+
+fxneg
+10001111 00000000 00000000 00000000
+; ALU_MODE = NEG
+; tagged FIXNUM 可直接取 two's-complement negation。
+; overflow -> OVERFLOW。
+
+
+fxle
+10010000 00000000 00000000 00000000
+; ALU_MODE = LE
+
+
+fxgt
+10010001 00000000 00000000 00000000
+; ALU_MODE = GT
+
+
+fxge
+10010010 00000000 00000000 00000000
+; ALU_MODE = GE
+
+
+; ================================================================
+; Tagged / conversion ALU -- 101xxxxx
+; ================================================================
+
+rawfix
+10100110 00000000 00000000 00000000
+; ALU_MODE = SHL, B = 3 (constant, 接線)
+; ... raw -- ... fixnum
+; 超出 29-bit signed payload -> OVERFLOW。
+
+
+codeaddr
+10100111 00000000 00000000 00000000
+; ALU_MODE = SHR, B = 3 (constant, 接線)
+; ... code -- ... raw_pc
+; 非 CODE -> TYPE_ERROR。
+
+
+fixraw
+10101000 00000000 00000000 00000000
+; ALU_MODE = SAR, B = 3 (constant, 接線)
+; ... fixnum -- ... raw
+; 非 FIXNUM -> TYPE_ERROR。
+
+
+eq
+10101001 00000000 00000000 00000000
+; ALU_MODE = EQ
+; ... a b -- ... bool
+; 比較完整 tagged word bit pattern。
+
+
+tagof
+10110011 00000000 00000000 00000000
+; ALU_MODE = TAG
+; ... value -- ... tag
+; ALU 輸出 (value & 7) << 3，tag 以 FIXNUM 形式返回。
+
+
+ptraddr
+10110100 00000000 00000000 00000000
+; ALU_MODE = CLEAR_TAG
+; ... ptr -- ... raw_address
+; 非 pointer tag -> TYPE_ERROR。
+; 結果為 raw value，受 raw value liveness rule 約束。
+
+
+settag %a(tag)
+10110101 aaa00000 00000000 00000000
+; ALU_MODE = SET_TAG
+; result = (value & ~7) | %a
+; 低階 primitive，不檢查 payload 有效性。
+;
+; CHAR 的建立與拆解由 settag / tagp / clear_tag 組合完成，
+; 不另設專用 instruction。
+
+
+tagp %a(tag)
+10110110 aaa00000 00000000 00000000
+; ALU_MODE = TAG_EQ
+; ... value -- ... bool
+
+
+; ================================================================
+; Control flow
+; ================================================================
+
+jmp %a:U16(immediate | label)
+01000000 00000000 aaaaaaaa aaaaaaaa
+; PC = %a
+
+
+jmp_star
+01000001 00000000 00000000 00000000
+; ... raw_address -- ...
+; PC = raw_address
+
+
+brnil %a:U16(immediate | label)
+01000010 00000000 aaaaaaaa aaaaaaaa
+; pop condition；== NIL 時 PC = %a。
+;
+; NIL 為單一 bit pattern，比較器寬度為 32 bit 的相等判斷。
+
+
+brtrue %a:U16(immediate | label)
+01000011 00000000 aaaaaaaa aaaaaaaa
+; pop condition；!= NIL 時 PC = %a。
+
+
+; ----------------------------------------------------------------
+; Frame layout  (v0.2：移除 DYN，header 由 20 bytes 縮為 16 bytes)
+;
+;   FP-4*argc  arg[argc-1]
+;   ...
+;   FP-4       arg[0]
+;   FP+0       saved FP
+;   FP+4       saved ENV
+;   FP+8       return PC (raw)
+;   FP+12      argc (raw)
+;   FP+16      local[0]
+;   FP+20      local[1]
+;   ...
+;
+; call / ret 各少一次 memory access。
+; ----------------------------------------------------------------
+
+call %a:U16(immediate | label), %b:U8(immediate)
+01000100 bbbbbbbb aaaaaaaa aaaaaaaa
+; Direct function call。
+;
+; %a = target PC
+; %b = argc
+;
+; caller 由右至左 push argument：
+;
+;   push argN ... push arg1 push arg0
+;   call target, argc
+;
+; 建立 frame，新 FP 指向 saved FP。
+; Direct CALL 不修改 ENV。
+
+
+callc %a:U8(immediate)
+01000101 aaaaaaaa 00000000 00000000
+; Closure call。
+;
+;   ... argN ... arg1 arg0 closure
+;
+; pop closure，驗證 CLOSURE tag（否則 TYPE_ERROR）。
+; 建立與 CALL 相同的 frame。
+;
+; ENV = closure.environment
+; PC  = closure.code
+
+
+ret
+01000110 00000000 00000000 00000000
+; 1. 保存 stack top 為 result
+; 2. 讀取 current frame 的 argc
+; 3. restore FP / ENV
+; 4. PC = saved return PC
+; 5. 丟棄 locals、temporaries、frame header、arguments
+; 6. push result
+;
+;   ... args frame locals result   -->   ... result
+;
+; 無 valid frame -> BAD_FRAME。
+
+
+tailcall %a:U16(immediate | label), %b:U8(immediate)  [opt]
+01000111 bbbbbbbb aaaaaaaa aaaaaaaa
+; Direct tail call。
+;
+; stack top 為新的 argc 個 argument（由右至左 push）。
+;
+; 1. 將新 argument 覆寫至 current frame 的 argument 區
+; 2. 更新 frame 中的 argc 為 %b
+; 3. SP 回退至 frame header 之後
+; 4. PC = %a
+;
+; FP / saved FP / saved ENV / return PC 保持不變，
+; 因此不消耗 stack 深度。
+;
+; 新 argc 可與原 argc 不同，argument 區隨之伸縮，
+; frame header 與其上內容整體位移。
+;
+; 實作為一個 memory copy 迴圈，共用主 adder，約增加 2 個 FSM state。
+; SLM32-min 可列為 UNIMPL，由軟體 handler 完成搬移。
+
+
+tailcallc %a:U8(immediate)  [opt]
+01001000 aaaaaaaa 00000000 00000000
+; Closure tail call。
+;
+;   ... argN ... arg1 arg0 closure
+;
+; 同 tailcall，另設 ENV = closure.environment。
+
+
+; 01001001 保留給 continuation / call-with-current-continuation
+; 01001010..01001111 reserved
+
+
+; ================================================================
+; Raw memory
+;
+; 所有 raw memory instruction 的位址為 raw value。
+; 未對齊的 16/32-bit 存取 -> ALIGNMENT。
+; ================================================================
+
+load_8  [opt]
+01010000 00000000 00000000 00000000
+; ... raw_address -- ... value
+; unsigned 8-bit，zero extend。
+;
+; 建議以 load_32 + barrel shifter + mask 的多週期序列實作，
+; 不要為此在 memory 介面加入 byte lane。
+;
+; 軟體模擬（UNIMPL handler）亦僅需 load_32 + rshr + rand。
+
+
+load_16  [opt]
+01010001 00000000 00000000 00000000
+; ... raw_address -- ... value
+; unsigned 16-bit，zero extend。
+
+
+load_32
+01010010 00000000 00000000 00000000
+; ... raw_address -- ... value
+; bit pattern 原樣載入。
+
+
+store_8  [opt]
+01010011 00000000 00000000 00000000
+; ... raw_address value -- ...
+; 寫入 value 低 8 bits。
+;
+; 建議以 read-modify-write 實作，重用既有 shifter 與 mask。
+
+
+store_16  [opt]
+01010100 00000000 00000000 00000000
+; ... raw_address value -- ...
+
+
+store_32
+01010101 00000000 00000000 00000000
+; ... raw_address value -- ...
+
+
+load_abs %a:U16(immediate | label)
+01010110 00000000 aaaaaaaa aaaaaaaa
+; 從 absolute address %a load 32-bit word 並 push。
+
+
+store_abs %a:U16(immediate | label)
+01010111 00000000 aaaaaaaa aaaaaaaa
+; ... value -- ...
+
+
+; ================================================================
+; CONS / Heap objects
+; ================================================================
+
+cons
+01100000 00000000 00000000 00000000
+; ... car cdr -- ... pair
+;
+;   [HP+0] = car
+;   [HP+4] = cdr
+;
+; result = HP | CONS_TAG
+; HP += 8
+;
+; HP+8 > HL -> precise HEAP_FULL。
+
+
+car
+01100001 00000000 00000000 00000000
+; ... pair -- ... car
+; 非 CONS -> TYPE_ERROR。
+
+
+cdr
+01100010 00000000 00000000 00000000
+; ... pair -- ... cdr
+; 非 CONS -> TYPE_ERROR。
+
+
+rplaca
+01100011 00000000 00000000 00000000
+; ... pair value -- ... pair
+
+
+rplacd
+01100100 00000000 00000000 00000000
+; ... pair value -- ... pair
+
+
+alloc %a(otype), %b:U16(immediate)
+01100101 aaaaaaaa bbbbbbbb bbbbbbbb
+; 配置 generic OBJECT。
+;
+;   +0 header
+;   +4 payload[0]
+;   ...
+;
+; header:
+;
+;   31       24 23       16 15                 0
+;   +----------+-----------+--------------------+
+;   |   type   |   flags   |    length words    |
+;   +----------+-----------+--------------------+
+;
+; flags 初始為 0。
+; flags 保留給 collector 使用（mark / forwarded / remembered）。
+; 硬體不讀取也不修改 flags。
+;
+; total size 向上 round 到 8-byte alignment。
+; payload 未初始化。
+;
+; 空間不足 -> precise HEAP_FULL。
+
+
+allocv %a(otype)
+01100110 aaaaaaaa 00000000 00000000
+; ... length -- ... object
+; length 必須為非負 FIXNUM，否則 TYPE_ERROR / BOUNDS。
+
+
+objref
+01100111 00000000 00000000 00000000
+; ... object index -- ... value
+;
+; address = (object & ~7) + 4 + (index_fixnum >> 1)
+;
+; FIXNUM 已含 <<3，故 4-byte scaling 為 >>1，屬接線。
+;
+; bounds check 對照 header 的 length words。
+; 越界 -> BOUNDS。
+
+
+objset
+01101000 00000000 00000000 00000000
+; ... object index value -- ... object
+;
+; 為 mutation point。若日後導入 generational GC，
+; write barrier 應掛在此處、rplaca / rplacd / stenv / stglobal。
+
+
+objlen
+01101001 00000000 00000000 00000000
+; ... object -- ... length   (FIXNUM)
+
+
+objtype
+01101010 00000000 00000000 00000000
+; ... object -- ... type     (FIXNUM)
+
+
+; ================================================================
+; Frames / lexical environments / closures
+; ================================================================
+
+enter %a:U8(immediate)
+01110000 aaaaaaaa 00000000 00000000
+; 為目前 frame 配置 %a 個 local slots，各初始化為 NIL。
+;
+; local 0 位於 FP + 16。
+
+
+ldarg %a:U8(immediate)
+01110001 aaaaaaaa 00000000 00000000
+; push argument %a。
+;
+; address = FP - 4*(%a + 1)
+;
+; 4*(%a+1) 由 decoder 從 8-bit immediate 算出 10-bit 常數。
+;
+; %a >= argc -> BOUNDS。
+
+
+starg %a:U8(immediate)
+01110010 aaaaaaaa 00000000 00000000
+; ... value -- ...
+
+
+ldlocal %a:U8(immediate)
+01110011 aaaaaaaa 00000000 00000000
+; push local %a。
+;
+; address = FP + 16 + 4*%a
+
+
+stlocal %a:U8(immediate)
+01110100 aaaaaaaa 00000000 00000000
+; ... value -- ...
+
+
+ldenv %a:U8(immediate)
+01110101 aaaaaaaa 00000000 00000000
+; 從目前 ENV 的 slot %a load value。
+; ENV 必須為 OBJECT/environment，否則 TYPE_ERROR。
+
+
+stenv %a:U8(immediate)
+01110110 aaaaaaaa 00000000 00000000
+; ... value -- ...
+
+
+makeenv %a:U8(immediate)
+01110111 aaaaaaaa 00000000 00000000
+; ... capture0 ... captureN -- ... environment
+;
+; %a 為 capture 數量。
+; environment.payload[i] = capture[i]
+;
+; 空間不足 -> precise HEAP_FULL。
+
+
+makeclosure %a:U16(immediate | label)
+01111000 00000000 aaaaaaaa aaaaaaaa
+; ... environment -- ... closure
+;
+;   +0 raw code PC
+;   +4 tagged environment
+;
+; result = address | CLOSURE_TAG
+; environment 可為 NIL 或 OBJECT/environment。
+;
+; 空間不足 -> precise HEAP_FULL。
+
+
+closureenv
+01111001 00000000 00000000 00000000
+; ... closure -- ... environment
+
+
+closurecode
+01111010 00000000 00000000 00000000
+; ... closure -- ... code
+
+
+ldglobal %a:U16(immediate)
+01111011 00000000 aaaaaaaa aaaaaaaa
+; push global slot %a。
+; address = GB + 4*%a
+
+
+stglobal %a:U16(immediate)
+01111100 00000000 aaaaaaaa aaaaaaaa
+; ... value -- ...
+
+
+argc
+01111101 00000000 00000000 00000000
+; 將目前 frame 的 argument count 以 FIXNUM push。
+
+
+argref
+01111110 00000000 00000000 00000000
+; ... index -- ... value
+; 動態讀取 argument[index]，index 為 FIXNUM。
+; 越界 -> BOUNDS。
+
+
+; 01111111 reserved
+; 11000000..11111111 reserved

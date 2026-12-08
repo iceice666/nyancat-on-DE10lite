@@ -1,165 +1,240 @@
-# 彩虹貓 VGA 動畫系統 — 專題 Spec
+# SLM32 堆疊機與多工 OS — 專題 Spec
 
-Nov 21, 2026 · [Brian Duan](https://github.com/iceice666)
+Nov 21, 2026 建立 · Dec 8, 2026 改版 · [Brian Duan](https://github.com/iceice666)
 
-> 本檔是專題規格的正式版本，內容以 repo 為準。最早匯出自[原文件](https://claude.ai/artifact/DV2JxJEBGfeahHRjarKbXk)的「計劃」分頁（2026-12-05），之後的修改都在 repo 進行。
+> 本檔是專題規格的正式版本，內容以 repo 為準。原題目是「彩虹貓 VGA 動畫系統」，12/8 提案後整份改版。
 
-**變更紀錄（v8，2026-12-07）**：模擬工具定為 Icarus Verilog，合成用 Quartus Prime Lite，因為開發同時在 macOS 和 Linux 上進行；新增 [project-structure.md](project-structure.md) 說明目錄和指令。ROM 初始化檔從 `.mif` 改成 `$readmemh` 格式的 `.hex`，因為 Icarus 讀不了 `.mif`，Quartus 合成兩種都能讀；GIF 工具改輸出 `.hex`。
+**狀態（2026-12-08）**：新的功能清單還沒經過助教核准，要問助教的事列在最後的「待確認事項」。文中寫「還沒定」或 `[?]` 的地方都還沒決定，不要當成定案的規格來實作。標「提案」的地方是 Brian 在 12/8 選的做法，還沒經過全組同意，全組同意後才算定案。
 
-**變更紀錄（v7，2026-12-07）**：`sdram_arbiter` 多一個輸出「寫入收下了」給 `frame_writer`，兩者同在 `clk_mem`。`frame_writer` 看到才換下一個像素。`frame_writer` 的寫入請求多 1 位元的「有寫入請求」，是 1 的時候位址和資料才算數。寫偽代碼版接線時發現原本少這兩條線，細節見 [interfaces.md](interfaces.md) 的 S21 和 Q16。
+**變更紀錄（v11，2026-12-08）**：把專案層面還沒定的事也逐題選了做法，寫成提案：主記憶體、`clk_gen`、reset 產生交給組員 3；12/15 檢查點、12/22 完成核心；寫一個電腦上跑的 SLM32 模擬器，由組員 1 負責；電腦上跑的工具可以用 AI 寫，SLM32 上跑的程式自己寫；效能提升的 bonus 用「軟體模擬的指令改成硬體做」；降低資源的 bonus 不排專門的工作，只訂打 tag 的規則。reset 後的狀態和 `in`、`out` 寫進 SLM32 的規格檔，升成 v0.2.2。
 
-**變更紀錄（v6，2026-12-07）**：`renderer_core` 的動畫狀態輸入包成一組 `anim_state`（`[2:0]` `anim_frame`、`[4:3]` `palette_sel`、`[?:5]` `star_phase`），由頂層拼好送給 `renderer_core` 和 `frame_writer`；`renderer_core`（含 `tile_rom`）和 `out_mux` 不接 reset；`renderer_core` 有兩份（核心路徑和 `frame_writer` 各一份），M9K 預算改成兩份 ROM；原本叫「讀寫順序安排」的模組定名為 `sdram_arbiter`。
+**變更紀錄（v10，2026-12-08）**：把介面上還沒定的事逐題選了做法，寫成提案：CPU 和 VGA 共用 25 MHz；匯流排用「等一下」線；記憶體配置和 I/O 暫存器的位址；一次寫入 8 個像素；交換在 vblank 生效；程式讀寫的暫存器都在 I/O 周邊；匯流排解碼器由組員 4 做；reset 是第 0 號進入點；`KEY0` 是硬體 reset；`in`、`out` 當成 UNIMPL；固定的 16 色調色盤；SDRAM 一次讀 32 bit。每一題的理由見 [interfaces.md](interfaces.md) 的「提案」。
 
-**變更紀錄（v5，2026-12-07）**：依介面關係圖的討論補齊跨時脈域和接線，細節見 [interfaces.md](interfaces.md)。reset 由頂層產生，兩個時脈域各自同步；`frame_tick` 定在可見區域結束時發出，動畫狀態只在 `frame_tick` 更新；`ctrl_fsm` 讀 SW8 並輸出 `test_mode`、`step_count`；`out_mux` 改收延遲 `LAT` 的 `x`、sync、`active`；`fps_counter` 改到 `clk_pix`；`underflow` 改由讀寫順序安排判斷；LEDR8 改成「SDRAM 有回應」；HEX4 改十六進位、暫停時顯示 P；HEX3–HEX0 平常顯示動畫累計格數；新增共用的 0.5 秒計時訊號；寫入 FIFO 放在讀寫順序安排（v2）。
+**變更紀錄（v9，2026-12-08）**：提案後整份改版。原本的設計是「硬體即時繪圖器 + SDRAM frame buffer」，改成「自己設計的 32 位元堆疊機 CPU + 多工 OS，彩虹貓變成 CPU 上跑的程式」。功能編號從 C1–C5、E1–E2 改成 N1–N4、X1–X3；模組、介面、分工全部重寫。v8 以前的內容不再適用，要看舊版請查 git 紀錄（`git show 3f3d337:docs/spec.md`）。
 
-**變更紀錄（v4，2026-12-07）**：依提案簡報定稿同步。拿掉 E3 遊戲模式，連同只給遊戲用的 `key_hold`、`cat_y`；SDRAM 控制器確定用 Intel IP；C1 補充彩條不經過繪圖器；KEY 板上已有硬體防彈跳，C4 和 `input_sync` 改成「同步與邊緣偵測」；LEDR7–9 分開寫；效能提升改成「單筆、輪流」對「連續、分批」；時程改成 1/5 期末報告的日程。
+相關文件：
 
-**變更紀錄（v3，2026-12-07）**：繪圖器的分工調整。組員 1 寫座標換算（新模組 `coord_scale`）和四個圖層；組員 2 寫圖塊 ROM（新模組 `tile_rom`）、圖層合成（新模組 `layer_mix`）和調色盤。平台的 `renderer_core` 改成框架：把這些模組接起來，並處理 ROM 讀取延遲和 `LAT` 延遲對齊。分工表、驗證計畫、Bonus、時程的負責人跟著調整。
-
-**變更紀錄（v2，2026-12-04）**：功能清單不變。分工改成「平台／內容」兩層：[Brian Duan](https://github.com/iceice666) 負責所有需要時序思維的平台模組，3 位組員負責圖層、調色盤、控制與顯示。新增「標準圖層介面」和「平台與內容的邊界」；驗證計畫、Bonus、時程、風險的負責人跟著調整。
-
-AI 可以用在哪裡、怎麼記錄：[AI 使用政策](ai-policy.md)
-
-提案簡報（12/8）：[proposal.pdf](proposal.pdf)
+- [介面關係圖與接線表](interfaces.md)：每一條線的名稱、寬度、方向
+- [SLM32 v0.2.2](slm32-v0.2.2.txt)：指令集的正式定義
+- [AI 使用政策](ai-policy.md)：AI 可以用在哪裡、怎麼記錄
+- [專案結構與工具流程](project-structure.md)：目錄和指令
+- [proposal.pdf](proposal.pdf)：12/8 的提案簡報，內容是改版前的設計
 
 ## 題目與目標
 
-**題目：彩虹貓 VGA 動畫系統。** 在 DE10-Lite 上用自己寫的 Verilog 產生 VGA 時序和繪圖邏輯，即時畫出會動的彩虹貓、彩虹和星星。延伸功能把畫面改存到 SDRAM 的雙緩衝 frame buffer，再由 VGA 讀出。
+**題目：SLM32 堆疊機與多工 OS。** 在 DE10-Lite 上用自己寫的 Verilog 實作一顆 32 位元的堆疊機（stack machine），指令集以 SLM32 為基礎。CPU 上跑一個小 OS，用 vblank 中斷輪流執行最多 4 個程式：彩虹貓、Bad Apple、TinyLM。每個程式有自己的畫面，用開關切換要看哪一個。
 
-設計原則：
+### 設計原則
 
-- 核心功能只用 FPGA 內部記憶體（M9K），不依賴 SDRAM，確保一定能 demo。
-- 有風險的功能都放在延伸功能。依評分表，核心正常、延伸沒做完仍有 60–90%。
+- 分層承諾：功能清單是評分依據，所以只把一定做得到的放進核心，其他寫成延伸，依順序做。
+- 核心功能只用 FPGA 內部記憶體（M9K），不依賴 SDRAM。SDRAM 從 X2 才出現。
+- 硬體只做軟體做不到或太慢的事：CPU、顯示、同步、暫存器。控制邏輯、七段解碼、按鈕的邊緣偵測都改由程式做。
 - 每個模組都有 testbench，上板前先模擬。
-- 模組之間的介面先定好，每位組員可以平行開發。
-- Bonus 目標：進階 I/O 整合（VGA + SDRAM，5%）、降低資源（最多 10%）、效能提升（最多 10%）。
+- 跨人的介面先定好，每個人可以平行開發。目前還有幾個介面沒定，見「待確認事項」。
 
 ## 功能清單
 
-核心功能 C1–C5 全部不用 SDRAM；延伸功能 E1、E2 依順序做。提案後功能清單就是評分依據，變更要助教同意，所以驗收條件要寫得具體。
+核心 N1–N4 全部不用 SDRAM；延伸 X1–X3 依順序做。驗收條件還是草稿，等助教確認功能清單後再寫具體。
 
-| 編號 | 類別 | 功能 | 驗收條件（demo 時看得到的） |
+| 編號 | 層級 | 內容 | 驗收條件（草稿） |
 | --- | --- | --- | --- |
-| C1 | 核心 | VGA 640×480 @ 60 Hz 時序；測試模式顯示 8 色彩條（類似電視的測試彩條，不經過繪圖器） | 畫面穩定、不閃、不偏移；打開 SW8 看到彩條 |
-| C2 | 核心 | 繪圖器：深藍背景、會波動的 6 色彩虹、彩虹貓動畫。邏輯解析度 160×120，每個邏輯像素放大成 4×4 | 貓的動畫連續播放，彩虹跟著波動 |
-| C3 | 核心 | 至少 4 顆星星往左捲動並閃爍 | 星星從右邊出現，移出左邊後重新出現 |
-| C4 | 核心 | 輸入控制：SW 調速度、暫停；KEY0 重設；KEY1 切換 3 組配色；按鈕同步與邊緣偵測 | 按一次 KEY1 只切換一組配色 |
-| C5 | 核心 | 狀態顯示：七段顯示配色、速度、動畫格數；LED 顯示心跳和目前動畫格 | 數值隨操作即時更新 |
-| E1 | 延伸 | SDRAM frame buffer：640×480、每像素 16 bit（其中 12 bit 是顏色）、前後兩個緩衝區；SW9 切換「直接繪圖」和「SDRAM」來源 | 切到 SDRAM 來源後畫面一樣、沒有撕裂；LEDR7（underflow）不亮 |
-| E2 | 延伸 | 寫入速率量測：計算畫面寫入器每秒寫完幾張 frame，顯示在七段 | 數值穩定，可當 bonus 的量測數據 |
+| N1 | 核心 | SLM32 CPU（min profile）：多週期 FSM、TOS cache、trap。程式和資料放在 M9K | 指令測試程式在模擬和上板都通過；錯誤會觸發正確的 trap |
+| N2 | 核心 | 顯示：VGA 640×480 @ 60 Hz；frame buffer 是 160×120、每像素 4-bit 調色盤索引，放大成 4×4 輸出；ping-pong 交換 | 畫面穩定，沒有撕裂 |
+| N3 | 核心 | I/O：SW、KEY、HEX、LED 都對應到記憶體位址，由程式控制 | 程式能讀開關和按鈕，也能控制七段和 LED |
+| N4 | 核心 | 彩虹貓程式：在 CPU 上跑，畫出會動的彩虹貓 | 貓的動畫連續播放 |
+| X1 | 延伸 1 | vblank 中斷 + 搶占式多工：最多 4 個 task，每個 task 有自己的 ping-pong frame buffer，用 2 個開關選要看哪個 | 切換後看到不同 task 的畫面；切回來時，背景 task 的動畫已經往前走 |
+| X2 | 延伸 2 | Bad Apple：影格存在 SDRAM，由程式讀出來播放 | 影片連續播放；解析度和 fps 還沒定 |
+| X3 | 延伸 3 | Lisp compiler + TinyLM：用 Lisp 寫程式，跑一個很小的語言模型，把產生的文字顯示在畫面上 | 能產生並顯示文字；模型大小和速度還沒定 |
+
+只做到核心，就已經是「自己的 CPU 跑自己的程式畫出彩虹貓」。做到 X1，就有真正的 OS 多工。
+
+Lisp compiler 排在 X3，所以 N4、X1、X2 的程式要能只靠 assembler 寫出來。
 
 ## 使用的 I/O
 
-核心功能就用到開關、按鈕、七段、LED 四種基本 I/O 和進階的 VGA，符合「至少 3 種、其中 1 種進階」。E1 再加上 SDRAM，而且 VGA 從 SDRAM 讀畫面，兩者有實質互動，符合進階 I/O 整合的 bonus 條件。
+核心就用到開關、按鈕、七段、LED 四種基本 I/O 和進階的 VGA，符合「至少 3 種、其中 1 種進階」。X2 再加上 SDRAM。
 
 | 裝置 | 類別 | 訊號 | 用途 |
 | --- | --- | --- | --- |
-| 滑動開關 | 基本 | `SW[3:0]` | 動畫速度：每 (值 + 1) 個 vsync 前進一格 |
-| 滑動開關 | 基本 | `SW4` | 暫停 |
-| 滑動開關 | 基本 | `SW8` | 測試模式（彩條）；由 `ctrl_fsm` 讀取，在 `frame_tick` 時切換 |
-| 滑動開關 | 基本 | `SW9` | 畫面來源：0 = 直接繪圖、1 = SDRAM（E1）；同時切換 HEX3–HEX0 的顯示內容 |
-| 按鈕 | 基本 | `KEY0` | 重設（按下為低電位） |
-| 按鈕 | 基本 | `KEY1` | 切換配色 |
-| 七段顯示器 | 基本 | `HEX5`–`HEX0` | HEX5 配色編號；HEX4 速度（十六進位 0–F，暫停時顯示 P）；HEX3–HEX0 在 SW9 = 0 時顯示動畫累計格數（0–9999），SW9 = 1 時顯示寫入 fps（E2） |
-| LED | 基本 | `LEDR[5:0]` | 目前動畫格（一次亮一顆） |
-| LED | 基本 | `LEDR7` | SDRAM 讀取來不及：line buffer underflow，發生過就保持亮（E1） |
-| LED | 基本 | `LEDR8` | SDRAM 有回應：第一次收到讀取資料後保持亮（E1）。Intel SDRAM IP 沒有初始化完成的訊號 |
-| LED | 基本 | `LEDR9` | 每秒閃一次（1 Hz 心跳），確認時脈在跑 |
+| 滑動開關 | 基本 | `SW[9:0]` | 程式從記憶體位址讀。X1 用其中 2 個選 VGA 顯示哪個 task（哪 2 個還沒定） |
+| 按鈕 | 基本 | `KEY0` | 硬體 reset（按下為低電位）：整台機器從頭開機（提案） |
+| 按鈕 | 基本 | `KEY1` | 程式從記憶體位址讀（按下為低電位）。邊緣偵測由軟體做 |
+| 七段顯示器 | 基本 | `HEX5`–`HEX0` | 程式寫記憶體位址來控制，每個七段一個暫存器（提案）。七段編碼、二進位轉十進位都由軟體做 |
+| LED | 基本 | `LEDR[9:0]` | 程式寫記憶體位址來控制 |
 | VGA | 進階 | `VGA_R/G/B[3:0]`、`VGA_HS`、`VGA_VS` | 畫面輸出，每個顏色 4 bit |
-| SDRAM | 進階 | `DRAM_*`（16-bit 資料、13-bit 位址、2-bit bank） | frame buffer（E1） |
+| SDRAM | 進階 | `DRAM_*`（16-bit 資料、13-bit 位址、2-bit bank） | 唯讀的大資料：Bad Apple 影格（X2）、TinyLM 權重（X3） |
+
+各個程式用哪些開關和按鈕、七段和 LED 顯示什麼，由寫程式的人決定，還沒定。舊版寫死在硬體的用法（`SW[3:0]` 速度、`SW4` 暫停、`KEY1` 切換配色、`LEDR9` 心跳）都不再適用。
 
 ## 系統方塊圖
 
-![系統方塊圖 · 框線顏色代表負責人，虛線以下為 E1、E2](block-diagram.svg)
+![系統方塊圖 · 框線顏色代表負責人，虛線框內是延伸功能 X2、X3](block-diagram.svg)
 
-每一條線的訊號名稱、寬度和時脈域見[介面關係圖與接線表](interfaces.md)。
+每一條線的名稱、寬度和方向見[介面關係圖與接線表](interfaces.md)。
 
-核心路徑：開關和按鈕經過同步與 FSM 產生動畫狀態，VGA 時序產生器送出 (x, y)，繪圖器算出顏色後經來源選擇器送到 VGA。E1 的畫面寫入器用繪圖器副本把畫面寫進 SDRAM，line buffer 再一行一行讀出來交給來源選擇器。
+資料怎麼流：
+
+1. CPU 從主記憶體（M9K）取指令執行。程式碼、stack、heap 都在 M9K。
+2. 程式需要影格或權重時，CPU 從 SDRAM 讀，讀的時候停下來等。
+3. 程式透過 I/O 周邊讀 SW、KEY，寫 HEX、LED。
+4. 程式把像素寫進目前 task 的背面 buffer，一次寫入是橫向相鄰的 8 個像素。8 張 frame buffer 是 4 個 task × ping-pong。
+5. 顯示端把 `vga_timing` 的螢幕座標除以 4，讀出「顯示中的 task」的正面 buffer，經過調色盤送到 VGA。
+6. 每張畫面掃完時，`vga_timing` 送出 vblank。frame buffer 在這時候把請求交換的 task 對調；I/O 周邊記下「vblank 待處理」，CPU 進入中斷。
 
 ## 模組規格與介面
 
-最重要的介面只有一個：**繪圖器是「(x, y, 動畫狀態) → 顏色」的函數，而且拆成兩層。** 平台的 `renderer_core` 是框架：把各模組接起來，處理 ROM 讀取延遲和 `LAT` 延遲對齊。組員 1 的 `coord_scale` 把螢幕座標換成邏輯座標，圖層模組只回答「這個座標要不要畫、畫哪個顏色索引」；組員 2 的 `tile_rom` 讀出圖塊的顏色索引，`layer_mix` 依優先順序選出一個索引，`palette` 查出顏色。核心路徑由 VGA 時序產生器餵座標；E1 由畫面寫入器餵座標，把結果寫進 SDRAM。兩條路徑用同一份繪圖器，畫面應該完全一樣，可以用 SW9 對照除錯。
+最重要的介面只有一個：**CPU 對外只有一組記憶體匯流排，再加上中斷的兩條線。** 主記憶體、frame buffer、SDRAM、開關和七段，對程式來說都是記憶體位址，用一般的 load、store 指令存取。所以每個人的硬體只要回答同一個問題：「CPU 讀或寫我的位址時，我要做什麼」。
 
-| 模組 | 負責 | 時脈 | 主要輸入 | 主要輸出 | 說明 |
-| --- | --- | --- | --- | --- | --- |
-| `clk_gen` | 平台 | 50 MHz 輸入 | `CLOCK_50` | `clk_pix`、`clk_mem`、`DRAM_CLK`、`locked` | 包一個 Intel PLL IP（報告註明） |
-| `vga_timing` | 平台 | `clk_pix` | `rst` | `x[9:0]`、`y[9:0]`、`active`、`hsync`、`vsync`、`frame_tick` | sync 為負極性；`frame_tick` 在可見區域結束時（第 480 行畫完、進入垂直遮沒區）出一個脈波 |
-| `renderer_core` | 平台 | 依例化位置：核心路徑接 `clk_pix`，`frame_writer` 裡的副本接 `clk_mem` | `x`、`y`、`anim_state` | `rgb[11:0]` | 例化 `coord_scale`、各圖層、`tile_rom`、`layer_mix`、`palette` 並接起來；把 `anim_state` 拆給各圖層和 `palette`；把圖層的結果延遲到和 ROM 輸出對齊；整體固定延遲 `LAT` 個時脈；不接 reset |
-| `out_mux` | 平台 | `clk_pix` | 直接繪圖的 `rgb`、SDRAM 來源的 `rgb`；延遲 `LAT` 的 `x`、`hsync`、`vsync`、`active`；`test_mode`；`sw[9]` | `VGA_R/G/B`、`VGA_HS`、`VGA_VS` | `test_mode` 時輸出測試彩條（用延遲後的 `x` 算）；`sw[9]` 選畫面來源；非 active 區域輸出黑色；不接 reset |
-| `coord_scale` | 組員 1 | 無（組合邏輯） | `x[9:0]`、`y[9:0]` | `lx[7:0]`、`ly[6:0]` | 螢幕座標右移 2 位（每個邏輯像素放大成 4×4） |
-| `layer_cat` | 組員 1 | 無（組合邏輯） | 邏輯座標、動畫狀態 | `in_box`、`rom_addr` | 判斷座標是否在貓的範圍內，算出 ROM 位址 |
-| `layer_stars` | 組員 1 | 無（組合邏輯） | 邏輯座標、動畫狀態 | `in_box`、`rom_addr` | 星星位置由 `star_phase` 算出 |
-| `layer_rainbow` | 組員 1 | 無（組合邏輯） | 邏輯座標、動畫狀態 | `hit`、`idx[3:0]` | 6 條色帶，由 x 算波浪偏移，接在貓的左邊 |
-| `layer_bg` | 組員 1 | 無（組合邏輯） | 邏輯座標 | `idx[3:0]` | 背景永遠有顏色，所以沒有 `hit` |
-| `tile_rom` | 組員 2 | 依例化位置 | 貓、星星的 `rom_addr` | 貓、星星的 `idx[3:0]` | 貓和星星的圖塊 ROM，用 `$readmemh` 讀 `mem/` 裡的 `.hex` 初始化（Icarus 和 Quartus 共用同一份檔案）；M9K 同步讀取，延遲由平台對齊；不接 reset |
-| `layer_mix` | 組員 2 | 無（組合邏輯） | 貓、星星的 `in_box` 和 ROM 索引；彩虹的 `hit`、`idx`；背景的 `idx`（都已由平台對齊） | `idx[3:0]` | 依優先順序選索引：貓 > 星星 > 彩虹 > 背景；ROM 索引 0 代表透明 |
-| `palette` | 組員 2 | 無（組合邏輯） | `idx[3:0]`、`palette_sel[1:0]` | `rgb[11:0]` | 3 組配色 × 16 色的查表 |
-| `input_sync` | 組員 3 | `clk_pix` | `SW`、`KEY`（非同步） | 同步後的 `sw`、每次按下一個脈波 `key_press` | 照平台提供的範本寫；2 級正反器同步 + 邊緣偵測。KEY 板上已有施密特觸發器防彈跳，不另外做 |
-| `ctrl_fsm` | 組員 3 | `clk_pix` | `key_press`、`sw`、`frame_tick` | `anim_frame`、`star_phase`、`palette_sel`、`paused`、`test_mode`、`step_count[13:0]` | 模式：一般 / 測試（讀 SW8）。所有輸出狀態只在 `frame_tick` 那一拍更新：按 KEY1 先記住，等 `frame_tick` 才換配色。`step_count` 是動畫累計前進的格數，0–9999，超過就從 0 重新數 |
-| `hex_led` | 組員 3 | `clk_pix` | `palette_sel`、`sw[3:0]`、`sw[9]`、`paused`、`anim_frame`、`step_count`、`fps`、`underflow`、`sdram_alive`、`tick_500ms` | `HEX0`–`HEX5`、`LEDR` | 七段為低電位亮；HEX4 用十六進位；HEX3–HEX0 的十進位顯示用二進位轉 BCD；每收到一次 `tick_500ms` 就翻轉 LEDR9 |
-| `frame_writer`（E1） | 平台 | `clk_mem` | `anim_state`（從 `clk_pix` 握手傳過來）、畫面開始事件、`sdram_arbiter` 的寫入收下了 | 寫入請求：有請求（1 位元）、位址、資料；前緩衝區編號；寫完一張的脈波 | 掃描 640×480，內含 `renderer_core` 副本；有東西要寫才拉起「有寫入請求」，每筆寫入等到「寫入收下了」才換下一個像素；畫面開始事件到達時，如果已經寫完一張就交換前後緩衝區，還沒寫完就不換 |
-| SDRAM IP（E1） | 平台整合 | `clk_mem` | Avalon-MM：位址、讀寫請求、`writedata[15:0]` | `readdata[15:0]`、`readdatavalid`、`waitrequest`、`DRAM_*` | Intel SDRAM Controller IP，用 Platform Designer 產生（報告註明）；平台負責接 `frame_writer` 和 `line_buffer` 並安排讀寫順序 |
-| `line_buffer`（E1） | 平台 | `clk_mem` 寫、`clk_pix` 讀 | SDRAM 讀出資料、VGA 的 `x`、`y` | SDRAM 來源的 `rgb`、請讀下一行事件 | 兩行乒乓緩衝：VGA 讀一行時，另一行先從 SDRAM 讀好；輸出補到 `LAT` 拍，和直接繪圖對齊 |
-| `sdram_arbiter`（E1） | 平台 | `clk_mem` | `frame_writer` 的寫入請求和前緩衝區編號、請讀下一行事件、畫面開始事件、IP 的 `waitrequest`、`readdatavalid` | Avalon-MM 讀寫請求、給 `frame_writer` 的寫入收下了、`underflow`、`sdram_alive` | 自己數讀取行號，畫面開始事件時歸零並先讀第 0、1 行。收到請讀下一行時上一行還沒填完就設 `underflow`；第一次收到讀取資料就設 `sdram_alive`，兩者都保持到 reset。v2 在寫入口加寫入 FIFO |
-| `fps_counter`（E2） | 平台 | `clk_pix` | 寫完一張事件（從 `clk_mem` 傳過來）、`tick_500ms` | `fps`，每秒寫入張數 | 每兩個 `tick_500ms`（1 秒）結算一次，交給 `hex_led` 顯示 |
+下表的模組名稱除了 `clk_gen`、`vga_timing`、`palette` 沿用舊版以外，都是為了寫這份文件暫時取的，由負責人定案。每個人的區塊裡面要不要再拆小模組，也由負責人決定。
+
+| 模組（暫定名稱） | 負責 | 主要輸入 | 主要輸出 | 說明 |
+| --- | --- | --- | --- | --- |
+| `clk_gen` | 組員 3（提案） | `CLOCK_50` | `clk`（25 MHz）、`locked`；X2 再加 SDRAM 用的時脈 `[?]` | 包一個 Intel PLL IP（報告註明） |
+| `cpu` | 組員 1 | 讀回資料、「等一下」、vblank 待處理 | 位址、寫入資料、讀取請求、寫入請求、「已接受中斷」 | SLM32-min。多週期 FSM，不做 pipeline；一級 TOS cache；trap、`status` 暫存器、中斷進入。全機只有一個 32 位元加法器和一個 barrel shifter，固定量的移位直接用接線。`in`、`out` 不實作，當成 UNIMPL（提案） |
+| `main_ram` | 組員 3（提案） | 位址、寫入資料、寫入請求 | 讀回資料 | M9K。程式碼、stack、heap、全域區共用同一個位址空間。用 `$readmemh` 讀 assembler 產生的 `.hex` 當初始內容。M9K 是同步讀取，資料晚一拍出來 |
+| `reset_gen` | 組員 3（提案） | `KEY0`、`locked`（都是非同步） | reset | 把「`KEY0` 按下或 PLL `locked` 還沒拉高」用 2 級正反器同步成內部的 reset |
+| `bus_decoder` | 組員 4（提案） | CPU 的位址和讀寫請求；各對象的讀回資料；`sdram_bridge` 的「等一下」 | 給各對象的讀寫請求；給 CPU 的讀回資料和「等一下」 | 看位址決定這次讀寫是給主記憶體、frame buffer、SDRAM 還是 I/O，並把被選到的對象的資料送回 CPU。資料晚一拍，所以「選誰」也要記一拍 |
+| `io_periph` | 組員 4 | `SW`、`KEY1`（非同步）、匯流排、vblank 脈波、「已接受中斷」、4 個交換記號 | 讀回資料、`HEX0`–`HEX5`、`LEDR`、vblank 待處理、「目前 task」、「顯示中的 task」、「請交換」 | 程式讀寫的暫存器全部在這裡（提案）：SW、KEY 的 2 級正反器同步；HEX、LED 暫存器；vblank 待處理位元；和畫面有關的三個暫存器，用線接到 `frame_buffer`。讀回資料和 M9K 一樣晚一拍 |
+| `vga_timing` | 組員 2 | reset | `x[9:0]`、`y[9:0]`、`active`、`hsync`、`vsync`、vblank 脈波 | sync 為負極性；vblank 在可見區域結束時（第 480 行畫完、進入垂直遮沒區）出一個脈波，和舊版的 `frame_tick` 是同一個時間點 |
+| `frame_buffer` | 組員 2 | 寫像素的位址和資料、「目前 task」、「顯示中的 task」、「請交換」、vblank 脈波、`x`、`y` | 調色盤索引 `idx[3:0]`、4 個交換記號 | 8 張 M9K buffer（4 個 task × ping-pong），每張 160×120 × 4 bit，排成 2,400 個 32 位元的字，一個字是橫向相鄰的 8 個像素（提案）。寫入一律進「目前 task」的背面；讀出一律讀「顯示中的 task」的正面，座標是螢幕座標右移 2 位（每個邏輯像素放大成 4×4）。收到「請交換」只記下記號，等 vblank 脈波才把正面和背面對調（提案）。在匯流排上只能寫，不能讀 |
+| `palette` | 組員 2 | `idx[3:0]` | `rgb[11:0]` | 一組固定的 16 色，寫死在硬體裡，所有 task 共用（提案）。輸出到 `VGA_R/G/B`，非 active 區域輸出黑色。M9K 讀取會晚一拍，`hsync`、`vsync`、`active` 要延遲同樣的拍數再送出去，這個對齊在組員 2 自己的範圍內處理 |
+| SDRAM IP（X2） | 組員 3 整合 | Avalon-MM：位址、讀取請求 | `readdata[15:0]`、`readdatavalid`、`waitrequest`、`DRAM_*` | Intel SDRAM Controller IP，用 Platform Designer 產生（報告註明）。IP 沒有「初始化完成」的訊號，初始化期間用 `waitrequest` 讓存取等待。用什麼時脈還沒定 |
+| `sdram_bridge`（X2） | 組員 3 | SDRAM 讀取請求和位址；IP 的 `readdata`、`readdatavalid`、`waitrequest` | 32 位元的資料、「等一下」；給 IP 的位址和讀取請求 | 把 CPU 的一次讀取轉成兩次 16 位元的讀取，合成 32 位元（提案）。資料回來之前拉著「等一下」，CPU 停住。不做 cache。SDRAM 如果用別的時脈，跨時脈在這個模組裡處理 |
+| 頂層 `nyancat_top` | 組員 1 | 板上腳位 | 板上腳位 | 把上面的模組接起來；腳位對應 |
 
 共同規則：
 
-- 內部 reset 為高電位有效、同步 reset。頂層把「`KEY0` 按下或 PLL `locked` 還沒拉高」合成 reset 請求，在 `clk_pix`、`clk_mem` 各用 2 級正反器同步，分別給兩個時脈域的模組。
-- 例外：`renderer_core`（含裡面的 `tile_rom`）和 `out_mux` 不接 reset。它們只讓資料流過、不記狀態，reset 放開後新的座標流進來，`LAT` 拍內就全部換成正確的值；最多影響 reset 後第一張畫面開頭幾個像素。
-- 動畫狀態（`anim_frame`、`star_phase`、`palette_sel`、`test_mode`）只在 `frame_tick` 那一拍更新。`frame_tick` 在遮沒區，所以 `palette_sel` 不用跟著延遲 `LAT`。
-- 頂層把 `ctrl_fsm` 輸出的三個欄位拼成一組 `anim_state`，送給 `renderer_core` 和 `frame_writer`：`[2:0]` 是 `anim_frame`、`[4:3]` 是 `palette_sel`、`[?:5]` 是 `star_phase`。寬度還沒定的 `star_phase` 放最高位，定案時前兩個欄位的位置不用動。`test_mode` 只給 `out_mux`，不放進 `anim_state`。`renderer_core` 在裡面把三個欄位拆開，所以圖層和 `palette` 收到的仍是各自的欄位。
-- 送到 `out_mux` 的東西都延遲 `LAT` 拍：直接繪圖本來就是 `LAT`；SDRAM 來源在 `line_buffer` 後面補到 `LAT`；`x`、`hsync`、`vsync`、`active` 經過頂層的延遲線。
-- 圖層和 ROM 輸出之間的延遲對齊只在 `renderer_core` 裡處理；`layer_mix` 收到的訊號都已對齊，組員的模組不用處理延遲。
+- 核心的模組全部用同一個 25 MHz 的時脈 `clk`，它同時是 VGA 的像素時脈（提案）。核心功能沒有跨時脈域的訊號。
+- 匯流排的節奏（提案）：CPU 送出讀取請求，下一拍看「等一下」。是 0 就拿讀回資料；是 1 就停在原地，等它變 0 的那一拍再拿。主記憶體和 I/O 永遠下一拍就給資料，不用管這條線。只有 `sdram_bridge` 會拉它，核心階段這條線接 0。
+- 匯流排只做 32 位元整字的讀寫，沒有 byte enable。8、16 位元的存取（`load_8`、`store_16` 這類）在 min profile 是 UNIMPL，由軟體模擬。
+- 硬體沒實作的指令一律觸發 UNIMPL trap，由軟體模擬。這樣同一份 binary 在 min 和完整版 CPU 上都能跑，差別只有速度。
+- reset（提案）：內部 reset 為高電位有效、同步 reset。`reset_gen` 把「`KEY0` 按下或 PLL `locked` 還沒拉高」合成 reset 請求，用 2 級正反器同步後給所有模組。
+- 非同步的輸入（SW、`KEY1`）只在 `io_periph` 裡同步一次，其他模組拿到的都是同步後的值。
 - 介面一旦定案，要改必須全組同意，並更新這份 spec。
 
-平台的頂層邏輯（沒有獨立模組）：
+### SLM32 為這個專題補的部分
 
-- reset 產生：見上面的 reset 規則。
-- 延遲線：把 `x`、`hsync`、`vsync`、`active` 延遲 `LAT` 拍交給 `out_mux`。
-- 0.5 秒計時：在 `clk_pix` 數 12,500,000 拍，每 0.5 秒發一個脈波 `tick_500ms`，給 `hex_led`（LEDR9 心跳）和 `fps_counter` 用。屬於核心功能，E2 沒做好也會運作。
+指令集以 SLM32 v0.2 為基礎，用 SLM32-min profile。下面的修改已寫成 [SLM32 v0.2.2](slm32-v0.2.2.txt)（前七點是 v0.2.1 加的，最後兩點是 v0.2.2 加的），encoding 不變，也沒有新增 opcode。指令的細節以那份檔案為準。
 
-### 標準圖層介面
+1. **新增 cause `vblank` = `00010000`**：進入點照舊是 `TVEC + 4 × cause`。
+2. **新增系統暫存器 `status` = `1001`**：bit 0 是 IE（中斷開關），可讀可寫，reset 後是 0；bit 1 唯讀地顯示 `in_trap`。開關中斷用現有的 `rdreg`、`wrreg`。
+3. **接受中斷的條件**：一條指令做完、下一條還沒開始時，「vblank 待處理」、「IE = 1」、「`in_trap = 0`」三個條件都成立。
+4. **進入中斷**：`CAUSE = vblank`；`EPC` 指向下一條還沒執行的指令；`PC = TVEC + 4 × vblank`；`in_trap = 1`；同時通知周邊清掉「vblank 待處理」。用 `iret` 返回。
+5. **在 trap 裡時，vblank 先等**：GC 或 UNIMPL 模擬執行時，vblank 只記下來，等 `iret` 後再處理。這不算巢狀錯誤，不會 HALT。真正的巢狀錯誤照舊 HALT。
+6. **`HL`、`GB` 必須可寫**：v0.2 允許 min profile 把它們做成唯讀常數，但每個 task 有自己的 heap 和全域區，切換 task 時要換掉這兩個暫存器。`TVEC` 全系統只有一個，可以維持唯讀。
+7. **TOS cache 對軟體不可見**：`rdreg sp`、`wrreg sp` 的一致性由硬體負責。
 
-所有圖層模組用同一組輸入，`renderer_core` 依固定順序呼叫：
+下面兩點是 v0.2.2 加的，是提案，還沒經過全組同意：
 
-- 輸入：邏輯座標 `lx[7:0]`（0–159）、`ly[6:0]`（0–119），以及動畫狀態 `anim_frame[2:0]`、`star_phase`（意義和寬度由組員 1、3 在提案前決定）。這兩個欄位由 `renderer_core` 從 `anim_state` 拆出來。
-- 圖塊類圖層（貓、星星）輸出 `in_box` 和 `rom_addr`。`tile_rom` 讀出 ROM 的調色盤索引，索引 0 代表透明。
-- 其他圖層（彩虹）輸出 `hit` 和 `idx[3:0]`；背景只輸出 `idx`。
-- 邏輯座標是螢幕座標右移 2 位（每個邏輯像素放大成 4×4），由組員 1 的 `coord_scale` 換算。
+1. **reset 後的狀態**：`TVEC` 固定是 0，做成唯讀。reset 後 `PC` = 0，也就是把 reset 當成第 0 號進入點；位址 0 放一條 `jmp` 跳到開機程式。`SP` 的 reset 值是 `0x0001_0000`，stack 往高位址長。IE 和 `in_trap` 都是 0。其他暫存器由開機程式自己設。
+2. **`in`、`out`**：硬體不實作，觸發 UNIMPL。之後 OS 可以在 handler 裡給它們意義，例如讓 `out` 變成「在畫面上印一個字」。
 
-### 平台與內容的邊界
+設計代價（Q&A 要能講）：
 
-組員寫的模組照下面的規則寫，就不需要處理時序問題：
+- GC 執行超過一張畫面的時間（約 16.8 ms）時，這段時間不會切換 task，畫面會停住一下。允許在 GC 中被中斷就要保存兩份 `EPC`、`CAUSE`，trap 機制會複雜很多，所以不做。
+- 切換 task 時要用 `wrreg sp` 換掉整個 stack。換之前，TOS cache 裡的值要先寫回記憶體，否則新 task 會看到舊 task 的 stack 頂端。這件事由硬體在 `wrreg sp` 裡自動處理，代價是 `wrreg sp` 多 1～2 個 FSM state。testbench 要專門測這一點。
+- `jmp`、`call`、`pushraw`、`load_abs`、`store_abs` 的立即值只有 16 位元。程式碼要放在前 64 KB。所以 I/O 暫存器排在前 64 KB 的最後一小段，一條 `load_abs` 或 `store_abs` 就碰得到；frame buffer 和 SDRAM 在 64 KB 以上，程式要先把位址放上 stack。
 
-- `coord_scale`、圖層、`layer_mix`、調色盤只用 `assign` 和 `always @*`。`tile_rom` 照平台提供的範本寫。`always @*` 開頭先給每個輸出預設值，避免產生 latch。
-- `input_sync`、`ctrl_fsm`、`hex_led` 照平台提供的範本寫：一個 `always @(posedge clk)` 更新狀態暫存器，下一個狀態用 `always @*` 算。
-- 不直接接腳位、不建立新時脈、不跨時脈域；需要的訊號都由平台從頂層傳進來。
-- 需要新的輸入訊號時，先和平台負責人討論，更新介面後再寫。
+### 跨人的介面
+
+依提案，CPU 只接 `bus_decoder` 和中斷的兩條線，其他對象都接在解碼器後面。訊號的細節見 [interfaces.md](interfaces.md)。
+
+- **CPU ↔ 組員 4（`bus_decoder`）**：整組匯流排：位址、寫入資料、讀寫請求、讀回資料、「等一下」。
+- **CPU ↔ 組員 4（`io_periph`）**：「vblank 待處理」、「CPU 已接受，請清除」兩條訊號。待處理位元屬於周邊，要不要接受（IE、`in_trap`）屬於 CPU。兩條同一拍來時，待處理位元留著（提案）。
+- **組員 4 ↔ 組員 2**：寫像素的位址和資料從 `bus_decoder` 接到 `frame_buffer`；「目前 task」、「顯示中的 task」、「請交換」從 `io_periph` 接到 `frame_buffer`，4 個交換記號接回來。
+- **組員 4 ↔ 組員 3**：SDRAM 讀取請求和位址；32 位元的資料和「等一下」。
+- **組員 2 → 組員 4**：`vga_timing` 的 vblank 脈波。
+
+### 硬體與軟體的邊界
+
+寫程式的人可以假設下面這些事，不用處理硬體的時序問題。前六點依提案寫：
+
+- 所有 I/O 都是記憶體位址，位址見「記憶體配置」。I/O 暫存器用一條 `load_abs` 或 `store_abs` 就能讀寫。
+- 程式只能寫「目前 task」的背面 buffer，不能讀回，也碰不到別的 task 的畫面。實際寫到 8 張裡的哪一張由硬體決定。
+- 一次寫入是橫向相鄰的 8 個像素，不能只改其中一個。圖的位置對齊 8 的倍數最好畫；畫在任意位置的小圖，程式要自己把那 8 個像素的顏色都算出來再寫。
+- 畫完一張後寫「請交換」，然後讀同一個暫存器，等記號消失再畫下一張。交換在 vblank 才生效，所以不管什麼時候寫都不會撕裂。
+- 交換後拿到的背面是上上張的內容，不是剛畫好的那張。所以每張都要整張重畫，不能只改有變動的地方。
+- 每個七段有自己的暫存器，互不影響。10 顆 LED 共用一個暫存器，多個 task 都要寫的話，要先約定由誰寫。
+- SDRAM 對程式是唯讀的。讀的時候 CPU 會停住等資料，程式看起來只是一條比較慢的 load。
+- 程式看不到 TOS cache。
+- SW、`KEY1` 讀到的是同步後的值。KEY 板上已有硬體防彈跳，硬體不做邊緣偵測；OS 在每次 vblank 中斷讀一次，用軟體比較前後兩次的值。一秒讀 60 次不會漏按。
+- 「vblank 待處理」只有 1 bit。中斷來不及處理時，連續兩次 vblank 只會記成一次，所以 OS 不能用進中斷的次數來算時間。
+- operand stack 上的 raw value 不能跨過可能觸發 GC 的指令（SLM32 的 raw value liveness rule）。這由 compiler 和寫組合語言的人保證，硬體不檢查。
+
+## 軟體
+
+### OS
+
+- **task**：最多 4 個，程式都放在 M9K 裡，OS 的 task 表記錄每個 task 的起始位址和保存下來的狀態。
+- **排程**：每次 vblank（每秒約 60 次）換下一個 task，輪流執行（round-robin）。
+- **切換 task 時保存的狀態**：`SP`、`FP`、`HP`、`HL`、`ENV`、`GB`、`EPC`。TOS cache 由硬體在 `wrreg sp` 時處理，OS 不用管。
+- **heap 和 GC**：每個 task 有自己的 heap 區段，GC 只掃自己的 stack 和 heap，時間比較短，出問題也只影響自己。不用 heap 的程式可以分到 0。代價是每個 task 的 heap 大小固定，不能互相借用。
+- **畫面**：每個 task 畫自己的背面 buffer，畫完自己請求交換。OS 在切換 task 時寫「目前 task」暫存器，並依 SW 寫「顯示中的 task」暫存器。
+- **I/O**：按鈕在 vblank 中斷裡用軟體讀，用軟體做邊緣偵測。
+
+### 程式
+
+| 程式 | 層級 | 負責 | 說明 |
+| --- | --- | --- | --- |
+| 彩虹貓 | N4 | 組員 2 | 畫出會動的彩虹貓。圖塊資料由 GIF 轉 `.hex` 工具產生 |
+| OS 核心：排程器、GC | X1 | 組員 1 | 見上一節 |
+| OS 的 I/O 程式 | N3、X1 | 組員 4 | 讀按鈕、七段的二進位轉十進位、切換顯示的 task |
+| Bad Apple 播放程式 | X2 | 組員 3 | 從 SDRAM 讀影格畫到 frame buffer。解析度、fps、壓縮方式還沒定 |
+| TinyLM | X3 | 組員 2 | 很小的語言模型，權重放 SDRAM，把產生的文字畫到畫面上。模型大小還沒定 |
+
+### 工具
+
+| 工具 | 負責 | 說明 |
+| --- | --- | --- |
+| assembler | 組員 1 | 預計從 [turing-complete-assembler](https://github.com/iceice666/turing-complete-assembler) 改：換成 SLM32 的指令表，輸出 Quartus 和 Icarus 都能讀的 `.hex` |
+| SLM32 模擬器（提案） | 組員 1 | 在電腦上跑的普通程式，不是 Verilog。讀 assembler 產生的同一份 `.hex`，一條一條執行指令，把 frame buffer 存成圖檔。不管時脈和 TOS cache，只管每條指令做完的結果 |
+| Lisp compiler（X3） | 組員 1 | 做最簡單的版本（提案）：一趟做完，不做最佳化；每一種 Lisp 寫法對應一段固定的堆疊機指令；輸出組合語言，再交給 assembler |
+| GIF 轉 `.hex` 工具 | 還沒定 | 沿用舊版的工具，改成產生程式要用的圖塊資料 |
+| Bad Apple 壓縮工具（X2） | 組員 3 | 把影片轉成放進 SDRAM 的資料 |
+
+模擬器有兩個用途（提案）：
+
+- 寫程式的人只要有 assembler 和模擬器就能開始，不用等 CPU。
+- 當 CPU 的對照組：同一支程式在模擬器和 CPU 上各跑一次，結果不一樣就是其中一邊有 bug。
+
+代價是多一個工具要寫，而且指令集有兩份實作，規格改了兩邊都要改。兩邊不一致時以 [SLM32 的規格檔](slm32-v0.2.2.txt)為準。沒選的做法是不寫模擬器、程式直接在 Icarus 裡跑 CPU；那樣程式要等 CPU 寫好才能測，出錯時也分不出是程式錯還是 CPU 錯。
+
+### 哪些軟體可以用 AI 寫（提案）
+
+[AI 使用政策](ai-policy.md)現在只規定了 Verilog、testbench 不能用 AI 寫，GIF 轉 `.hex` 的腳本可以。其他軟體的提案是用「在哪裡跑」來分：
+
+| 類別 | 有哪些 | 能不能用 AI 寫 |
+| --- | --- | --- |
+| 在電腦上跑的工具 | assembler、SLM32 模擬器、GIF 轉 `.hex` 工具、Bad Apple 壓縮工具、Lisp compiler | 可以。負責人要讀過、測過，講得出它做什麼 |
+| 在 SLM32 上跑的程式 | OS、彩虹貓、Bad Apple 播放程式、TinyLM、OS 的 I/O 程式 | 不行，由負責人自己寫。AI 只解釋，規則和 Verilog 一樣 |
+
+理由：Q&A 問的是設計取捨，取捨在硬體和跑在硬體上的程式裡；工具只是把東西搬上去的手段，和 GIF 腳本是同一個道理。assembler 和模擬器是全組都在等的東西，要最快到位。沒選的兩個做法：全部自己寫，組員 1 的工作量做不完；全部可以用 AI 寫，OS 的排程和 task 切換是 Q&A 會追問的題目，不是自己寫的最容易答不出來。
+
+Lisp compiler 雖然是工具，「Lisp 怎麼變成堆疊機指令」Q&A 可能會問，負責人要讀懂到能自己講。
+
+這是全組的約定。全組同意並更新 [ai-policy.md](ai-policy.md) 之前，照現在的政策：這些軟體都先不用 AI 寫。
 
 ## 時脈與記憶體規劃
 
-核心功能只有一個時脈域（`clk_pix`），跨時脈域的問題全部集中在 E1。內部記憶體用量預估約 127 Kbit，約占 10M50 的 1,638 Kbit M9K 的 8%；其中約 78 Kbit 屬於 E1（第二份繪圖器、line buffer、寫入 FIFO），沒做 E1 時約 50 Kbit。
-
 ### 時脈域
+
+核心功能只有一個時脈（提案）：CPU 和 VGA 共用 25 MHz 的 `clk`。
+
+為什麼不讓 CPU 跑快一點：CPU 跑 50 MHz 的話指令數是兩倍，但 vblank 脈波、frame buffer、暫存器的線都要處理兩個時脈之間的關係，加法器和 barrel shifter 也要在 20 ns 內做完。核心的終點是彩虹貓動起來，單一時脈讓四個人的模組之間完全沒有跨時脈的問題。速度不夠時，先靠「一次寫 8 個像素」解決。
 
 | 時脈 | 頻率 | 使用者 |
 | --- | --- | --- |
 | `CLOCK_50` | 50 MHz | 只給 PLL 用 |
-| `clk_pix` | 25 MHz（標準是 25.175 MHz，多數螢幕接受 25.000 MHz） | `vga_timing`、`renderer_core`、`out_mux`、`input_sync`、`ctrl_fsm`、`hex_led`、`line_buffer` 讀端、`fps_counter`、頂層延遲線與 0.5 秒計時 |
-| `clk_mem` | 100 MHz | `frame_writer`、SDRAM IP、`line_buffer` 寫端、`sdram_arbiter` |
-| `DRAM_CLK` | 100 MHz，相位偏移 | SDRAM 晶片；偏移量要上板實測調整 |
+| `clk` | 25 MHz（標準是 25.175 MHz，多數螢幕接受 25.000 MHz） | 核心的所有模組 |
+| SDRAM 時脈、`DRAM_CLK`（X2） | `[?]`；`DRAM_CLK` 有相位偏移，偏移量要上板實測調整 | SDRAM IP、SDRAM 晶片 |
 
-跨時脈域的位置與做法：
+需要同步的地方：
 
-- 按鈕、開關 → `clk_pix`：2 級正反器，在 `input_sync` 裡。
-- reset：見共同規則，兩個時脈域各用 2 級正反器。
-- 單一事件：toggle 訊號 + 2 級正反器。包括畫面開始（`frame_tick`，`clk_pix` → `clk_mem`）、請讀下一行（`clk_pix` → `clk_mem`）、寫完一張（`clk_mem` → `clk_pix`，給 `fps_counter`）。
-- 只會從 0 變 1、之後保持的狀態位元：2 級正反器。包括 `underflow` 和 `sdram_alive`（`clk_mem` → `clk_pix`）。
-- 動畫狀態 `anim_state`（多個位元）`clk_pix` → `clk_mem`：畫面開始事件時鎖住 `frame_tick` 更新後的值，用握手傳過去，傳送時保持不變。
-- 像素資料 `clk_mem` → `clk_pix`：雙時脈 M9K（line buffer）。
+- 按鈕、開關 → `clk`：2 級正反器，在 `io_periph` 裡。
+- reset 請求（`KEY0`、`locked`）→ `clk`：2 級正反器，在 `reset_gen`。
+- X2：SDRAM 如果不是用同一個 25 MHz，`sdram_bridge` 的兩邊要跨時脈。SDRAM 用什麼時脈還沒定。
 
-fps 是多位元的數字，不直接跨時脈域：只傳「寫完一張」事件，在 `clk_pix` 計數。
+frame buffer 用 M9K 的兩個埠，一個埠給 CPU 寫，一個埠給顯示端讀，兩個埠是同一個時脈。
 
 ### VGA 640×480 @ 60 Hz 時序
 
@@ -168,158 +243,266 @@ fps 是多位元的數字，不直接跨時脈域：只傳「寫完一張」事�
 | 水平（像素） | 640 | 16 | 96 | 48 | 800 |
 | 垂直（行） | 480 | 10 | 2 | 33 | 525 |
 
-25 MHz ÷ (800 × 525) ≈ 59.5 Hz。
+25 MHz ÷ (800 × 525) ≈ 59.5 Hz，一張畫面約 16.8 ms。這也是 vblank 中斷的間隔，也就是每個 task 一次能跑的時間。
 
-`frame_tick` 在第 480 行畫完時發出。之後的 45 行（約 1.4 ms）是垂直遮沒區，`clk_mem` 在這段時間換緩衝區，並先把第 0、1 行讀進 line buffer。
+vblank 在第 480 行畫完時發出。之後的 45 行（約 1.4 ms）是垂直遮沒區，螢幕上沒有東西在畫。
 
 ### 內部記憶體（M9K）預算
 
+10M50 的 M9K 共約 1,638 Kbit（182 個 block）。下表是粗估：
+
 | 用途 | 大小 | 計算 |
 | --- | --- | --- |
-| 貓的圖塊 ROM | 96 Kbit | 2 份 × 6 格 × 64×32 × 4 bit（格數與尺寸以素材為準） |
-| 星星圖塊 ROM | 2 Kbit | 2 份 × 4 格 × 8×8 × 4 bit |
-| 調色盤 | 1,152 bit | 2 份 × 3 組 × 16 色 × 12 bit；可以用 LUT 做 |
-| line buffer（E1） | 20 Kbit | 2 行 × 640 × 16 bit |
-| 寫入 FIFO（E1，v2） | 約 8 Kbit | 估計 512 × 16 bit，實作時再定；放在`sdram_arbiter`的寫入口 |
+| 8 張 frame buffer | 約 614 Kbit | 4 個 task × 2 張 × 160×120 × 4 bit；每張 76.8 Kbit |
+| 主記憶體：程式碼、stack、heap、全域區（4 個 task 一起分） | 剩下約 1,000 Kbit（約 125 KB） | 1,638 − 614 |
 
-前三列是 `renderer_core` 裡的東西，所以有兩份：核心路徑一份，E1 的 `frame_writer` 裡一份。
+換算成 block 會再少一點。一個 M9K block 是 9,216 bit，但資料寬度是 4 或 32 位元時只用得到 8,192 bit。一張 frame buffer（2,400 個字 × 32 bit）約要 10 個 block，8 張約 80 個；剩下約 100 個 block，當 32 位元寬的主記憶體約 100 KB。這是手算的估計，實際的 block 數以 Quartus 的 fitter report 為準。
 
-圖塊寬高補到 2 的次方（64×32），ROM 位址就是 `{frame, sy, sx}` 的位元拼接，不需要乘法器。
+為什麼 frame buffer 放 M9K：每張只有 76.8 Kbit，放得下；而且 M9K 有兩個埠，CPU 寫和 VGA 讀可以同時進行，不用排隊。
 
-為什麼 E1 一定要 SDRAM：一張 640×480、16 bit 的畫面是 4.9 Mbit，前後兩張是 9.8 Mbit，遠超過 M9K 的 1.6 Mbit。
+為什麼大資料一定要 SDRAM：Bad Apple 原片約 6,500 張，160×120 黑白不壓縮約 126 Mbit（約 16 MB）；TinyLM 如果是 26 萬個參數 × 8 bit 約 2 Mbit。兩個都超過 M9K 的 1.6 Mbit。
 
-### SDRAM 配置（E1）
+### 記憶體配置
 
-SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column。一行畫面 640 個像素剛好放進一個 row，所以位址配置如下：
+位址空間是 32 位元。下面的配置是提案。
 
-- `bank` = 緩衝區編號（0 或 1）
-- `row` = y（畫面的第幾行）
-- `column` = x
+已經確定的限制：
 
-讀一行只要開一次 row。Intel IP 在連續存取同一個 row 時會讓 row 保持開著，接近每個時脈一個 word；存取一中斷或換 bank，就要多花關開 row 的時脈，這也是效能提升 bonus 要改善的地方。頻寬預估：VGA 每秒要讀 640 × 480 × 60 ≈ 18.4 M 個 word，約占 100 MHz 峰值的 18%，其餘給寫入和 refresh。refresh 要在 64 ms 內跑完 8,192 個 row，平均每 7.8 µs 一次。
+- 程式碼和資料共用同一個位址空間（von Neumann），這是 SLM32 原本的假設：UNIMPL 的 handler 要從 `[EPC]` 讀出指令來模擬。
+- 程式碼放在前 64 KB，因為 `jmp`、`call` 只帶 16 位元位址。
+- 每個 task 有自己的 stack、heap（`HP`–`HL`）和全域區（`GB`）。
+
+提案多加兩條：
+
+- 所有位址都排在 256 MB 以下。SLM32 的 FIXNUM 只有 29 位元，最大到 `0x0FFF_FFFF`；位址超過這個數字，Lisp 程式就不能把位址當成一般的數字來算。
+- I/O 暫存器放在前 64 KB 的最後 256 bytes，因為 `load_abs`、`store_abs` 只碰得到前 64 KB。
+
+四個區域：
+
+| 位址範圍 | 內容 | 讀寫 |
+| --- | --- | --- |
+| `0x0000_0000` – `0x000F_FFFF` | 主記憶體。實際裝多大看 fitter report，約 100 KB | 讀、寫 |
+| 其中 `0x0000_FF00` – `0x0000_FFFF` | I/O 暫存器。主記憶體在這裡挖掉 256 bytes | 看暫存器 |
+| `0x0010_0000` – `0x0010_257F` | frame buffer 視窗：2,400 個字 | 只能寫 |
+| `0x0400_0000` – `0x07FF_FFFF` | SDRAM，64 MB（X2） | 只能讀 |
+
+解碼只看三個地方：bit 26 是 1 就是 SDRAM；否則 bit 20 是 1 就是 frame buffer；否則看是不是落在 `0xFFxx`，是就是 I/O，不是就是主記憶體。
+
+主記憶體裡面：
+
+| 位址 | 內容 |
+| --- | --- |
+| `0x0000` – `0x03FF` | trap 進入點表，256 格，每格一條指令。第 0 格是 reset，第 16 格（`0x0040`）是 vblank |
+| `0x0400` 起 | 程式碼，必須在 `0xFEFF` 以前 |
+| `0x1_0000` | `SP` 的 reset 值。OS 開機後再用 `wrreg sp` 換到各 task 自己的 stack |
+
+各 task 的 stack 和 heap 放在哪裡由 OS 決定，硬體不管。
+
+frame buffer 視窗：第 y 行（0–119）的第 w 個字（0–19）在 `0x0010_0000 + 4 × (y × 20 + w)`，一行接一行，中間沒有空隙。一個字是 8 個像素，每個 4 bit；哪 4 bit 是最左邊的像素由組員 2 決定。程式要跳到任意一行時要自己算 `y × 20`（用 `y × 16 + y × 4`）；之後每換一行加 80。
+
+I/O 暫存器：
+
+| 位址 | 名稱 | 讀寫 | 內容 |
+| --- | --- | --- | --- |
+| `0xFF00` | `SW` | 讀 | bit 9–0，同步後的值 |
+| `0xFF04` | `KEY` | 讀 | bit 1 是 `KEY1`，按下為 0。bit 0 是 `KEY0`；它是 reset，所以程式永遠讀到 1 |
+| `0xFF08` | `LEDR` | 寫 | bit 9–0 |
+| `0xFF10` – `0xFF24` | `HEX0` – `HEX5` | 寫 | 各用 bit 7–0，直接是每一段的亮滅，0 是亮；bit 7 是小數點 |
+| `0xFF40` | 目前 task | 寫 | bit 1–0。OS 在切換 task 時寫 |
+| `0xFF44` | 顯示中的 task | 寫 | bit 1–0。OS 依 SW 寫 |
+| `0xFF48` | 請交換 | 寫、讀 | 寫任何值 = 目前 task 請求交換。讀回 bit 0 = 目前 task 的記號還在不在 |
+
+### SDRAM 配置（X2、X3）
+
+SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column。
+
+- 只放唯讀的大資料：影格和權重。
+- CPU 用一般的 load 指令讀，讀的時候停下來等，不做 cache。程式碼、stack、heap 不放 SDRAM，所以平常執行不用等。
+- CPU 的一次 load 讀兩格 16 位元，合成 32 位元（提案）。哪一格是高 16 位元由組員 3 決定，壓縮工具和播放程式照同一個約定。位址範圍見「記憶體配置」。
+- 開機時怎麼把資料放進 SDRAM 還沒定：UART（從 GPIO 接 USB 轉 UART）、JTAG，或燒進晶片內的 flash。10M50 的使用者 flash 大小要查 datasheet。
 
 ## 分工
 
-4 人分成三塊。平台端負責所有需要時序思維的模組：時脈、VGA 時序、SDRAM、延遲對齊、頂層整合。繪圖邏輯端：組員 1 寫座標換算和四個圖層，組員 2 寫圖塊 ROM、圖層合成和調色盤。控制與顯示端：組員 3 寫輸入同步、控制 FSM 和七段顯示。組員寫的都是組合邏輯，或照範本寫的 FSM 和 ROM，每個人至少負責一項核心功能。
+每個人都有自己寫的 Verilog，也有自己的程式。
 
-| 角色 | 負責模組 | 對應功能與 bonus | Q&A 準備範圍 |
-| --- | --- | --- | --- |
-| 平台：[Brian Duan](https://github.com/iceice666) | `clk_gen`、`vga_timing`、`renderer_core`、`out_mux`、`frame_writer`、`line_buffer`、`sdram_arbiter`、`fps_counter`、SDRAM IP 整合、頂層邏輯（reset、延遲線、0.5 秒計時）、頂層整合與腳位、testbench 框架、範本 | C1、E1、E2；進階 I/O 整合、效能提升（有時間再做） | VGA 時序、PLL、延遲對齊、`renderer_core` 怎麼接各模組、SDRAM、跨時脈域、雙緩衝 |
-| 組員 1（姓名） | `coord_scale`、`layer_cat`、`layer_stars`、`layer_rainbow`、`layer_bg`、GIF 轉 .hex 工具 | C2（貓、彩虹、背景）、C3；降低資源（彩虹用邏輯產生） | 座標換算、圖塊範圍判斷、ROM 位址計算、星星移動與閃爍、彩虹波浪怎麼由座標算出 |
-| 組員 2（姓名） | `tile_rom`、`layer_mix`、`palette` | C2（圖塊 ROM、圖層合成、調色盤）；降低資源（ROM 格式、調色盤） | ROM 格式與 .hex、透明色、圖層優先順序、調色盤索引、3 組配色、資源用量比較 |
-| 組員 3（姓名） | `input_sync`、`ctrl_fsm`、`hex_led` | C4、C5 | 同步與邊緣偵測、FSM 狀態與轉移、二進位轉 BCD |
+| 人 | Verilog | 軟體 | 對應功能 | Q&A 準備範圍 |
+| --- | --- | --- | --- | --- |
+| 組員 1：[Brian Duan](https://github.com/iceice666) | CPU 核心：FSM、解碼器、ALU、TOS cache、trap、`status`、中斷進入；頂層整合 | Lisp compiler、assembler、SLM32 模擬器、OS 核心（排程器、GC） | N1、X1、X3 | 堆疊機和多週期 FSM、TOS cache、trap 和中斷怎麼進出、為什麼只用一個加法器、task 切換保存什麼 |
+| 組員 2（姓名） | 顯示：`vga_timing`、8 張 ping-pong frame buffer 和交換、4×4 放大、調色盤 | 彩虹貓、TinyLM | N2、N4、X3 | VGA 時序、為什麼一定要 frame buffer 和 ping-pong、交換的時機、座標放大、調色盤索引 |
+| 組員 3（姓名） | 主記憶體、`clk_gen`、reset 產生（提案）；SDRAM：Intel SDRAM IP 整合、CPU 讀取 SDRAM 的路徑 | Bad Apple 壓縮工具和播放程式 | N1 的記憶體和時脈、X2 | M9K 是怎麼推斷出來的、為什麼資料晚一拍、PLL 和 `locked`、reset 為什麼要同步；SDRAM 的讀取流程、CPU 為什麼要停下來等、不做 cache 的代價、影片怎麼壓縮 |
+| 組員 4（姓名） | 匯流排解碼器（提案）；I/O 周邊：SW 和 KEY 的兩級同步、HEX 和 LED 暫存器、和畫面有關的三個暫存器、vblank 待處理位元 | OS 的 I/O 程式：讀按鈕、七段的二進位轉十進位、切換顯示的 task | N3、X1 | 為什麼要兩級同步、記憶體配置為什麼這樣排、匯流排的節奏、待處理位元怎麼設和清、軟體的邊緣偵測、二進位轉 BCD |
+
+組員 3 原本的硬體和程式都在延伸功能，只做完核心時他沒有可以 demo 和被問的硬體。提案是把主記憶體、`clk_gen`、reset 產生從組員 1 交給組員 3：他在核心功能裡有自己的硬體，組員 1 的工作也少一點，之後接 SDRAM 時 PLL 本來就要一起調。代價是這三個模組都小，Q&A 能講的深度有限。沒選的做法是把 SDRAM 升成核心功能；SDRAM 上板是風險最高的一塊，卡住的話核心就不算完成。
 
 分工規則：
 
-- 平台先交出 testbench 框架、範本和彩條版本，組員從第一週就能在模擬裡開發，不用等上板。
-- 組員的模組照「平台與內容的邊界」的規則寫。
+- Verilog 和 testbench 由負責的人自己寫。
 - 每人在自己的 branch 開發、自己 commit，用 pull request 合併，由另一位組員看過。commit 紀錄就是「程式是自己寫的」的證據。
 - Q&A 也會問系統架構，每個人都要能講方塊圖和自己模組的上下游。
 - 報告和簡報中「各模組設計」由負責人自己寫。
 
 ## 驗證計畫
 
-每個模組先在電腦上模擬通過才上板。平台提供 testbench 框架：把圖層模組放進去，就會掃描整張畫面、把每個像素寫成 `.ppm` 圖檔，直接用圖片檢視器打開。每個人還是要為自己的模組寫 testbench（規定要交），只是用這個框架。模擬用 Icarus Verilog + GTKWave，合成用 Quartus Prime Lite。Quartus 不支援 macOS，Icarus 在 macOS 和 Linux 都能跑，全組用 `flake.nix` 鎖定同一個版本；目錄和指令見 [project-structure.md](project-structure.md)。
+每個模組先在電腦上模擬通過才上板。模擬用 Icarus Verilog + GTKWave，合成用 Quartus Prime Lite。Quartus 不支援 macOS，Icarus 在 macOS 和 Linux 都能跑，全組用 `flake.nix` 鎖定同一個版本；目錄和指令見 [project-structure.md](project-structure.md)。
+
+下表是草稿，依功能清單的驗收條件和 SLM32 v0.2.2 的要求整理，由各負責人補齊。
 
 | 模組 | testbench 做什麼 | 通過條件 | 負責 |
 | --- | --- | --- | --- |
-| `vga_timing` | 跑 2 張畫面，計算 hsync 週期、vsync 行數、active 區域 | 每行 800 個時脈、每張 525 行、active 剛好 640×480 | 平台 |
-| `layer_cat`、`layer_stars` | 放進框架輸出 `.ppm`；不同 `anim_frame`、`star_phase` 各一張 | 圖和預期一樣；存成標準答案檔，之後改程式時自動比對 | 組員 1 |
-| `layer_rainbow`、`layer_bg` | 放進框架輸出 `.ppm`；不同 `anim_frame` 各一張 | 色帶位置、波浪偏移正確 | 組員 1 |
-| `tile_rom`、`layer_mix` | 用已知內容的 `.hex` 和測試索引檢查 | ROM 讀出的索引正確；透明色和優先順序正確 | 組員 2 |
-| `palette` | 每組配色的 16 個索引逐一檢查 | 輸出顏色和表一致 | 組員 2 |
-| `input_sync` | 模擬按住按鈕多個時脈再放開，連按數次 | 每次按下只出一個 `key_press` 脈波 | 組員 3 |
-| `ctrl_fsm` | 依序送 `key_press`、`sw` 和 `frame_tick`；在兩個 `frame_tick` 之間按 KEY1、撥 SW8 | 狀態轉移、速度、暫停都符合設計；輸出只在 `frame_tick` 改變；`step_count` 到 9999 後回到 0 | 組員 3 |
-| `hex_led` | 送入 0–9999 的數值；HEX4 送 0–15 和暫停；送 `tick_500ms` | 七段編碼正確；HEX4 顯示 0–F 和 P；LEDR9 每收到一次 `tick_500ms` 翻轉 | 組員 3 |
-| `renderer_core` | 用簡單的測試圖層檢查接線與 `LAT` 延遲對齊 | 各圖層和 ROM 輸出對齊、沒有左右偏移 | 平台 |
-| SDRAM IP 整合 | 接 Platform Designer 產生的 SDRAM 模擬模型，寫入後讀回 | 資料一致 | 平台 |
-| `line_buffer`、`sdram_arbiter` | 兩個不同頻率的時脈同時寫讀 | 資料不遺失、不重複；故意讓讀取來不及時 `underflow` 會亮 | 平台 |
-| 頂層 | 含 SDRAM 模型跑 3 張畫面，輸出 `.ppm` | SW9 = 0 和 SW9 = 1 輸出的圖一樣 | 平台 |
+| `vga_timing` | 跑 2 張畫面，計算 hsync 週期、vsync 行數、active 區域、vblank 脈波 | 每行 800 個時脈、每張 525 行、active 剛好 640×480；每張畫面剛好一個 vblank 脈波 | 組員 2 |
+| `frame_buffer`、`palette` | 從寫入端寫一張已知的圖，再照 VGA 的順序讀出來，寫成 `.ppm` 圖檔；換不同的「目前 task」和「顯示中的 task」重複 | 圖和預期一樣；寫入只進目前 task 的背面；「請交換」之後要等到 vblank 脈波才看得到新畫面，記號同時清掉 | 組員 2 |
+| `cpu`：指令 | 跑指令測試程式，每條有實作的指令都測 | stack 和暫存器的結果和預期一樣；沒實作的指令觸發 UNIMPL | 組員 1 |
+| `cpu`：匯流排 | 讀取時把「等一下」拉住不同的拍數 | CPU 停在原地，放掉後拿到正確的資料；結果和不用等的時候一樣 | 組員 1 |
+| `cpu`：trap | 故意造成各種錯誤（型別錯誤、overflow、heap 滿）；在 trap 裡再出一次錯 | `CAUSE`、`EPC`、進入點正確；出錯的指令沒有留下任何效果；巢狀錯誤會 HALT | 組員 1 |
+| `cpu`：中斷 | 在不同的時間點拉起「vblank 待處理」，包括 IE = 0 和 `in_trap = 1` 的時候 | 只在三個條件都成立時進入；`EPC` 指向下一條指令；被中斷的指令沒有只做一半；在 trap 裡時先等，`iret` 後才進入 | 組員 1 |
+| `cpu`：`wrreg sp` | 用 `wrreg sp` 在兩個 stack 之間來回切換 | 切換前後兩邊的 stack 頂端都正確 | 組員 1 |
+| `main_ram` | 載入一份 `.hex`，讀出初始內容；寫入後再讀回 | 內容和 `.hex` 一樣；讀回資料晚一拍；合成報告顯示用的是 M9K | 組員 3（提案） |
+| `reset_gen` | 在不同的時間點按下和放開 `KEY0`、拉高 `locked` | `locked` 拉高之前一直是 reset；reset 的放開和時脈對齊 | 組員 3（提案） |
+| `io_periph` | 模擬按住按鈕多個時脈；讀寫每個暫存器；送 vblank 脈波，再送「已接受」；兩個同一拍送 | 讀到同步後的值；HEX、LED 輸出等於寫入的值；待處理位元收到脈波後保持，收到「已接受」才清掉；同一拍來時位元留著 | 組員 4 |
+| `bus_decoder` | 對每一區的位址讀和寫；讀 SDRAM 區時把「等一下」拉住幾拍 | 請求只送到對的對象；讀回資料來自上一拍選到的對象；「等一下」只在讀 SDRAM 時傳給 CPU | 組員 4 |
+| SDRAM IP 整合、`sdram_bridge`（X2） | 接 Platform Designer 產生的 SDRAM 模擬模型，放入已知資料後讀回 | 資料一致；「等一下」拉著的時候 CPU 停住，放掉之後繼續 | 組員 3 |
+| 頂層 | 在模擬裡跑彩虹貓程式幾張畫面，把 VGA 輸出寫成 `.ppm` | 畫面和預期一樣 | 組員 1 |
 
-上板順序（每一步通過才做下一步）：
+`.ppm` 輸出這類全組共用的 testbench 工具由誰寫，還沒定。
 
-1. 彩條：確認 VGA 時序和腳位。
-2. 繪圖器：貓、彩虹、星星。
-3. 輸入與七段、LED。
-4. SDRAM 自我測試：LED 顯示通過或失敗。
-5. SDRAM frame buffer：用 SW9 和直接繪圖對照。
+上板順序（草稿，每一步通過才做下一步）：
+
+1. 顯示：VGA 時序和腳位正確，看得到 frame buffer 的內容。
+2. CPU + I/O：指令測試程式在板子上跑，結果顯示在七段或 LED。
+3. 彩虹貓程式。到這裡核心 N1–N4 完成。
+4. vblank 中斷和多工（X1）。
+5. SDRAM 自我測試，然後 Bad Apple（X2）。
+6. Lisp compiler 和 TinyLM（X3）。
 
 上板除錯用 Quartus 的 Signal Tap 看內部訊號。
 
 ## Bonus 計畫
 
-三項 bonus 加起來最多 25%，但規定上限是 20%。優先順序：進階 I/O 整合（做完 E1 就有）→ 降低資源（不用 SDRAM 也能做）→ 效能提升。
+下表是提案（2026-12-08），待全組同意。舊版的三個項目（SDRAM frame buffer、4-bit 調色盤索引、寫入管線化）跟著舊設計一起拿掉了。
 
-| 項目 | 上限 | 改善前（v1） | 改善後（v2） | 量測方式 | 負責 |
-| --- | --- | --- | --- | --- | --- |
-| 進階 I/O 整合 | 5% | — | VGA 從 SDRAM frame buffer 讀畫面 | demo 時用 SW9 切換來源 | 平台 |
-| 降低資源 | 10% | 圖塊 ROM 每個像素直接存 12-bit 顏色；彩虹存成圖 | 改存 4-bit 調色盤索引 + 調色盤查表；彩虹用邏輯產生 | fitter report 的 M9K bit 數、LE 數 | 組員 2（ROM 格式、調色盤）+ 組員 1（彩虹） |
-| 效能提升 | 10% | 寫入器每筆寫入等 SDRAM IP 收下才送下一筆；line buffer 的讀取和寫入器的寫入一筆一筆輪流 | 繪圖器副本管線化，寫入連續送出；讀寫各自分批，減少換 bank。IP 在連續存取同一個 row 時會讓 row 保持開著 | E2 的寫入 fps；timing report | 平台 |
+課程的規定沒有變：
 
-照規定要做到的事：
-
-- v1 和 v2 都要有 commit，打 tag（`v1-core`、`v1-sdram`、`v2-palette`、`v2-stream`）方便找。
-- 兩個版本都留 fitter report、timing report 截圖和實測數據。
+- 三項 bonus 是進階 I/O 整合（5%）、降低資源（最多 10%）、效能提升（最多 10%），加起來上限 20%。
+- 降低資源和效能提升要有改善前（v1）和改善後（v2）兩個版本，兩個都要有 commit、打 tag，留 fitter report、timing report 和實測數據。
 - 報告附兩個版本的關鍵 RTL，說明改了什麼、為什麼會比較好。
-- v1 必須是合理的寫法。上面兩個 v1 都是常見的第一版做法，但是否算數由助教判斷，提案時可以先問。
+- v1 必須是合理的寫法，是否算數由助教判斷。
+
+| 項目 | 上限 | 目前的想法 | 狀態 |
+| --- | --- | --- | --- |
+| 進階 I/O 整合 | 5% | X2：Bad Apple 從 SDRAM 讀影格，再由 CPU 畫到 VGA | 這樣算不算「VGA 和 SDRAM 有實質互動」要問助教 |
+| 降低資源 | 10% | 不排專門的工作，只訂一條規則：任何人要把自己的模組改小之前，先 commit、打 tag、留 fitter report。核心完成後看 fitter report 哪個模組最大、開發過程有沒有自然出現「先寫直覺的版本、後來改小」的例子，有就拿來報 | 提案。可能最後沒有東西可以報 |
+| 效能提升 | 10% | 把一條軟體模擬的指令改成硬體做。v1 是 12/22 的核心版本（min profile）：那條指令（例如 `fxmul`）觸發 UNIMPL，由軟體模擬。v2 在 CPU 裡把它做出來。兩版跑同一份 binary，量同一支程式的速度 | 提案。哪一條指令、用哪支程式量還沒定；彩虹貓不太用乘法，要另外有一支大量用到那條指令的程式 |
+
+各項的理由：
+
+- **效能提升**：SLM32 本來就設計成 min 和完整 profile 跑同一份程式，v1 是規格裡本來就有的 profile，比較不會被判定成不合理的寫法（最後仍由助教判斷），程式也不用改；只動 CPU，不動任何介面。沒選的做法：一次寫 1 個像素改成 8 個（frame buffer 和彩虹貓程式都要寫兩次，兩版位址排法不同）；CPU 改成 50 MHz（時序過不了就整個沒有）。
+- **降低資源**：三項加起來上限 20%，另外兩項最多 15%，這一項實際上是補差額。現在的設計沒有現成的題目，frame buffer 和主記憶體佔的 M9K 看不出明顯能縮的地方。沒選的做法：CPU 先用多個加法器再改成共用一個，但「全機一個加法器」是已決定事項，而且核心完成後要重寫 CPU 的 FSM。
 
 ## 時程與里程碑
 
-提案前就先建 repo 開始 commit，讓開發過程從一開始就留在紀錄裡。實作期約一個月，1/5（二）期末報告與 demo。前兩週做到兩個 bonus 的改善前版本（v1），第三週做改善後版本（v2），最後幾天只修 bug、準備 demo。12/25、1/1 放假。
+12/15 和 12/22 是提案，待全組同意；其他是確定的日期。
 
-| 日期 | 里程碑 |
+| 日期 | 事項 |
 | --- | --- |
-| 11/22–12/7 | 提案準備：定案功能清單、方塊圖、分工；repo 已加助教為 collaborator |
-| 12/8 | 提案，順便問助教 bonus 的 v1 是否算合理、書面報告何時交 |
-| 12/13 | 平台交 `renderer_core` 框架、`tile_rom` 範本、testbench `.ppm` 框架；C1 彩條上板 |
-| 12/16 | 里程碑 1：C1 + C2 上板，貓會動；SDRAM IP 讀寫自我測試通過 |
-| 12/20 | 里程碑 2：C1–C5 完成，tag `v1-core`。保底版本，也是降低資源的改善前版本，存 fitter report |
-| 12/23 | 里程碑 3：E1 + E2 完成，tag `v1-sdram`。效能提升的改善前版本，存寫入 fps 和 timing report |
-| 12/24–12/30 | 里程碑 4：tag `v2-palette`、`v2-stream`，收集兩個版本的報告與數據 |
-| 12/31–1/4 | 停止加功能，只修 bug；錄 demo 影片、寫報告、做簡報、各自準備 Q&A |
-| 1/5 | 期末報告與 demo |
+| 12/8 | 提案（已完成），之後改版 |
+| 12/15（二） | 檢查點（提案）：每個模組通過自己的 testbench；assembler 能產生 `.hex`。到這裡大家還不用互相等 |
+| 12/22（二） | 核心完成（提案）：模組接起來，彩虹貓上板。效能提升 bonus 的 v1 打 tag |
+| 12/22 之後 | 延伸功能 X1 → X2 → X3、報告、簡報、排練。細分的日期還沒排 |
+| 12/25、1/1 | 放假 |
+| 1/5（二） | 期末報告與 demo |
 
-各人每週要做的事：
+做的順序照分層承諾：核心 N1–N4 → X1 → X2 → X3。第一階段的終點是「彩虹貓在 VGA 上動起來」。進度落後時不往下一層做，停在已經完成的那一層，把它修穩。
 
-| 期間 | 平台 | 組員 1 | 組員 2 | 組員 3 |
-| --- | --- | --- | --- | --- |
-| 第 1 週 12/10–12/16 | `clk_gen`、`vga_timing`、`out_mux`、頂層邏輯（reset、延遲線、0.5 秒計時）、彩條上板；框架、範本、testbench 框架；接 SDRAM IP 做自我測試 | GIF 轉 .hex 工具、`coord_scale`、`layer_bg`、`layer_rainbow` | `tile_rom`（照範本）、`palette`、`layer_mix` | `input_sync`、`ctrl_fsm`、`hex_led`，上板確認開關和按鈕 |
-| 第 2 週 12/17–12/23 | `frame_writer` v1、`line_buffer`、`fps_counter` | `layer_cat`、`layer_stars`、彩虹波動 | 3 組配色、整合圖層合成 | 接上速度和暫停狀態，HEX 顯示各模式 |
-| 第 3 週 12/24–12/30 | `v2-stream` | `v2-palette` 的彩虹改用邏輯產生 | `v2-palette` 的圖塊 ROM 改存 4-bit 索引 | 在教室螢幕實測；整理報告段落 |
+核心訂在 12/22 而不是 12/29，是因為整合通常比預期久：訂 12/22 晚一週還有救，訂 12/29 晚一週就是 demo 當天核心還沒好；而且延伸功能才是回應助教意見的部分，要留時間給它。代價是 CPU 的 FSM 和 assembler 要在一週內寫完。
 
-進度落後時的取捨：
+CPU 完成之前，寫程式的人用電腦上的 SLM32 模擬器開發和測試（提案，見「工具」）。
 
-- E1 第 2 週沒做完：`v1-sdram` 最晚拖到 12/27，效能提升直接放棄。
-- `v2-stream` 到 12/30 還不穩定：放棄，不拖進 12/31 以後。
-- 核心卡住：先停 v2，全組回來顧 `v1-core`。系統完整性占 45%，比 bonus 重要。
+還要回答的事：
+
+- assembler 和 SLM32 模擬器哪一天要能用。寫程式的人在等這兩個，越早越好。
+- 助教什麼時候能確認新的功能清單？
 
 ## 風險與備案
 
-最大的風險是 SDRAM，所以它只出現在延伸功能；最差情況下 E1 做不出來，核心功能仍然完整可 demo。
+最大的風險是範圍：離 1/5 不到一個月，要做 CPU、OS、三個程式和工具鏈。所以用分層承諾，核心只放一定做得到的。
 
 | 風險 | 影響 | 備案 |
 | --- | --- | --- |
-| 平台進度落後，全組被卡住 | 組員沒有環境可以開發或測試 | 平台最先交 testbench 框架和範本，組員先在模擬裡開發；核心路徑的平台模組很小，SDRAM 只在延伸功能 |
-| 工作量不平均，助教質疑分工 | Q&A 和分工評分受影響 | 分工表寫出每位組員模組的實際內容（圖層判斷、圖塊 ROM 與調色盤、FSM 狀態）；每人都至少負責一項核心功能 |
-| `DRAM_CLK` 相位調不好 | E1、E2、進階 I/O 整合和效能提升做不出來 | 參考 Terasic 範例的設定再上板實測；SDRAM 只在延伸，核心不受影響 |
+| 範圍太大，1/5 前做不完 | 延伸功能沒做完 | 分層承諾：核心 N1–N4 不靠 SDRAM、不靠中斷、不靠 Lisp compiler；延伸依順序做，做不完就停在上一層 |
+| 助教不接受新的功能清單 | 要再改一次 | 盡快拿這份 spec 問助教；核准前先做新舊設計都用得到的部分（`vga_timing`） |
+| CPU 進度落後，全組被卡住 | 其他人的程式沒有地方跑 | 寫程式的人用 SLM32 模擬器開發，只等 assembler，不等 CPU；12/15 的檢查點只看各模組自己的 testbench；核心訂在 12/22，晚一週還有緩衝（都是提案） |
+| 模擬器和 CPU 的行為不一樣 | 程式在模擬器上對，上板卻錯 | 以 SLM32 的規格檔為準；同一支指令測試程式兩邊都跑，結果不同就查 |
+| 每個 task 分到的 CPU 時間太少 | 動畫的 fps 很低 | 一次寫 8 個像素（提案），整張重畫只要 2,400 次寫入。實際的 fps 要等 CPU 每條指令幾拍確定後才能估 |
+| GC 執行超過一張畫面 | 畫面停住一下 | 接受這個代價；每個 task 只掃自己的 heap，時間比較短 |
+| `wrreg sp` 時 TOS cache 沒處理好 | 切換 task 後 stack 頂端錯誤，很難從畫面看出原因 | testbench 專門測切換前後的 stack 頂端 |
+| `DRAM_CLK` 相位調不好 | X2、X3 做不出來 | 參考 Terasic 範例的設定再上板實測；SDRAM 只在延伸，核心不受影響 |
+| 開機時資料放不進 SDRAM | X2、X3 做不出來 | 還沒定，見「SDRAM 配置」 |
 | 螢幕不接受 25.000 MHz | 畫面不顯示 | PLL 調到接近 25.175 MHz；demo 前在教室的螢幕先測 |
-| 繪圖器延遲和 sync 沒對齊 | 畫面左右偏移幾個像素 | 送到 `out_mux` 的東西都延遲 `LAT` 拍（頂層延遲線、`line_buffer` 補拍）；頂層 testbench 檢查 SW9 兩邊的輸出一樣 |
-| 圖層模組寫出 latch | 合成結果和模擬不同 | `always @*` 開頭先給預設值；看 Quartus 的 latch 警告 |
-| 跨時脈域沒處理好 | 偶發雜點或畫面錯亂 | 只在平台內處理；單一位元用 2 級正反器，多位元用雙時脈 RAM 或握手；timing report 加上正確的時脈約束 |
-| 被懷疑程式是 AI 產生 | 個人或全組扣分 | Verilog 和 testbench 由組員自己寫，AI 用在文件、簡報和行政工作；持續小量 commit；報告註明用過的 AI 工具與用途（包括這份 spec 的草稿） |
+| 跨時脈域沒處理好 | 偶發雜點或畫面錯亂 | 核心功能只有一個時脈（提案），除了 SW、KEY、reset 的同步以外沒有跨時脈域。X2 的 SDRAM 如果用別的時脈，只在 `sdram_bridge` 裡處理 |
+| 被懷疑程式是 AI 產生 | 個人或全組扣分 | Verilog 和 testbench 由組員自己寫；持續小量 commit；報告註明用過的 AI 工具與用途（包括這份 spec） |
 | 組員答不出別人模組的問題 | Q&A 個人分數 | demo 前互相講解自己的模組，每人都能講方塊圖 |
-| 組員進度落後 | 整合延後 | 介面先定死；每週整合一次；落後的功能往延伸功能移（需助教同意） |
 
 ## 待確認事項
 
-- [ ] 組員姓名與角色對應（平台 + 組員 1–3）
-- [x] SDRAM 控制器：用 Intel SDRAM Controller IP
-- [x] Intel SDRAM IP 有沒有「初始化完成」的狀態訊號：沒有（Altera《Embedded Peripherals IP User Guide》2011 版，只有 `waitrequest` 讓存取等待），LEDR8 改顯示 `sdram_alive`
-- [ ] `star_phase` 的意義與寬度：組員 1、3 在提案前決定
-- [x] 期末報告與 demo：1/5（二）
+要問助教的事：
+
+- [ ] 提案時說的「不是您想的那樣子」，是指專題太簡單，還是別的地方？
+- [ ] 提案時提到的「PINK」是指 ping-pong buffer 嗎？如果不是，是什麼？
+- [ ] 這份新的功能清單（核心 N1–N4、延伸 X1–X3）可以嗎？
+- [ ] 分層承諾的做法可以嗎？只做到核心時，評分怎麼算？
+- [ ] Bonus 的「進階 I/O 整合」：Bad Apple 從 SDRAM 讀影格，再由 CPU 畫到畫面上，這樣算 VGA 和 SDRAM 有實質互動嗎？
 - [ ] 書面報告的繳交日期
-- [ ] 彩虹貓素材的來源、實際尺寸與格數（影響 ROM 大小）
-- [x] repo 已加助教為 collaborator
-- [x] 全組共用的模擬工具：Icarus Verilog（macOS、Linux 都能跑），合成用 Quartus Prime Lite
-- [x] E3 遊戲模式：不寫進提案
+
+Brian 的提案，要全組同意（每一題的理由見 [interfaces.md](interfaces.md) 的「提案」）：
+
+- [ ] 核心功能只有一個 25 MHz 的時脈
+- [ ] 匯流排的節奏和「等一下」線
+- [ ] 記憶體配置和 I/O 暫存器的位址
+- [ ] 一次寫入 8 個像素，一行接一行緊密排列
+- [ ] 交換在 vblank 生效，程式自己讀記號
+- [ ] 程式讀寫的暫存器都放在 `io_periph`
+- [ ] `bus_decoder` 由組員 4 做
+- [ ] reset 是第 0 號進入點；`TVEC` = 0；`SP` 的 reset 值
+- [ ] `KEY0` 是硬體 reset
+- [ ] `in`、`out` 當成 UNIMPL
+- [ ] 每個七段一個暫存器
+- [ ] 一組固定的 16 色調色盤
+- [ ] vblank 脈波和「已接受中斷」同一拍來時，待處理位元留著
+- [ ] SDRAM 一次 load 讀 32 位元
+
+專案層面的提案，也要全組同意（理由寫在各節）：
+
+- [ ] 主記憶體、`clk_gen`、reset 產生交給組員 3（見「分工」）
+- [ ] 12/15 檢查點、12/22 完成核心（見「時程與里程碑」）
+- [ ] 寫一個電腦上跑的 SLM32 模擬器，由組員 1 負責（見「工具」）
+- [ ] 電腦上跑的工具可以用 AI 寫，SLM32 上跑的程式自己寫；同意後要更新 [ai-policy.md](ai-policy.md) 和 `AGENTS.md`
+- [ ] Lisp compiler 做最簡單的版本，用 AI 寫
+- [ ] 效能提升的 bonus：把一條軟體模擬的指令改成硬體做
+- [ ] 降低資源的 bonus：不排專門的工作，只訂「改小之前先打 tag、留報告」的規則
+
+全組要決定的事：
+
+- [ ] 組員姓名與角色對應（組員 2–4）
+- [ ] 速度預算：4 個 task 共用 CPU，每個 task 能有幾 fps
+- [ ] 開機時怎麼把資料放進 SDRAM
+- [ ] SDRAM 用什麼時脈
+- [ ] Bad Apple 的解析度、fps 和壓縮方式
+- [ ] TinyLM 的模型大小；要不要用 MAX 10 內建的硬體乘法器
+- [ ] assembler 和模擬器哪一天要能用
+- [ ] 效能提升的 bonus 用哪一條指令、用哪支程式量
+- [ ] 12/22 之後延伸功能、報告、簡報的日期
+- [ ] 介面上還沒定的細節，列在 [interfaces.md](interfaces.md) 的「還沒定的事」
+
+已經確定的事：
+
+- [x] CPU 用自己的 SLM32，min profile；Verilog 手寫
+- [x] 程式碼、stack、heap 放 M9K；SDRAM 只放唯讀的大資料
+- [x] SDRAM 控制器：用 Intel SDRAM Controller IP
+- [x] 模擬工具：Icarus Verilog（macOS、Linux 都能跑），合成用 Quartus Prime Lite
+- [x] 期末報告與 demo：1/5（二）
 - [x] demo 用的螢幕和線材：教室提供；螢幕不能借回家，線材可以
+- [x] repo 已加助教為 collaborator
+
+---
+
+本檔 v9–v11 由 Claude 依 2026-12-08 與 Brian Duan 的討論整理。

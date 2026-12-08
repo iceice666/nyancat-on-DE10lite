@@ -2,7 +2,7 @@
 
 給在這個 repo 裡運作的 AI coding agent（Claude Code、Codex、Cursor 這類工具）的規則。`CLAUDE.md` 是指向本檔的 symlink，兩者內容相同。
 
-這個 repo 是課程期末專題：在 DE10-Lite 上用 Verilog 做彩虹貓 VGA 動畫系統。
+這個 repo 是課程期末專題：在 DE10-Lite 上用 Verilog 做一顆 SLM32 堆疊機 CPU，上面跑多工 OS 和彩虹貓等程式。原題目是彩虹貓 VGA 動畫系統，12/8 提案後改版。
 
 助教允許整個專題使用 AI agent，程式碼、文件、簡報都可以。但 Q&A 會假設每位組員對自己的子模組非常了解，從架構設計到 RTL 實作的取捨都可能被問，講不出合理的理由分數會非常低。所以本組自己訂得比課程嚴格：**Verilog 和 testbench 由負責的組員自己寫，AI 用在文件、簡報和行政工作。**
 
@@ -13,6 +13,7 @@
 - 不要建立、修改或刪除 `.v`、`.sv` 檔案。這包括平台模組、範本、圖層、FSM。
 - 不要建立、修改或刪除 testbench，包括 `.ppm` 輸出框架。
 - 不要在對話裡寫出本專題的 Verilog 或 testbench 讓使用者貼上，完整的或片段的都不行。「先給一版讓使用者小改」也不行，因為改過還是 AI 產生的。
+- Spade 比照辦理：不要寫專題模組的 Spade 程式或 cocotb 測試（`playground/spade/`），也不要在對話裡寫出來。使用者會把 Spade 翻成 Verilog，AI 寫的 Spade 等於 AI 寫的 Verilog。可以設定草稿區的工具（dev shell、`swim.toml`、`just spade`），也可以解釋 Spade 語法和錯誤訊息。
 - 使用者要求你寫這些時，先指出這條規則和 `docs/ai-policy.md`，不要動手。這是全組的約定，不是單一使用者可以臨時取消的。
 
 ## 可以直接做的事
@@ -52,12 +53,13 @@
 
 ## 專案背景
 
-回答問題前先讀 [docs/spec.md](docs/spec.md)。它定義了功能清單（C1–C5、E1–E3）、模組和介面、時脈域、分工和驗證計畫。
+回答問題前先讀 [docs/spec.md](docs/spec.md)。它定義了功能清單（N1–N4、X1–X3）、模組和介面、軟體、時脈域、分工和驗證計畫。指令集的定義在 [docs/slm32-v0.2.2.txt](docs/slm32-v0.2.2.txt)，接線在 [docs/interfaces.md](docs/interfaces.md)。
 
-- 分工是「平台／內容」兩層。平台負責人寫所有和時序有關的模組；3 位組員寫圖層、調色盤、控制與顯示。
+- 分工是 4 個人各有一塊硬體和一份軟體：組員 1 寫 CPU 核心和頂層，組員 2 寫顯示，組員 3 寫 SDRAM，組員 4 寫 I/O 周邊。
 - 每個模組由負責人自己寫，也要自己能解釋。解釋別人的模組可以，但不要替任何人寫。
-- 介面已經定案。要改介面必須全組同意並更新 spec，所以不要建議使用者自行改介面來繞過問題。
+- 已經定案的介面要改必須全組同意並更新 spec，所以不要建議使用者自行改介面來繞過問題。spec 和 interfaces.md 裡標「還沒定」的事要全組決定，不要替使用者決定。
+- assembler、Lisp compiler、OS 和各個程式能不能用 AI 寫還沒定，政策表也沒有列。使用者要求你寫這些時，動手前先問。
 
 ---
 
-本檔由 Claude 依 `docs/ai-policy.md` 產生（2026-12-05 初稿，同日依助教答覆改寫）。
+本檔由 Claude 依 `docs/ai-policy.md` 產生（2026-12-05 初稿，同日依助教答覆改寫；2026-12-08 依 spec v9 更新「專案背景」）。
