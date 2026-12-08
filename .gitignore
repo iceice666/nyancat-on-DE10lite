@@ -6,6 +6,13 @@ sim/out/
 *.vcd
 *.fst
 
+# --- Generated software output ---
+# .hex from the assembler and assembly from the GIF tool and the Lisp compiler.
+# Not tracked: `just` rebuilds them. See docs/project-structure.md.
+/build/
+# cargo output for the Rust workspace in tools/
+tools/target/
+
 # --- Quartus build output ---
 quartus/db/
 quartus/incremental_db/
