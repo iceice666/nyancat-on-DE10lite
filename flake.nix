@@ -36,7 +36,15 @@
     {
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
-          packages = simPackages pkgs;
+          packages = simPackages pkgs ++ [
+            # Rust editor tooling for the tools in tools/ (assembler, emulator, ...).
+            pkgs.rust-analyzer
+            pkgs.rustfmt
+            pkgs.clippy
+          ];
+
+          # nixpkgs' rustc ships without rust-src; rust-analyzer needs it to resolve `std`.
+          RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
 
           shellHook = ''
             echo "iverilog: $(iverilog -V 2>&1 | head -n 1)"
