@@ -1,11 +1,28 @@
 [settings]
 name    = "SLM32"
-version = "0.2.3"
+version = "0.2.4"
 
 
 ; ================================================================
 ; 變更紀錄
 ; ================================================================
+;
+; v0.2.4（2026-12-09）
+;   把規格沒寫清楚的地方補上。encoding 不變，未新增 opcode、sysreg、cause。
+;   - 新增「Operand stack」一節：SP 指向下一個空格（stack top 在 [SP - 4]）；
+;     rdreg sp 讀到的是該 instruction 執行前的 SP；硬體不檢查 stack 範圍。
+;   - FP = 0 代表沒有 frame。reset 後 FP = 0；ret 在 FP = 0 時觸發 BAD_FRAME。
+;   - ldarg / starg 都檢查 %a < argc，argc 從 [FP + 12] 讀出。
+;     實作說明 (8)：之後可以在 CPU 內另存一份軟體看不到的 argc。
+;   - Trap 總則補充：in_trap 為 1 時執行 trap instruction 也 HALT；
+;     iret 不檢查 in_trap；無法辨識的 opcode 觸發 UNIMPL；
+;     reserved 的 sysreg 編號觸發 INVALID；標為 0 的 bits 硬體不檢查。
+;   - rplaca / rplacd / objref / objset / objlen / objtype /
+;     closureenv / closurecode 補上 TYPE_ERROR；objset 補上 BOUNDS。
+;   - ldenv / stenv / makeclosure：硬體只檢查 tag，不檢查 otype。
+;   - Raw memory：位元組順序為 little-endian。
+;   以上修改由 Claude 依 2026-12-09 與 Brian Duan 的討論起草，是提案，
+;   尚未經全組同意。
 ;
 ; v0.2.3（2026-12-08）
 ;   pushi 的 operand 型別由 U16 改標為 S16。encoding 與語意不變，未新增 opcode。
@@ -58,6 +75,9 @@ version = "0.2.3"
 ;
 ; 實作可自由選擇介於兩者之間的任意子集：
 ; 只要未實作的 instruction 一律觸發 UNIMPL，binary 相容性即成立。
+;
+; v0.2.4：本規格未定義的 opcode 也觸發 UNIMPL，見 Trap 總則。
+; 硬體的規則因此只有一條：沒有實作的 opcode 一律 UNIMPL。
 ;
 ;
 ; UNIMPL trap 語意：
@@ -139,6 +159,51 @@ version = "0.2.3"
 ;
 ;     成本：wrreg sp 多 1～2 個 FSM state。
 ;     testbench 必須涵蓋「切換 SP 前後 stack top 正確」。
+;
+; (8) ldarg / starg 的 argc 檢查（v0.2.4）。
+;
+;     argc 存在 frame 的 [FP + 12]。最直接的實作是每次 ldarg / starg
+;     先讀 argc，再讀寫 argument，共兩次 memory access。
+;     DE10-Lite 專題的第一版採用這個做法。
+;
+;     實作可以在 CPU 內另存一份目前 frame 的 argc，軟體看不到，
+;     ldarg / starg 就只需要一次 memory access。
+;     這份副本在 call / callc / ret / tailcall / tailcallc / wrreg fp
+;     之後必須與 [FP + 12] 一致。
+;     軟體也可能直接改寫 [FP + 12]（模擬 tailcall 的 UNIMPL handler
+;     就會這樣做），加上副本時要一併決定這種情況怎麼讓它重新載入。
+;     專題打算之後再加上這份副本。
+;
+;
+; ================================================================
+; Operand stack  (v0.2.4)
+; ================================================================
+;
+; operand stack 往高位址成長。SP 指向「下一個空格」，
+; 也就是 stack top 的上面一格：
+;
+;   push v :  [SP] = v ;  SP = SP + 4
+;   pop    :  SP = SP - 4 ;  v = [SP]
+;
+; stack top 位於 [SP - 4]。stack 的內容是從底到 SP 這一段，不含 SP。
+;
+; 以上是軟體看得到的行為。有 TOS cache 的實作，內部可以用別的指法，
+; 只要 rdreg sp / wrreg sp 符合這裡的定義（見實作說明 (7)）。
+;
+;   rdreg sp  push 的值是這條 instruction 執行前的 SP。
+;   wrreg sp  pop 出的值成為新的 SP。
+;
+; 與 frame layout 的關係：
+;
+;   call      新的 FP = 當時的 SP（argument 都 push 完之後）。
+;   callc     新的 FP = pop 掉 closure 之後的 SP。
+;   call / callc 完成後 SP = FP + 16，即 local[0] 的位置。
+;   ret       SP = FP - 4 * argc，然後 push result。
+;
+; 硬體不檢查 operand stack 的範圍。
+; push 超出配置給這個 stack 的區域時，會直接寫到相鄰的記憶體。
+; 多工系統由 OS 自己偵測：在每段 stack 的頂端放一格固定的值，
+; 切換 task 時檢查它有沒有被改掉。
 ;
 ;
 ; ================================================================
@@ -290,6 +355,24 @@ user       10000000
 ; 此規則使 handler 的 bug 表現為確定性停機而非靜默損壞。
 ; 成本為 1 個 FF。
 ;
+; v0.2.4 補充：
+;
+; explicit trap instruction 進入時同樣設定 in_trap = 1，也適用 nested 規則：
+; in_trap 為 1 時執行 trap，CPU 進入 HALT，CAUSE = %a，EPC 保留原值。
+; 所以規則只有一條：in_trap 為 1 時，任何要再進入 trap 的事
+; （外部中斷除外，見下）都 HALT。
+;
+; iret 不檢查 in_trap。in_trap 為 0 時執行 iret，效果是 PC = EPC。
+; 開機程式可以用它啟動第一個 task。
+;
+; 無法辨識的 opcode（本規格未定義，或標為 reserved）觸發 UNIMPL，
+; 與未實作的 [opt] instruction 相同。
+; handler 讀出 [EPC] 解碼：認得的就模擬，不認得的視為程式錯誤。
+;
+; rdreg / wrreg 使用 reserved 的 sysreg 編號（1010..1111） -> INVALID。
+;
+; instruction word 中 encoding 標為 0 的 bits，硬體不檢查。
+;
 ;
 ; 外部中斷（v0.2.1）：
 ;
@@ -325,6 +408,7 @@ user       10000000
 ;
 ;   PC        = TVEC + 4 * 0     (reset 視為第 0 號進入點)
 ;   SP        = 實作定義的固定值
+;   FP        = 0                (v0.2.4：代表沒有 frame，見 ret)
 ;   STATUS.IE = 0
 ;   in_trap   = 0
 ;
@@ -336,7 +420,7 @@ user       10000000
 ; （wrreg sp 本身就要先 push 一個值）。
 ;
 ; DE10-Lite 專題的實作：TVEC 為 read-only 常數 0，所以 reset 後 PC = 0；
-; SP 的 reset 值為 0x00010000。
+; SP 的 reset 值為 0x00010000，所以第一個 push 的值寫在 0x00010000。
 
 
 [instructions]
@@ -361,6 +445,9 @@ trap %a(cause)
 ; CAUSE = %a
 ; EPC = PC + 4
 ; PC = TVEC + 4 * %a
+; in_trap = 1
+;
+; v0.2.4：in_trap 已經為 1 時執行 -> HALT，見 Trap 總則。
 
 
 iret
@@ -368,6 +455,8 @@ iret
 ; 從 trap 返回。
 ; PC = EPC
 ; in_trap = 0
+;
+; v0.2.4：不檢查 in_trap。in_trap 為 0 時執行，效果是 PC = EPC。
 
 
 rdreg %a(sysreg)
@@ -376,6 +465,9 @@ rdreg %a(sysreg)
 ;
 ; 結果為 raw value，受 raw value liveness rule 約束。
 ; ENV 為 tagged Lisp value，不受此限。
+;
+; v0.2.4：rdreg sp push 的是這條 instruction 執行前的 SP。
+; %a 為 reserved 的編號（1010..1111） -> INVALID。
 
 
 wrreg %a(sysreg)
@@ -386,6 +478,7 @@ wrreg %a(sysreg)
 ; ENV 為 tagged Lisp value。
 ;
 ; 若目標 register 實作為 read-only -> INVALID。
+; v0.2.4：%a 為 reserved 的編號（1010..1111） -> INVALID。
 
 
 in  [opt]
@@ -841,6 +934,18 @@ ret
 ;   ... args frame locals result   -->   ... result
 ;
 ; 無 valid frame -> BAD_FRAME。
+;
+; v0.2.4：「無 valid frame」的定義是 FP == 0。
+; reset 後 FP = 0；OS 啟動新 task 時也把 FP 設為 0。
+; call 會把舊的 FP 存進 frame，所以最外層的函式 ret 之後 FP 回到 0，
+; 再執行一次 ret 就觸發 BAD_FRAME。
+; 位址 0 是 trap 進入點表，不可能有 frame，不會誤判。
+;
+; 檢查在任何狀態改變之前完成（precise）。
+; OS 可以把 BAD_FRAME 當成「這個 task 的最外層函式結束了」來處理。
+;
+; 其他讀取 frame 的 instruction（ldarg、ldlocal、argc 等）
+; 在 FP == 0 時的行為未定義。
 
 
 tailcall %a:U16(immediate | label), %b:U8(immediate)  [opt]
@@ -882,6 +987,16 @@ tailcallc %a:U8(immediate)  [opt]
 ;
 ; 所有 raw memory instruction 的位址為 raw value。
 ; 未對齊的 16/32-bit 存取 -> ALIGNMENT。
+;
+; v0.2.4：位元組順序為 little-endian。
+; 一個 32-bit word 佔 4 個位址，最低的位址對應最低的 8 bits。
+; word 位於位址 a（a 為 4 的倍數）時：
+;
+;   load_8  a+k  讀到 bits [8k+7 : 8k]      (k = 0..3)
+;   load_16 a    讀到 bits [15:0]
+;   load_16 a+2  讀到 bits [31:16]
+;
+; store_8 / store_16 寫入相同的位置，其餘 bits 不變。
 ; ================================================================
 
 load_8  [opt]
@@ -967,11 +1082,13 @@ cdr
 rplaca
 01100011 00000000 00000000 00000000
 ; ... pair value -- ... pair
+; 非 CONS -> TYPE_ERROR。（v0.2.4 補上）
 
 
 rplacd
 01100100 00000000 00000000 00000000
 ; ... pair value -- ... pair
+; 非 CONS -> TYPE_ERROR。（v0.2.4 補上）
 
 
 alloc %a(otype), %b:U16(immediate)
@@ -1015,11 +1132,14 @@ objref
 ;
 ; bounds check 對照 header 的 length words。
 ; 越界 -> BOUNDS。
+; 非 OBJECT -> TYPE_ERROR。（v0.2.4 補上）
 
 
 objset
 01101000 00000000 00000000 00000000
 ; ... object index value -- ... object
+;
+; 非 OBJECT -> TYPE_ERROR；越界 -> BOUNDS，同 objref。（v0.2.4 補上）
 ;
 ; 為 mutation point。若日後導入 generational GC，
 ; write barrier 應掛在此處、rplaca / rplacd / stenv / stglobal。
@@ -1028,11 +1148,13 @@ objset
 objlen
 01101001 00000000 00000000 00000000
 ; ... object -- ... length   (FIXNUM)
+; 非 OBJECT -> TYPE_ERROR。（v0.2.4 補上）
 
 
 objtype
 01101010 00000000 00000000 00000000
 ; ... object -- ... type     (FIXNUM)
+; 非 OBJECT -> TYPE_ERROR。（v0.2.4 補上）
 
 
 ; ================================================================
@@ -1055,11 +1177,16 @@ ldarg %a:U8(immediate)
 ; 4*(%a+1) 由 decoder 從 8-bit immediate 算出 10-bit 常數。
 ;
 ; %a >= argc -> BOUNDS。
+;
+; v0.2.4：argc 從 [FP + 12] 讀出，所以 ldarg 有兩次 memory access。
+; 實作可以另存一份軟體看不到的 argc 來省掉這次讀取，見實作說明 (8)。
 
 
 starg %a:U8(immediate)
 01110010 aaaaaaaa 00000000 00000000
 ; ... value -- ...
+;
+; %a >= argc -> BOUNDS，檢查方式同 ldarg。（v0.2.4 補上）
 
 
 ldlocal %a:U8(immediate)
@@ -1078,11 +1205,18 @@ ldenv %a:U8(immediate)
 01110101 aaaaaaaa 00000000 00000000
 ; 從目前 ENV 的 slot %a load value。
 ; ENV 必須為 OBJECT/environment，否則 TYPE_ERROR。
+;
+; v0.2.4：硬體只檢查 ENV 的 tag 是不是 OBJECT，不是就 TYPE_ERROR。
+; ENV 為 NIL 時會被這個檢查抓到。
+; otype 是不是 environment、%a 有沒有超出長度，硬體不檢查：
+; 這兩項都要多讀一次 header。compiler 必須保證；模擬器可以檢查。
 
 
 stenv %a:U8(immediate)
 01110110 aaaaaaaa 00000000 00000000
 ; ... value -- ...
+;
+; 檢查同 ldenv。（v0.2.4 補上）
 
 
 makeenv %a:U8(immediate)
@@ -1105,17 +1239,22 @@ makeclosure %a:U16(immediate | label)
 ; result = address | CLOSURE_TAG
 ; environment 可為 NIL 或 OBJECT/environment。
 ;
+; v0.2.4：硬體只檢查它是 NIL 或 tag 為 OBJECT，否則 TYPE_ERROR。
+; 不檢查 otype，理由同 ldenv。
+;
 ; 空間不足 -> precise HEAP_FULL。
 
 
 closureenv
 01111001 00000000 00000000 00000000
 ; ... closure -- ... environment
+; 非 CLOSURE -> TYPE_ERROR。（v0.2.4 補上）
 
 
 closurecode
 01111010 00000000 00000000 00000000
 ; ... closure -- ... code
+; 非 CLOSURE -> TYPE_ERROR。（v0.2.4 補上）
 
 
 ldglobal %a:U16(immediate)

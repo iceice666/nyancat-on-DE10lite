@@ -4,7 +4,7 @@ Dec 8, 2026 · [Brian Duan](https://github.com/iceice666)
 
 > **狀態**：整份都是提案，還沒有任何 compiler 的程式碼。[spec.md](spec.md) 寫明「全組同意並更新 [ai-policy.md](ai-policy.md) 之前，這些軟體都先不用 AI 寫」，所以這裡只有設計，沒有實作。文中標「還沒定」的事要由負責人或全組決定，整理在最後一節。
 
-這份文件回答三件事：compiler 接受哪些 Lisp 寫法、每一種寫法變成哪一段 SLM32 指令、compiler 需要 assembler 和 OS 配合什麼。指令的定義以 [slm32-v0.2.3.txt](slm32-v0.2.3.txt) 為準，本檔和它不一致時以它為準。
+這份文件回答三件事：compiler 接受哪些 Lisp 寫法、每一種寫法變成哪一段 SLM32 指令、compiler 需要 assembler 和 OS 配合什麼。指令的定義以 [slm32-v0.2.4.txt](slm32-v0.2.4.txt) 為準，本檔和它不一致時以它為準。
 
 ## 範圍
 
@@ -473,7 +473,7 @@ assembler 還沒有放進 repo，但寫法已經有提案，見 [assembler.md](a
 ## 需要 OS 配合的事（都還沒定）
 
 - **程式從哪裡開始**：compiler 會產生一個起始 label。提案是在那裡先呼叫一個設定全域變數初始值的函式，再呼叫程式的 `main`。
-- **`main` 回傳之後做什麼**：停住、重跑，還是通知 OS，要 OS 決定。
+- **`main` 回傳之後做什麼**：停住、重跑，還是通知 OS，要 OS 決定。規格檔 v0.2.4（提案）讓這件事有一條現成的路：OS 啟動 task 時把 `FP` 設成 0，最外層的函式執行 `ret` 就會觸發 BAD_FRAME，OS 可以在那個 handler 裡處理「這個 task 做完了」。
 - **全域區多大**：compiler 知道程式用了幾個全域變數，要有辦法告訴 OS，OS 才能設 `GB` 並留空間。
 - **stack 和 heap 多大**：由 OS 決定，compiler 不管。
 - **UNIMPL handler 要做 `tailcall`、`tailcallc`**：compiler 會輸出這兩條 `[opt]` 指令，min 版 CPU 上要由 handler 用軟體搬 frame。搬的方法照規格檔：新參數蓋掉舊參數區、更新 argc、SP 退回 frame header 之後。

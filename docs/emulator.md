@@ -4,7 +4,7 @@ Dec 8, 2026 · [Brian Duan](https://github.com/iceice666)
 
 > **狀態**：整份都是提案，還沒有任何模擬器的程式碼。下面的做法是 Brian 在 12/8 逐題選的。[spec.md](spec.md) 的提案是電腦上跑的工具可以用 AI 寫，但全組還沒同意，[ai-policy.md](ai-policy.md) 也還沒更新，所以這裡只有設計，沒有實作。會影響其他組員的部分和還沒定的細節整理在最後一節。
 
-這份文件回答三件事：模擬器模擬到多細、它和板子上的 CPU 哪裡故意不一樣、其他人和其他工具要配合什麼。指令的定義以 [slm32-v0.2.3.txt](slm32-v0.2.3.txt) 為準，位址和 I/O 暫存器以 [interfaces.md](interfaces.md) 的「程式看到的東西」為準；本檔和它們不一致時以它們為準。
+這份文件回答三件事：模擬器模擬到多細、它和板子上的 CPU 哪裡故意不一樣、其他人和其他工具要配合什麼。指令的定義以 [slm32-v0.2.4.txt](slm32-v0.2.4.txt) 為準，位址和 I/O 暫存器以 [interfaces.md](interfaces.md) 的「程式看到的東西」為準；本檔和它們不一致時以它們為準。
 
 檔名用 emulator 而不是 simulator，是因為 `sim/` 已經是 testbench 的資料夾。文件裡一律叫它「模擬器」。
 
@@ -62,7 +62,9 @@ Dec 8, 2026 · [Brian Duan](https://github.com/iceice666)
 3. 做這條指令。規格檔說會出錯的情況，照 trap 的規則進入 handler，而且這條指令不留下任何效果。
 4. 指令數加一。累計的時間到了一張畫面，就做「時間和 vblank」那一節列的事。
 
-reset 後的狀態照規格檔和 spec 的提案：`PC` = 0、`SP` = `0x0001_0000`、IE = 0、`in_trap` = 0。`TVEC` 固定是 0，`wrreg tvec` 觸發 INVALID。
+reset 後的狀態照規格檔和 spec 的提案：`PC` = 0、`SP` = `0x0001_0000`、`FP` = 0、IE = 0、`in_trap` = 0。`TVEC` 固定是 0，`wrreg tvec` 觸發 INVALID。
+
+規格檔 v0.2.4 補了幾件模擬器要照做的事：`SP` 指下一個空格，第一個 push 的值寫在 `0x0001_0000`；`ret` 在 `FP` = 0 時觸發 BAD_FRAME；規格檔沒定義的 opcode 觸發 UNIMPL，不管下一節的開關怎麼設；`load_8`、`load_16`、`store_8`、`store_16` 的位元組順序是小端。
 
 ## `[opt]` 的指令
 
@@ -178,6 +180,7 @@ frame buffer 的行為照 spec：寫入一律進「目前 task」（`0xFF40`）�
 | 讀只能寫的 I/O 暫存器，或寫只能讀的 | 還沒定，由組員 4 決定 |
 | 讀寫四個區域以外的位址，或超過主記憶體實際大小的位址 | 還沒定，由組員 4 決定 |
 | 沒有給 SDRAM 的資料檔時讀 SDRAM | 板子上那裡會有資料 |
+| `ldenv`、`stenv` 時 `ENV` 不是 environment 這一種 object，或格數超出它的長度；`makeclosure` 拿到別種 object | 硬體只檢查 tag（規格檔 v0.2.4），會照樣讀寫那個 object |
 
 「沒有初始化」的判斷方法：模擬器替主記憶體的每個字多記一個記號，`.hex` 裡有的字和寫過的字才算有內容。assembler 只輸出到最後一個用到的位址，就是為了讓這種錯誤看得出來。
 

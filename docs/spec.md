@@ -21,7 +21,7 @@ Nov 21, 2026 建立 · Dec 8, 2026 改版 · [Brian Duan](https://github.com/ice
 相關文件：
 
 - [介面關係圖與接線表](interfaces.md)：每一條線的名稱、寬度、方向
-- [SLM32 v0.2.3](slm32-v0.2.3.txt)：指令集的正式定義
+- [SLM32 v0.2.4](slm32-v0.2.4.txt)：指令集的正式定義
 - [Assembler 設計](assembler.md)：組合語言的寫法、指示詞、怎麼產生 `.hex`（提案）
 - [SLM32 模擬器設計](emulator.md)：模擬到多細、和 CPU 怎麼比對、畫面和按鈕怎麼進出（提案）
 - [Lisp compiler 設計](lisp-compiler.md)：接受哪些寫法、各自變成哪些指令、最佳化的規定（提案）
@@ -123,7 +123,7 @@ Lisp compiler 排在 X3，所以 N4、X1、X2 的程式要能只靠 assembler �
 
 ### SLM32 為這個專題補的部分
 
-指令集以 SLM32 v0.2 為基礎，用 SLM32-min profile。下面的修改已寫成 [SLM32 v0.2.3](slm32-v0.2.3.txt)（前七點是 v0.2.1 加的，接著兩點是 v0.2.2 加的，最後一點是 v0.2.3 加的），encoding 不變，也沒有新增 opcode。指令的細節以那份檔案為準。
+指令集以 SLM32 v0.2 為基礎，用 SLM32-min profile。下面的修改已寫成 [SLM32 v0.2.4](slm32-v0.2.4.txt)（前七點是 v0.2.1 加的，接著兩點是 v0.2.2 加的，再一點是 v0.2.3 加的，最後七點是 v0.2.4 加的），encoding 不變，也沒有新增 opcode。指令的細節以那份檔案為準。
 
 1. **新增 cause `vblank` = `00010000`**：進入點照舊是 `TVEC + 4 × cause`。
 2. **新增系統暫存器 `status` = `1001`**：bit 0 是 IE（中斷開關），可讀可寫，reset 後是 0；bit 1 唯讀地顯示 `in_trap`。開關中斷用現有的 `rdreg`、`wrreg`。
@@ -151,6 +151,18 @@ Lisp compiler 排在 X3，所以 N4、X1、X2 的程式要能只靠 assembler �
 ### 跨人的介面
 
 依提案，CPU 只接 `bus_decoder` 和中斷的兩條線，其他對象都接在解碼器後面。訊號的細節見 [interfaces.md](interfaces.md)。
+下面七點是 v0.2.4 加的（2026-12-09），是提案，還沒經過全組同意。它們補的是規格檔原本沒寫清楚的地方；CPU 和模擬器要做得一模一樣，所以每一點都要有確定的答案：
+
+1. **`SP` 指下一個空格**：push 是「寫在 `SP`，然後 `SP` 加 4」，stack 最上面的值在 `SP − 4`。reset 值 `0x0001_0000` 就是第一個值的位置；stack 的範圍是「底到 `SP`，不含 `SP`」，GC 照這個範圍掃；`call` 時新的 `FP` 就是當時的 `SP`。`rdreg sp` 讀到的是這條指令執行前的 `SP`。沒選的做法是 `SP` 指最上面的值：比較直覺，但 `0x0001_0000` 那格永遠空著，範圍的兩端都要加 4。CPU 內部有 TOS cache，用哪種指法都可以，只要 `rdreg sp`、`wrreg sp` 給出約定的值。
+2. **`FP` = 0 代表沒有 frame**：reset 後 `FP` = 0，OS 啟動新 task 時也設成 0。`ret` 先看 `FP`，是 0 就觸發 BAD_FRAME，什麼都不動。`call` 會把舊的 `FP` 存進 frame，所以最外層的函式回傳後 `FP` 自動變回 0。代價是一個「是不是全 0」的比較。OS 可以把 BAD_FRAME 當成「這個 task 做完了」。沒選的做法是硬體不檢查：`main` 回傳時 CPU 會把不相干的資料當成位址跳過去。
+3. **`ldarg`、`starg` 每次讀 `argc` 來檢查**：`argc` 存在 frame 裡，所以這兩條指令各讀兩次記憶體。這是最單純的 FSM，先這樣做。之後再讓 CPU 自己記一份 `argc`（軟體看不到，和 TOS cache 一樣），省掉一次讀取；那份副本在 `call`、`ret`、`wrreg fp` 時都要更新，`tailcall` 的 handler 用軟體改了記憶體裡的 `argc` 時也要跟上。沒選的做法是硬體不檢查：參數個數不對時板子上不會 trap。
+4. **不認得的 opcode 一律 UNIMPL**：規格檔沒定義的 opcode 和沒實作的 `[opt]` 指令走同一條路。解碼器只要一條規則；handler 本來就要讀出指令來解碼，認得的就模擬，不認得的就結束那個 task。代價是 `CAUSE` 分不出「不是指令」和「沒實作」。沒選的做法是另外觸發 INVALID：解碼器要多一張「有定義但沒做」的清單。
+5. **其他沒寫到的錯誤情況**：`rplaca`、`objref`、`closureenv` 這類指令拿到型別不對的值，觸發 TYPE_ERROR，和 `car`、`cdr` 一樣；在 trap 裡執行 `trap` 指令和在 trap 裡出錯一樣，HALT；不在 trap 裡執行 `iret` 不檢查，等於跳到 `EPC`；保留的系統暫存器編號觸發 INVALID；指令裡沒用到的 bit 硬體不看。
+6. **`ldenv`、`stenv`、`makeclosure` 硬體只檢查 tag**：`ENV` 是不是 object 看最低 3 bit 就知道，不用讀記憶體；是不是 environment 這一種 object 寫在 header 裡，要多讀一次。常見的錯誤是環境是 NIL，只看 tag 就抓得到。種類不對只會來自 compiler 或 OS 的 bug，由模擬器檢查。代價是板子上 `ENV` 裡放了別種 object 時不會 trap。
+7. **位元組順序是小端**：一格 32 位元佔 4 個位址，最低的位址對應最低的 8 位元，和 x86、ARM、RISC-V 一樣。`load_8` 這類指令在 min 版是 UNIMPL，硬體現在不受影響；模擬器、OS 的 handler 和之後做進硬體的人要用同一個答案。SDRAM 的兩格 16 位元哪一格是高位由組員 3 決定，建議也用「低位址放低位」，整台機器才一致。
+
+stack 滿了硬體不擋（提案）：CPU 不知道每個 task 的 stack 到哪裡為止，push 太多會寫進相鄰的記憶體。做法是 OS 在每段 stack 的頂端放一格固定的值（哨兵），每次切換 task 時檢查它還在不在，不在就結束那個 task；記憶體排成每個 task 的 stack 上面接它自己的 heap，先被蓋掉的就是它自己的資料。代價是最晚要到下一次切換才發現。沒選的做法是加一個「stack 上限」的系統暫存器，硬體每次 push 都比：錯誤當場抓到，但要改指令集、多一個比較器，handler 開始執行時 stack 還是滿的。核心只有一支程式，X1 多工才需要這個。
+
 
 - **CPU ↔ 組員 4（`bus_decoder`）**：整組匯流排：位址、寫入資料、讀寫請求、讀回資料、「等一下」。
 - **CPU ↔ 組員 4（`io_periph`）**：「vblank 待處理」、「CPU 已接受，請清除」兩條訊號。待處理位元屬於周邊，要不要接受（IE、`in_trap`）屬於 CPU。兩條同一拍來時，待處理位元留著（提案）。
@@ -210,7 +222,7 @@ Lisp compiler 排在 X3，所以 N4、X1、X2 的程式要能只靠 assembler �
 - 寫程式的人只要有 assembler 和模擬器就能開始，不用等 CPU。
 - 當 CPU 的對照組：同一支程式在模擬器和 CPU 上各跑一次，結果不一樣就是其中一邊有 bug。
 
-代價是多一個工具要寫，而且指令集有兩份實作，規格改了兩邊都要改。兩邊不一致時以 [SLM32 的規格檔](slm32-v0.2.3.txt)為準。沒選的做法是不寫模擬器、程式直接在 Icarus 裡跑 CPU；那樣程式要等 CPU 寫好才能測，出錯時也分不出是程式錯還是 CPU 錯。
+代價是多一個工具要寫，而且指令集有兩份實作，規格改了兩邊都要改。兩邊不一致時以 [SLM32 的規格檔](slm32-v0.2.4.txt)為準。沒選的做法是不寫模擬器、程式直接在 Icarus 裡跑 CPU；那樣程式要等 CPU 寫好才能測，出錯時也分不出是程式錯還是 CPU 錯。
 
 ### 哪些軟體可以用 AI 寫（提案）
 
@@ -358,7 +370,7 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 
 每個模組先在電腦上模擬通過才上板。模擬用 Icarus Verilog + GTKWave，合成用 Quartus Prime Lite。Quartus 不支援 macOS，Icarus 在 macOS 和 Linux 都能跑，全組用 `flake.nix` 鎖定同一個版本；目錄和指令見 [project-structure.md](project-structure.md)。
 
-下表是草稿，依功能清單的驗收條件和 SLM32 v0.2.3 的要求整理，由各負責人補齊。
+下表是草稿，依功能清單的驗收條件和 SLM32 v0.2.4 的要求整理，由各負責人補齊。
 
 | 模組 | testbench 做什麼 | 通過條件 | 負責 |
 | --- | --- | --- | --- |
@@ -493,6 +505,8 @@ Brian 的提案，要全組同意（每一題的理由見 [interfaces.md](interf
 - [ ] assembler 的設計（見 [assembler.md](assembler.md)）：用 Rust 寫，預設開發環境加 Rust；GIF 工具改成輸出組合語言檔；label 用程式的名字當前綴；SLM32 規格檔 v0.2.3 把 `pushi` 改標 `S16`
 - [ ] 模擬器的設計（見 [emulator.md](emulator.md)）：`[opt]` 的指令預設由模擬器自己做，另有開關；vblank 用指令數換算；畫面只存圖檔；開關和按鈕用腳本檔；比硬體嚴格的檢查；`out` 當除錯輸出；用 Rust 寫；assembler 多輸出一份對照表
 - [ ] 效能提升的 bonus：把一條軟體模擬的指令改成硬體做
+- [ ] SLM32 規格檔 v0.2.4 補的七點（見「SLM32 為這個專題補的部分」）：`SP` 指下一個空格；`FP` = 0 代表沒有 frame；`ldarg`、`starg` 每次讀 `argc`；不認得的 opcode 一律 UNIMPL；其他沒寫到的錯誤情況；`ldenv` 這類只檢查 tag；位元組順序是小端
+- [ ] stack 滿了硬體不擋，OS 放哨兵
 - [ ] 降低資源的 bonus：不排專門的工作，只訂「改小之前先打 tag、留報告」的規則
 
 全組要決定的事：

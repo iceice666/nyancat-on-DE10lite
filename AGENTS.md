@@ -53,7 +53,7 @@
 
 ## 專案背景
 
-回答問題前先讀 [docs/spec.md](docs/spec.md)。它定義了功能清單（N1–N4、X1–X3）、模組和介面、軟體、時脈域、分工和驗證計畫。指令集的定義在 [docs/slm32-v0.2.3.txt](docs/slm32-v0.2.3.txt)，接線在 [docs/interfaces.md](docs/interfaces.md)。
+回答問題前先讀 [docs/spec.md](docs/spec.md)。它定義了功能清單（N1–N4、X1–X3）、模組和介面、軟體、時脈域、分工和驗證計畫。指令集的定義在 [docs/slm32-v0.2.4.txt](docs/slm32-v0.2.4.txt)，接線在 [docs/interfaces.md](docs/interfaces.md)。
 
 - 分工是 4 個人各有一塊硬體和一份軟體：組員 1 寫 CPU 核心和頂層，組員 2 寫顯示，組員 3 寫 SDRAM，組員 4 寫 I/O 周邊。
 - 每個模組由負責人自己寫，也要自己能解釋。解釋別人的模組可以，但不要替任何人寫。
