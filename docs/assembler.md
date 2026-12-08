@@ -4,7 +4,7 @@ Dec 8, 2026 · [Brian Duan](https://github.com/iceice666)
 
 > **狀態**：整份都是提案，還沒有任何 assembler 的程式碼。下面的做法是 Brian 在 12/8 逐題選的。照 [ai-policy.md](ai-policy.md)（2026-12-09），assembler 的程式由負責人自己寫，測試可以用 AI 寫，所以這裡只有設計，沒有實作。會影響其他組員的部分和還沒定的細節整理在最後一節。
 
-這份文件回答三件事：組合語言怎麼寫、assembler 怎麼把它變成 `.hex`、其他人和其他工具要配合什麼。指令的定義以 [slm32-v0.2.4.txt](slm32-v0.2.4.txt) 為準，本檔和它不一致時以它為準。
+這份文件回答三件事：組合語言怎麼寫、assembler 怎麼把它變成 `.hex`、其他人和其他工具要配合什麼。指令的定義以 [slm32-v0.2.4.toml](slm32-v0.2.4.toml) 為準，本檔和它不一致時以它為準。
 
 ## 它做什麼
 
@@ -39,37 +39,41 @@ spec 原本寫「從 [turing-complete-assembler](https://github.com/iceice666/tu
 
 assembler 的程式裡不寫任何一條指令的名字。它啟動時讀規格檔，照裡面的定義組譯。
 
-規格檔裡每條指令是兩行，第一行是寫法，第二行是 32 個位元的樣式：
+規格檔是 TOML，用現成的 TOML parser 讀，不用自己切字串。格式的說明寫在規格檔最上面的「檔案格式」。每條指令是一個 `[[instructions]]`：
 
-```text
-call %a:U16(immediate | label), %b:U8(immediate)
-01000100 bbbbbbbb aaaaaaaa aaaaaaaa
+```toml
+[[instructions]]
+name     = "call"
+pattern  = "01000100 bbbbbbbb aaaaaaaa aaaaaaaa"
+operands = [{ letter = "a", type = "U16", accepts = ["immediate", "label"] }, { letter = "b", type = "U8", accepts = ["immediate"] }]
 ```
 
-意思是：`call` 有兩個運算元，用逗號分開；第一個是 16 位元，可以寫數字或 label；第二個是 8 位元，只能寫數字。組譯時把第一個運算元的 16 個位元填進 `a` 的位置，第二個填進 `b` 的位置，`0` 和 `1` 照抄。
+意思是：`call` 有兩個運算元，用逗號分開；第一個是 16 位元，可以寫數字或 label；第二個是 8 位元，只能寫數字。組譯時把第一個運算元的 16 個位元填進 `a` 的位置，第二個填進 `b` 的位置，`0` 和 `1` 照抄。`operands` 的順序是寫法的順序，不是 `pattern` 裡的位置：`call` 的 `b` 在 `pattern` 裡排在 `a` 的左邊，但寫的時候是 `call target, argc`。
 
 運算元一共有這幾種：
 
 | 規格檔的寫法 | 可以填什麼 | 範圍 |
 | --- | --- | --- |
-| `U16(immediate)` | 數字、`.equ` 的名字 | 0 到 65535 |
-| `U16(immediate \| label)` | 數字、`.equ` 的名字、label | 0 到 65535 |
-| `U8(immediate)` | 數字、`.equ` 的名字 | 0 到 255 |
-| `S16(immediate)` | 數字、`.equ` 的名字 | −32768 到 32767 |
-| `(sysreg)`、`(tag)`、`(otype)`、`(cause)`、`(special)` | 規格檔 `[fields]` 裡那一組的名字，例如 `rdreg sp`、`settag char` | 名字要在表裡 |
+| `type = "U16"`、`accepts = ["immediate"]` | 數字、`.equ` 的名字 | 0 到 65535 |
+| `type = "U16"`、`accepts = ["immediate", "label"]` | 數字、`.equ` 的名字、label | 0 到 65535 |
+| `type = "U8"`、`accepts = ["immediate"]` | 數字、`.equ` 的名字 | 0 到 255 |
+| `type = "S16"`、`accepts = ["immediate"]` | 數字、`.equ` 的名字 | −32768 到 32767 |
+| `field = "sysreg"`，或 `tag`、`otype`、`cause`、`special` | 規格檔 `[fields.<那一組>]` 裡的名字，例如 `rdreg sp`、`settag char` | 名字要在表裡 |
+
+`[fields]` 裡的值是位元字串（例如 `fixnum = "000"`），字串的長度就是位元寬度，和 `pattern` 裡那個字母的個數一樣。
 
 `S16` 只有 `pushi` 用，是 v0.2.3 為了 assembler 改的，見「檢查哪些錯誤」。
 
 兩個附帶的結果：
 
-- `pushnil`、`pusht` 這些別名在規格檔裡也是一條一條的定義（位元全部是固定的），assembler 不用特別處理。
-- 規格檔標 `[opt]` 的指令照樣組譯。硬體有沒有實作是 CPU 和 OS 的事，assembler 不管。
+- `pushnil`、`pusht` 這些別名在規格檔裡也是一條一條的定義（位元全部是固定的，另外標了 `alias_of = "pushspecial"`），assembler 不用特別處理。`alias_of` 是給模擬器這類解碼的工具用的。
+- 規格檔標 `opt = true`（`[opt]`）的指令照樣組譯。硬體有沒有實作是 CPU 和 OS 的事，assembler 不管。
 
 好處：指令集改版時 assembler 不用改，也不會有抄錯 opcode 的問題。規格檔在 12/8 一天內就改了三版。
 
 代價：
 
-- 規格檔的排版變成程式的輸入。assembler 依賴的是：`[fields]` 和 `[instructions]` 兩個段落、`;` 開頭的註解、每條指令「一行寫法接一行樣式」、樣式裡的字母和 `%a`、`%b` 對應。這些之後不能隨意改。
+- 規格檔的結構變成程式的輸入。assembler 依賴的是：`[fields.<組名>]` 和 `[[instructions]]` 的鍵（`name`、`pattern`、`operands`、`opt`、`alias_of`）和它們的意思。這些之後不能隨意改。註解和排版可以隨意改，TOML parser 不管它們。
 - 只有個別指令才有的規定，規格檔的表裡看不出來，assembler 就查不到。例如 `pushptr` 的位址要對齊 8 bytes。
 
 沒選的做法：照舊 assembler 那樣把 97 條指令抄進程式。它不依賴規格檔的格式，每條指令可以有自己的檢查；但規格每改一次要改兩個地方，兩邊不一致時不容易發現。
@@ -283,7 +287,8 @@ compiler 另外可以用到的：註解是 `;`；需要放資料時有 `.word`�
 | --- | --- |
 | 為什麼要掃兩遍 | 程式會跳到後面才定義的 label。第一遍先算出每個 label 的位址，第二遍才能填進指令 |
 | 為什麼指令表不寫在程式裡 | 97 條指令的編碼方式完全一樣，都是把運算元填進樣式。規格檔已經寫了樣式，再抄一遍只會多一個要同步的地方 |
-| 讀規格檔的代價是什麼 | 規格檔的排版不能隨意改；個別指令的特殊規定查不到 |
+| 讀規格檔的代價是什麼 | 規格檔的鍵和它們的意思不能隨意改；個別指令的特殊規定查不到 |
+| 為什麼規格檔用 TOML | 有現成的 parser，不用自己寫切字串的程式；註解和排版改了也不影響讀取。原本的自訂文字格式要靠空行和行的順序分辨每條指令 |
 | 為什麼不做連結器 | 位址都是絕對的，全部一起組譯就能算出來。分開組譯要先分配每支程式的空間，或要做重定位，都比一次組完複雜 |
 | 為什麼資料用 `.word` 而不是在執行時建出來 | 立即值只有 16 位元，建一個 32 位元的字要大約 7 條指令 |
 | 為什麼洞用 `halt` 填 | 跳進沒有 handler 的進入點會停住，是看得出來的錯誤 |
@@ -298,6 +303,7 @@ compiler 另外可以用到的：註解是 `;`；需要放資料時有 `.word`�
 - [ ] label 的前綴用什麼（每支程式一個固定的名字）
 - [ ] 預設開發環境加 Rust
 - [ ] SLM32 規格檔 v0.2.3（`pushi` 改標 `S16`）
+- [ ] SLM32 規格檔改成 TOML 格式（`slm32-v0.2.4.toml`），指令和編碼不變（2026-12-09，提案）
 - [x] assembler 產生的 `.hex` 不進版控，放 `build/hex/`，由 `just` 現場產生（2026-12-09，提案，見 [project-structure.md](project-structure.md)）
 
 負責人決定：

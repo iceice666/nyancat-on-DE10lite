@@ -33,7 +33,7 @@ JUDGE_CASE=trap cargo test -p emu --test judge           # 只跑資料夾名稱
 | `expected.code` | 預期的狀態碼 |
 | `args` | （可以沒有）多給模擬器的參數，用空白隔開 |
 
-assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的最高 8 位元（opcode）都用一支一次性的腳本對過 [slm32-v0.2.4.txt](../../../docs/slm32-v0.2.4.txt) 的編碼；運算元和答案是照規格檔手算的，沒有拿任何模擬器的輸出當答案。
+assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的最高 8 位元（opcode）都用一支一次性的腳本對過規格檔的編碼（當時是 `slm32-v0.2.4.txt`，之後改成 TOML 格式的 [slm32-v0.2.4.toml](../../../docs/slm32-v0.2.4.toml)，編碼沒有變）；運算元和答案是照規格檔手算的，沒有拿任何模擬器的輸出當答案。
 
 答案不能從模擬器的輸出複製過來。那樣模擬器讀錯規格時，答案會跟著錯（emulator.md 的「怎麼測」）。
 
