@@ -3,7 +3,7 @@
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2F2F2D"/></marker></defs>
 <rect x="0" y="0" width="1000" height="500" fill="#FFFFFF"/>
 <text x="24" y="30" font-size="15" font-weight="600" fill="#1A1A19">系統方塊圖：框線顏色代表負責人</text>
-<text x="24" y="52" font-size="11.5" fill="#5F5E5A">灰色虛線大框是延伸功能 X2、X3 才需要的部分；其餘是核心 N1–N4 和延伸 X1</text>
+<text x="24" y="52" font-size="11.5" fill="#5F5E5A">灰色虛線大框是延伸功能 X2、X3 才需要的部分；其餘是核心 N1–N5 和延伸 X1</text>
 <text x="867.3" y="30" font-size="11.5" fill="#5F5E5A">Intel IP、板上硬體</text>
 <rect x="849.3" y="20" width="12" height="12" rx="2" fill="#FFFFFF" stroke="#8C8B85" stroke-width="1.5" stroke-dasharray="3 2"/>
 <text x="799.5" y="30" font-size="11.5" fill="#5F5E5A">組員 4</text>
