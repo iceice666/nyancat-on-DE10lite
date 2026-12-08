@@ -2,7 +2,7 @@
 
 Dec 8, 2026 · [Brian Duan](https://github.com/iceice666)
 
-> **狀態**：整份都是提案，還沒有任何 compiler 的程式碼。[spec.md](spec.md) 寫明「全組同意並更新 [ai-policy.md](ai-policy.md) 之前，這些軟體都先不用 AI 寫」，所以這裡只有設計，沒有實作。文中標「還沒定」的事要由負責人或全組決定，整理在最後一節。
+> **狀態**：整份都是提案，還沒有任何 compiler 的程式碼。照 [ai-policy.md](ai-policy.md)（2026-12-09），compiler 的程式由負責人自己寫，測試可以用 AI 寫，所以這裡只有設計，沒有實作。文中標「還沒定」的事要由負責人或全組決定，整理在最後一節。
 
 這份文件回答三件事：compiler 接受哪些 Lisp 寫法、每一種寫法變成哪一段 SLM32 指令、compiler 需要 assembler 和 OS 配合什麼。指令的定義以 [slm32-v0.2.4.txt](slm32-v0.2.4.txt) 為準，本檔和它不一致時以它為準。
 
@@ -608,7 +608,7 @@ fact_L2:
 
 要全組決定：
 
-- [ ] Lisp compiler 能不能用 AI 寫（spec 的提案是可以，還沒同意）
+- [x] Lisp compiler 的程式由負責人自己寫，測試可以用 AI 寫（[ai-policy.md](ai-policy.md)，2026-12-09）
 - [ ] 讀寫 32 位元的字用什麼寫法（影響 TinyLM 和畫圖的程式）。提案是拆成兩個 16 位元：`mem-set2!`、`let-word`、`mem-hi`、`mem-lo`，見「32 位元的字」。要不要加有號的版本還沒定
 
 負責人決定：
@@ -622,7 +622,7 @@ fact_L2:
 - [x] compiler 用 Rust 寫：egg 是 Rust 的函式庫，也可以和 assembler 共用讀規格檔的程式（12/8，提案）
 - [ ] `fxmul`、`fxdiv`、`fxmod` 的成本設多少（等模擬器能量）
 - [ ] 原始碼放哪個資料夾（[project-structure.md](project-structure.md) 寫著還沒定）
-- [ ] `make-vector` 怎麼把內容填好：compiler 直接輸出一段填值的迴圈，或另外寫一個用 Lisp 寫的小函式庫。後者是在 SLM32 上跑的程式，照提案要自己寫
+- [ ] `make-vector` 怎麼把內容填好：compiler 直接輸出一段填值的迴圈，或另外寫一個用 Lisp 寫的小函式庫。後者是在 SLM32 上跑的程式，算不算 compiler 的一部分要先定（compiler 本身不能用 AI 寫，見 [ai-policy.md](ai-policy.md)）
 - [x] tail call：自己呼叫自己編成 `starg` 加 `jmp`；其他的輸出 `tailcall`、`tailcallc`（12/8，提案）
 - [ ] 上面「需要 OS 配合的事」
 - [ ] 換掉 `-`、`?`、`!` 的規則，和 label 前面加的程式名字怎麼寫（assembler 那一邊的答案見 [assembler.md](assembler.md)）

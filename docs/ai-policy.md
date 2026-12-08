@@ -2,11 +2,11 @@
 
 > 本檔是 AI 使用政策的正式版本，內容以 repo 為準。最早匯出自[原文件](https://claude.ai/artifact/DV2JxJEBGfeahHRjarKbXk)的「AI 使用政策」分頁（2026-12-05），之後的修改都在 repo 進行。專題規格見 [spec.md](spec.md)。
 
-助教補充說明：整個期末專題都可以用 AI agent，程式碼、文件、簡報都可以。但 Q&A 會假設每個人對自己的子模組非常了解，從架構設計到 RTL 實作的取捨都可能被問，講不出合理的理由分數會非常低。所以本組訂得比課程嚴格：Verilog 和 testbench 仍由組員自己寫，AI 用在文件、簡報和行政工作。用過 AI 都要在報告註明工具與用途。
+助教補充說明：整個期末專題都可以用 AI agent，程式碼、文件、簡報都可以。但 Q&A 會假設每個人對自己的子模組非常了解，從架構設計到 RTL 實作的取捨都可能被問，講不出合理的理由分數會非常低。所以本組訂得比課程嚴格：Verilog 和 testbench 仍由組員自己寫，assembler、模擬器、Lisp compiler 和 OS 本體也由負責人自己寫；AI 用在文件、簡報、行政工作、這些軟體的測試、轉檔工具，和 OS 以外的程式。用過 AI 都要在報告註明工具與用途。
 
 ## 哪些可以、哪些不行
 
-判斷標準只有一條：**Verilog 和 testbench 由負責的組員自己寫，而且要講得出每個設計取捨的理由。** 其他用途都可以用 AI。下表的「禁止」是本組自訂的規則，不是課程規定。
+判斷標準只有一條：**Verilog 和 testbench 由負責的組員自己寫，而且要講得出每個設計取捨的理由。** 2026-12-09 起，同一條標準也用在四個軟體上：assembler、SLM32 模擬器、Lisp compiler 和 OS 本體，由負責人自己寫；用來檢查它們的測試可以用 AI 寫。OS 以外、在 SLM32 上跑的程式不限制。下表沒有列到的用途，動手前先問。下表的「禁止」是本組自訂的規則，不是課程規定。
 
 | 等級 | 用途 | 說明 |
 | --- | --- | --- |
@@ -18,8 +18,14 @@
 | 允許 | 報告、簡報 | 可以用 AI 起草和潤飾。數據用實際量測的結果，內容自己要能講解 |
 | 允許 | GIF 轉 .hex 腳本 | 一次性的工具，不是 RTL |
 | 允許 | coding agent 寫入文件類檔案 | Codex、Claude Code 這類工具可以直接寫入 Markdown、圖、報告這類非程式碼檔案 |
+| 允許 | assembler、模擬器、Lisp compiler、OS 的測試 | 測試程式和測試資料可以用 AI 寫，coding agent 可以直接寫入。負責人要讀過，講得出每個測試在測什麼（2026-12-09 加） |
+| 允許 | 測試用的組合語言程式 | CPU 的指令測試程式：每條指令、每種 trap 各測一次的那些。載入程式、檢查結果的 testbench 是 Verilog，仍然禁止（2026-12-09 加） |
+| 允許 | OS 以外、在 SLM32 上跑的程式 | 彩虹貓、Bad Apple 播放程式、TinyLM，組合語言和 Lisp 都算。不限制；用了 AI，負責人要讀過，講得出程式怎麼運作（2026-12-09 加） |
+| 允許 | Bad Apple 壓縮工具 | 把影片轉成放進 SDRAM 的資料，和 GIF 轉 .hex 腳本是同一類。負責人要讀過、測過，講得出壓縮的方法（2026-12-09 加） |
 | 禁止 | 產生或改寫 Verilog | 所有 `.v`、`.sv`，包括平台模組、範本、圖層、FSM |
 | 禁止 | 產生 testbench | testbench 屬於繳交的原始碼，包括 `.ppm` 輸出框架 |
+| 禁止 | 產生或改寫 assembler、SLM32 模擬器、Lisp compiler 的程式本身 | 由負責人自己寫，AI 只解釋。它們的測試不在此限，見上面「允許」（2026-12-09 加） |
+| 禁止 | 產生或改寫 OS 本體 | 兩塊都算。OS 核心：trap 的進出、排程器、task 切換、GC、UNIMPL 的 handler。OS 的 I/O 程式：讀按鈕、七段的二進位轉十進位、切換顯示的 task。由負責人自己寫，AI 只解釋。測試用的程式不在此限（2026-12-09 加） |
 | 禁止 | coding agent 寫入程式碼檔案 | Codex、Claude Code 這類工具不能寫入或修改 `.v`、`.sv` 和 testbench |
 | 禁止 | 複製 AI 產生的 Verilog 或 testbench 再小改 | 改過還是 AI 產生的 |
 | 禁止 | 產生或改寫專題模組的 Spade 程式和測試 | `playground/spade/` 比照 Verilog 和 testbench。AI 寫的 Spade 再手動翻成 Verilog，等於 AI 產生的 Verilog |
@@ -27,12 +33,13 @@
 ## 使用規則
 
 1. **除錯時**：把錯誤訊息、warning 或模擬結果貼給 AI，問「可能是什麼原因」。看懂原因後自己改，不要直接貼 AI 給的程式碼。
-2. **coding agent**：可以讀程式、解釋錯誤，也可以寫入文件類檔案；不能讓它寫入或修改 .v、.sv 和 testbench。
+2. **coding agent**：可以讀程式、解釋錯誤，也可以寫入文件類檔案、測試和轉檔工具；不能讓它寫入或修改 .v、.sv 和 testbench，也不能寫 assembler、模擬器、Lisp compiler 和 OS 本體。
 3. **平台的範本與 testbench 框架**：由平台負責人自己寫。組員照範本寫自己的模組，範本本身也是人寫的。
 4. **看不懂就不要用**：Q&A 會問到你交出去的每一行，AI 的解釋你講不出來，就等於沒學會。
 5. **每次用完就記錄**：在下面的紀錄表加一列，報告的「AI 使用說明」直接從這裡整理。
 6. **Spade 草稿區**：可以先在 `playground/spade/` 用 Spade 驗證自己的想法，再自己手寫成 Verilog。不要把編譯器產生的 `build/spade.sv` 複製進 `rtl/`；Spade 測試通過也不代表 Verilog 正確，Verilog 版本仍要有自己的 testbench。coding agent 可以設定草稿區的工具（dev shell、`swim.toml`、指令），不能寫專題模組的 Spade 和測試。
 7. **助教的答覆**：整個專題都可以用 AI agent，程式碼、文件、簡報都可以（2026-12-05 記錄）。原本「先問助教」的幾列已改為允許；剩下的「禁止」是本組自訂。
+8. **軟體的規則（2026-12-09）**：政策表原本沒有列 assembler、模擬器、Lisp compiler、OS 和各個程式。Brian 在 2026-12-09 加上：assembler、模擬器、Lisp compiler 和 OS 本體自己寫；它們的測試、測試用的組合語言程式、Bad Apple 壓縮工具可以用 AI 寫；OS 以外的程式不限制。OS 本體包含 OS 核心和 OS 的 I/O 程式。它取代 spec v11 的提案「電腦上跑的工具可以用 AI 寫」。理由和代價見 [spec.md](spec.md) 的「哪些軟體可以用 AI 寫」。
 
 ## AI 使用紀錄
 
@@ -40,7 +47,7 @@
 
 | 日期 | 組員 | 工具 | 用途 | 相關檔案或 commit |
 | --- | --- | --- | --- | --- |
-| 2026-12-09 | [Brian Duan](https://github.com/iceice666) | Claude Code | 檢查 SLM32 規格還沒寫清楚的地方並逐題討論：`SP` 指到哪一格、`ret` 的 BAD_FRAME 怎麼判斷、`ldarg` 的越界檢查、不認得的 opcode 和其他沒寫到的錯誤情況、`ldenv` 檢查到多細、位元組順序、stack 滿了怎麼辦，SLM32 規格升到 v0.2.4；CPU 的指令分兩批做的日期、12/22 之後的新程式用 Lisp 寫；CPU 多一條「已停機」的線接 LED，接線表和兩張圖同步；Lisp 程式讀寫 32 位元的字的寫法（拆成兩個 16 位元，加 `let-word`），並說明為什麼變長指令集解決不了；spec v15、emulator.md、assembler.md、README、AGENTS.md 同步，並寫 commit message。只有文件和圖，沒有寫 Verilog、testbench 或任何工具的程式 | docs/slm32-v0.2.4.txt、docs/spec.md、docs/interfaces.md、docs/lisp-compiler.md、docs/emulator.md、docs/assembler.md、docs/interface-top.svg、docs/block-diagram.svg、README.md、AGENTS.md、docs/ai-policy.md；commit 869867d、62cb59b、4a36deb、4446878 |
+| 2026-12-09 | [Brian Duan](https://github.com/iceice666) | Claude Code | 檢查 SLM32 規格還沒寫清楚的地方並逐題討論：`SP` 指到哪一格、`ret` 的 BAD_FRAME 怎麼判斷、`ldarg` 的越界檢查、不認得的 opcode 和其他沒寫到的錯誤情況、`ldenv` 檢查到多細、位元組順序、stack 滿了怎麼辦，SLM32 規格升到 v0.2.4；CPU 的指令分兩批做的日期、12/22 之後的新程式用 Lisp 寫；CPU 多一條「已停機」的線接 LED，接線表和兩張圖同步；Lisp 程式讀寫 32 位元的字的寫法（拆成兩個 16 位元，加 `let-word`），並說明為什麼變長指令集解決不了；spec v15、emulator.md、assembler.md、README、AGENTS.md 同步，並寫 commit message；AI 使用的規則改成「assembler、模擬器、compiler 和 OS 本體（OS 核心和 OS 的 I/O 程式）自己寫；測試、測試用的組合語言程式和 Bad Apple 壓縮工具可以用 AI 寫；OS 以外的程式不限制」，寫進本檔的政策表和 spec v16。只有文件和圖，沒有寫 Verilog、testbench 或任何工具的程式 | docs/slm32-v0.2.4.txt、docs/spec.md、docs/interfaces.md、docs/lisp-compiler.md、docs/emulator.md、docs/assembler.md、docs/interface-top.svg、docs/block-diagram.svg、README.md、AGENTS.md、docs/ai-policy.md；commit 869867d、62cb59b、4a36deb、4446878 |
 | 2026-12-08 | [Brian Duan](https://github.com/iceice666) | Claude Code | 逐題討論 SLM32 模擬器的設計並寫成設計文件：`[opt]` 指令的開關、vblank 用指令數換算、和 CPU 逐條指令比對、畫面存圖檔、開關和按鈕的腳本檔、比硬體嚴格的檢查、對照表和 `out` 除錯輸出、用 Rust 寫並從規格檔讀編碼、分三版做；spec v13、assembler.md（多輸出對照表）、lisp-compiler.md、README、project-structure.md 同步。只有設計，沒有寫模擬器的程式（全組還沒同意工具可以用 AI 寫） | docs/emulator.md、docs/spec.md、docs/assembler.md、docs/lisp-compiler.md、docs/project-structure.md、README.md、docs/ai-policy.md；commit 924a397 |
 | 2026-12-08 | [Brian Duan](https://github.com/iceice666) | Claude Code | 逐題討論 assembler 的設計並寫成設計文件：讀舊的 turing-complete-assembler 和 SLM32 規格檔，定指令表來源、語言、組合語言的寫法、指示詞、多檔合併、輸出和錯誤檢查；SLM32 規格升到 v0.2.3（`pushi` 改標 `S16`）；spec v12、lisp-compiler.md、README、AGENTS.md、interfaces.md、project-structure.md 同步；`flake.nix` 預設環境加 Rust。只有設計，沒有寫 assembler 的程式（全組還沒同意工具可以用 AI 寫） | docs/assembler.md、docs/slm32-v0.2.3.txt、docs/spec.md、docs/lisp-compiler.md、docs/interfaces.md、docs/project-structure.md、README.md、AGENTS.md、flake.nix、docs/ai-policy.md |
 | 2026-12-08 | [Brian Duan](https://github.com/iceice666) | Claude Code | 起草 Lisp compiler 的設計文件：支援哪些 Lisp 寫法、每種寫法對應的 SLM32 指令、和 GC／assembler／OS 的約定、要決定的事；用腳本對照指令集檢查文件裡的指令名稱。只有設計，沒有寫 compiler 的程式（全組還沒同意工具可以用 AI 寫） | docs/lisp-compiler.md、docs/ai-policy.md |

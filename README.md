@@ -11,7 +11,7 @@
 - 12/8 提案完成，之後整份改版。新的功能清單還沒經過助教核准。1/5（二）期末報告與 demo。
 - 已有：改版後的規格、介面接線、SLM32 v0.2.4 指令集、assembler 的設計文件、模擬環境、Quartus 專案檔與腳位。
 - 還沒有：Verilog、testbench、assembler 和程式。`rtl/`、`sim/` 目前是空的資料夾，由負責的組員自己寫。
-- 提案中，待全組同意：CPU 的時脈、匯流排的節奏、記憶體配置和 I/O 暫存器的位址；主記憶體和時脈交給組員 3；12/15 檢查點、12/22 完成核心；SLM32 模擬器；哪些軟體可以用 AI 寫；Bonus 的做法。
+- 提案中，待全組同意：CPU 的時脈、匯流排的節奏、記憶體配置和 I/O 暫存器的位址；主記憶體和時脈交給組員 3；12/15 檢查點、12/22 完成核心；SLM32 模擬器；Bonus 的做法。
 - 還沒定：SDRAM 的時脈、開機時怎麼把資料放進 SDRAM、12/22 之後的日程。清單在 [spec 的待確認事項](docs/spec.md#待確認事項)。
 
 ## 功能
@@ -116,4 +116,4 @@ assembler、OS 和程式要放哪裡還沒定。每個資料夾放什麼、檔�
 
 ## AI 使用
 
-本組的規則比課程嚴格：**Verilog 和 testbench 由負責的組員自己寫，AI 只用在文件、簡報和行政工作。** assembler、compiler、OS 和各個程式能不能用 AI 寫還沒定；提案是電腦上跑的工具可以、SLM32 上跑的程式自己寫，見 [spec 的「工具」](docs/spec.md#工具)。用過 AI 都要在 [docs/ai-policy.md](docs/ai-policy.md) 的紀錄表加一列。給 coding agent 的規則在 [AGENTS.md](AGENTS.md)。
+本組的規則比課程嚴格：**Verilog 和 testbench 由負責的組員自己寫。** assembler、模擬器、compiler 和 OS 本體也由負責人自己寫；AI 用在文件、簡報、行政工作、這些軟體的測試、轉檔工具，和 OS 以外的程式，見 [docs/ai-policy.md](docs/ai-policy.md) 的政策表。用過 AI 都要在 [docs/ai-policy.md](docs/ai-policy.md) 的紀錄表加一列。給 coding agent 的規則在 [AGENTS.md](AGENTS.md)。

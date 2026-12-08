@@ -6,6 +6,8 @@ Nov 21, 2026 建立 · Dec 8, 2026 改版 · [Brian Duan](https://github.com/ice
 
 **狀態（2026-12-08）**：新的功能清單還沒經過助教核准，要問助教的事列在最後的「待確認事項」。文中寫「還沒定」或 `[?]` 的地方都還沒決定，不要當成定案的規格來實作。標「提案」的地方是 Brian 在 12/8 選的做法，還沒經過全組同意，全組同意後才算定案。
 
+**變更紀錄（v16，2026-12-09）**：AI 使用的規則改了，並寫進 [ai-policy.md](ai-policy.md) 的政策表。12/8 的版本是電腦上跑的工具可以用 AI 寫；現在是 assembler、模擬器、Lisp compiler 和 OS 本體由負責人自己寫，它們的測試可以用 AI 寫。測試用的組合語言程式和 Bad Apple 壓縮工具也可以用 AI 寫。OS 以外、在 SLM32 上跑的程式不限制。OS 本體包含 OS 核心和 OS 的 I/O 程式。見「哪些軟體可以用 AI 寫」。風險表加一列：工具都由組員 1 手寫。
+
 **變更紀錄（v15，2026-12-09）**：把 SLM32 規格檔沒寫清楚的地方逐題選了做法，升成 v0.2.4，都是提案：`SP` 指下一個空格；`FP` = 0 代表沒有 frame，`ret` 這時觸發 BAD_FRAME；`ldarg`、`starg` 每次讀 `argc` 來檢查，之後再改成 CPU 自己記一份；不認得的 opcode 一律 UNIMPL；`ldenv`、`stenv`、`makeclosure` 硬體只檢查 tag；位元組順序是小端；stack 滿了硬體不擋，由 OS 放哨兵。見「SLM32 為這個專題補的部分」。CPU 的指令分兩批做：12/15 前做完組合語言用得到的，12/22 前補完 heap 和 closure 的 18 條，見「時程與里程碑」。12/22 之後所有人新寫的程式都用 Lisp，Lisp compiler 從 X3 提早到 12/22 前要能用，X3 改成只有 TinyLM；彩虹貓和在 trap 裡執行的程式留在組合語言，見「功能清單」。介面多一條「已停機」的線：CPU 停機時 `io_periph` 點亮一顆固定的 LED，見 [interfaces.md](interfaces.md) 的 P16。
 
 **變更紀錄（v14，2026-12-08）**：Lisp compiler 從「一趟做完、不做最佳化」改成「先建 AST，再跑 pass」，都是提案：算術最佳化用 egg，規定最佳化前後 trap 行為不變；tail call 用另一個 pass 標出來，自己呼叫自己編成 `starg` 加 `jmp`，其他的輸出 `tailcall`、`tailcallc`（min 版 CPU 上由 OS 的 UNIMPL handler 做）；compiler 用 Rust 寫；closure 和外層要共用可以改的狀態時，用明確的 `ref`；`lambda` 可以呼叫自己，寫法用 named let。設計見 [lisp-compiler.md](lisp-compiler.md)。
@@ -233,20 +235,30 @@ stack 滿了硬體不擋（提案）：CPU 不知道每個 task 的 stack 到哪
 
 代價是多一個工具要寫，而且指令集有兩份實作，規格改了兩邊都要改。兩邊不一致時以 [SLM32 的規格檔](slm32-v0.2.4.txt)為準。沒選的做法是不寫模擬器、程式直接在 Icarus 裡跑 CPU；那樣程式要等 CPU 寫好才能測，出錯時也分不出是程式錯還是 CPU 錯。
 
-### 哪些軟體可以用 AI 寫（提案）
+### 哪些軟體可以用 AI 寫
 
-[AI 使用政策](ai-policy.md)現在只規定了 Verilog、testbench 不能用 AI 寫，GIF 轉 `.hex` 的腳本可以。其他軟體的提案是用「在哪裡跑」來分：
+[AI 使用政策](ai-policy.md)原本只規定了 Verilog、testbench 不能用 AI 寫，GIF 轉 `.hex` 的腳本可以。2026-12-09 政策表加上軟體的規則，取代 12/8 的提案：「程式本身自己寫，測試可以用 AI 寫」。以 [ai-policy.md](ai-policy.md) 為準，下表是同一件事的整理：
 
 | 類別 | 有哪些 | 能不能用 AI 寫 |
 | --- | --- | --- |
-| 在電腦上跑的工具 | assembler、SLM32 模擬器、GIF 轉 `.hex` 工具、Bad Apple 壓縮工具、Lisp compiler | 可以。負責人要讀過、測過，講得出它做什麼 |
-| 在 SLM32 上跑的程式 | OS、彩虹貓、Bad Apple 播放程式、TinyLM、OS 的 I/O 程式 | 不行，由負責人自己寫。AI 只解釋，規則和 Verilog 一樣 |
+| 工具的程式本身 | assembler、SLM32 模擬器、Lisp compiler | 不行，由負責人自己寫。AI 只解釋，規則和 Verilog 一樣 |
+| OS 本體 | OS 核心：trap 的進出、排程器、task 切換、GC、UNIMPL 的 handler。OS 的 I/O 程式：讀按鈕、七段的二進位轉十進位、切換顯示的 task | 不行，由負責人自己寫。AI 只解釋，規則和 Verilog 一樣 |
+| OS 以外、在 SLM32 上跑的程式 | 彩虹貓、Bad Apple 播放程式、TinyLM，組合語言和 Lisp 都算 | 不限制。用了 AI，負責人要讀過，講得出程式怎麼運作 |
+| 工具和 OS 本體的測試 | assembler、模擬器、compiler 的測試程式和測試資料；用來測 OS 的程式 | 可以。負責人要讀過，講得出每個測試在測什麼 |
+| 測試用的組合語言程式 | CPU 的指令測試程式：每條指令、每種 trap 各測一次的那些組合語言程式 | 可以。它們在模擬器上跑，也在 CPU 的 testbench 裡跑。載入程式、檢查結果的 testbench 本身是 Verilog，照舊自己寫 |
+| 轉檔工具 | GIF 轉 `.hex` 工具、Bad Apple 壓縮工具 | 可以。GIF 工具現行政策已經允許；壓縮工具是同一類，把資料轉成硬體讀得懂的格式。負責人要讀過、測過，講得出壓縮的方法 |
 
-理由：Q&A 問的是設計取捨，取捨在硬體和跑在硬體上的程式裡；工具只是把東西搬上去的手段，和 GIF 腳本是同一個道理。assembler 和模擬器是全組都在等的東西，要最快到位。沒選的兩個做法：全部自己寫，組員 1 的工作量做不完；全部可以用 AI 寫，OS 的排程和 task 切換是 Q&A 會追問的題目，不是自己寫的最容易答不出來。
+Verilog 和 testbench 的規則沒有變，都不能用 AI 寫。上表的「測試」不包括 Verilog 的 testbench。
 
-Lisp compiler 雖然是工具，「Lisp 怎麼變成堆疊機指令」Q&A 可能會問，負責人要讀懂到能自己講。用 Lisp 寫的程式（Bad Apple 播放程式、TinyLM）是在 SLM32 上跑的程式，和組合語言寫的一樣由負責人自己寫。
+12/8 的版本是「電腦上跑的工具可以用 AI 寫，SLM32 上跑的程式自己寫」。現在反過來：三個工具和 OS 本體自己寫，其他程式不限制。改成現在這樣之後：
 
-這是全組的約定。全組同意並更新 [ai-policy.md](ai-policy.md) 之前，照現在的政策：這些軟體都先不用 AI 寫。
+- 好處：assembler、模擬器、compiler 和 OS 本體裡都有 Q&A 可能會問的設計取捨，例如 Lisp 怎麼變成堆疊機指令、模擬器怎麼處理 trap、task 切換保存什麼。自己寫的才講得出來，commit 紀錄也是自己的。測試是用來檢查的，不是交出去的設計；讓 AI 寫測試，測得到的情況比較多。
+- 代價：12/8 沒選「全部自己寫」，理由是組員 1 的工作量做不完，這個問題還在。組員 1 要手寫 CPU、assembler（12/15 要能產生 `.hex`）、模擬器、Lisp compiler（12/22 前要能用）和 OS 核心。組員 4 的 OS I/O 程式也要手寫。
+- 要注意的邊界：CPU 的指令測試程式可以用 AI 寫，但它只是 testbench 讀進去的資料。testbench 怎麼載入、怎麼判斷對錯是 Verilog，由負責人自己寫；測試程式測了什麼、漏了什麼，負責人也要自己看過，因為 N1 的驗收靠它。
+
+「Lisp 怎麼變成堆疊機指令」Q&A 可能會問，compiler 的負責人要能自己講。OS 以外的程式不限制，但 Q&A 一樣會問：彩虹貓怎麼畫、Bad Apple 怎麼解壓，負責人不管有沒有用 AI 都要能自己講。
+
+這些規則已經寫進 [ai-policy.md](ai-policy.md) 的政策表和 `AGENTS.md`（2026-12-09）。測試、測試用的組合語言程式和轉檔工具現在就可以用 AI 寫。
 
 ## 時脈與記憶體規劃
 
@@ -472,6 +484,7 @@ CPU 完成之前，寫程式的人用電腦上的 SLM32 模擬器開發和測試
 | 範圍太大，1/5 前做不完 | 延伸功能沒做完 | 分層承諾：核心 N1–N4 不靠 SDRAM、不靠中斷、不靠 Lisp compiler；延伸依順序做，做不完就停在上一層 |
 | 助教不接受新的功能清單 | 要再改一次 | 盡快拿這份 spec 問助教；核准前先做新舊設計都用得到的部分（`vga_timing`） |
 | CPU 進度落後，全組被卡住 | 其他人的程式沒有地方跑 | 寫程式的人用 SLM32 模擬器開發，只等 assembler，不等 CPU；12/15 的檢查點只看各模組自己的 testbench；核心訂在 12/22，晚一週還有緩衝（都是提案） |
+| assembler、模擬器、Lisp compiler 都由組員 1 手寫，來不及 | assembler 晚了，12/15 沒有程式能組譯；模擬器晚了，寫程式的人要等 CPU；compiler 晚了見下一列 | 測試可以用 AI 寫，負責人的時間留給程式本身。assembler 和模擬器來不及時沒有備案，要全組討論 |
 | Lisp compiler 來不及，或編出錯的程式 | 12/22 之後所有人的新程式都被卡住 | compiler 先用測試程式在模擬器上驗證；它輸出的是組合語言，被卡住的那支程式可以先改用手寫的組合語言（提案） |
 | 模擬器和 CPU 的行為不一樣 | 程式在模擬器上對，上板卻錯 | 以 SLM32 的規格檔為準；同一支指令測試程式兩邊都跑，結果不同就查 |
 | 每個 task 分到的 CPU 時間太少 | 動畫的 fps 很低 | 一次寫 8 個像素（提案），整張重畫只要 2,400 次寫入。實際的 fps 要等 CPU 每條指令幾拍確定後才能估 |
@@ -520,9 +533,8 @@ Brian 的提案，要全組同意（每一題的理由見 [interfaces.md](interf
 - [ ] 主記憶體、`clk_gen`、reset 產生交給組員 3（見「分工」）
 - [ ] 12/15 檢查點、12/22 完成核心；CPU 的指令分兩批，12/15 第一批、12/22 第二批（見「時程與里程碑」）
 - [ ] 寫一個電腦上跑的 SLM32 模擬器，由組員 1 負責（見「工具」）
-- [ ] 電腦上跑的工具可以用 AI 寫，SLM32 上跑的程式自己寫；同意後要更新 [ai-policy.md](ai-policy.md) 和 `AGENTS.md`
 - [ ] 12/22 之後所有人新寫的程式都用 Lisp；彩虹貓和在 trap 裡執行的程式用組合語言；Lisp compiler 12/22 前要能用（見「功能清單」下面的說明）
-- [ ] Lisp compiler 用 AI 寫；設計見 [lisp-compiler.md](lisp-compiler.md)：先建 AST 再跑 pass，最佳化不改變 trap 行為，用 Rust 寫
+- [ ] Lisp compiler 的設計（見 [lisp-compiler.md](lisp-compiler.md)）：先建 AST 再跑 pass，最佳化不改變 trap 行為，用 Rust 寫
 - [ ] assembler 的設計（見 [assembler.md](assembler.md)）：用 Rust 寫，預設開發環境加 Rust；GIF 工具改成輸出組合語言檔；label 用程式的名字當前綴；SLM32 規格檔 v0.2.3 把 `pushi` 改標 `S16`
 - [ ] 模擬器的設計（見 [emulator.md](emulator.md)）：`[opt]` 的指令預設由模擬器自己做，另有開關；vblank 用指令數換算；畫面只存圖檔；開關和按鈕用腳本檔；比硬體嚴格的檢查；`out` 當除錯輸出；用 Rust 寫；assembler 多輸出一份對照表
 - [ ] 效能提升的 bonus：把一條軟體模擬的指令改成硬體做
@@ -550,7 +562,8 @@ Brian 的提案，要全組同意（每一題的理由見 [interfaces.md](interf
 - [x] 期末報告與 demo：1/5（二）
 - [x] demo 用的螢幕和線材：教室提供；螢幕不能借回家，線材可以
 - [x] repo 已加助教為 collaborator
+- [x] AI 使用（2026-12-09 寫進 [ai-policy.md](ai-policy.md)）：assembler、模擬器、Lisp compiler 和 OS 本體（OS 核心和 OS 的 I/O 程式）自己寫；它們的測試、測試用的組合語言程式、Bad Apple 壓縮工具可以用 AI 寫；OS 以外、在 SLM32 上跑的程式不限制；Verilog 和 testbench 照舊自己寫
 
 ---
 
-本檔 v9–v15 由 Claude 依 2026-12-08、12-09 與 Brian Duan 的討論整理。
+本檔 v9–v16 由 Claude 依 2026-12-08、12-09 與 Brian Duan 的討論整理。
