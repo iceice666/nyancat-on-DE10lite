@@ -1,11 +1,21 @@
 [settings]
 name    = "SLM32"
-version = "0.2.2"
+version = "0.2.3"
 
 
 ; ================================================================
 ; 變更紀錄
 ; ================================================================
+;
+; v0.2.3（2026-12-08）
+;   pushi 的 operand 型別由 U16 改標為 S16。encoding 與語意不變，未新增 opcode。
+;   - pushi 的 immediate 本來就是 signed two's-complement；
+;     原本標的 U16 只表示寬度，看不出它是有號數。
+;   - operand 型別的讀法：U 開頭只接受非負數（U16：0..65535，U8：0..255），
+;     S 開頭接受有號數（S16：-32768..32767）。
+;     把本檔當成指令表讀的 assembler 依此檢查範圍。
+;   以上修改由 Claude 依 2026-12-08 與 Brian Duan 的討論起草，是提案，
+;   尚未經全組同意。
 ;
 ; v0.2.2（2026-12-08）
 ;   補上 reset 後的狀態，並把 in / out 改成 [opt]。encoding 不變，未新增 opcode。
@@ -398,10 +408,12 @@ out  [opt]
 ; Stack / literals
 ; ================================================================
 
-pushi %a:U16(immediate)
+pushi %a:S16(immediate)
 00010000 00000000 aaaaaaaa aaaaaaaa
 ; 將 16-bit immediate 視為 signed two's-complement integer，
 ; sign-extend 後轉為 FIXNUM 並 push。
+;
+; v0.2.3：operand 型別由 U16 改標為 S16，範圍 -32768..32767。
 ;
 ; result = sign_extend(%a) << 3
 ;

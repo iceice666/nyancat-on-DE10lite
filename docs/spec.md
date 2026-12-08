@@ -6,6 +6,8 @@ Nov 21, 2026 建立 · Dec 8, 2026 改版 · [Brian Duan](https://github.com/ice
 
 **狀態（2026-12-08）**：新的功能清單還沒經過助教核准，要問助教的事列在最後的「待確認事項」。文中寫「還沒定」或 `[?]` 的地方都還沒決定，不要當成定案的規格來實作。標「提案」的地方是 Brian 在 12/8 選的做法，還沒經過全組同意，全組同意後才算定案。
 
+**變更紀錄（v12，2026-12-08）**：assembler 的設計逐題選了做法，寫成 [assembler.md](assembler.md)，都是提案：用 Rust 重寫，執行時讀 SLM32 的規格檔當指令表；`.org`、`.word`、`.equ` 三個指示詞；所有檔案一次組成一份 `.hex`；GIF 工具改成輸出組合語言檔。SLM32 的規格檔把 `pushi` 的運算元改標 `S16`，升成 v0.2.3。
+
 **變更紀錄（v11，2026-12-08）**：把專案層面還沒定的事也逐題選了做法，寫成提案：主記憶體、`clk_gen`、reset 產生交給組員 3；12/15 檢查點、12/22 完成核心；寫一個電腦上跑的 SLM32 模擬器，由組員 1 負責；電腦上跑的工具可以用 AI 寫，SLM32 上跑的程式自己寫；效能提升的 bonus 用「軟體模擬的指令改成硬體做」；降低資源的 bonus 不排專門的工作，只訂打 tag 的規則。reset 後的狀態和 `in`、`out` 寫進 SLM32 的規格檔，升成 v0.2.2。
 
 **變更紀錄（v10，2026-12-08）**：把介面上還沒定的事逐題選了做法，寫成提案：CPU 和 VGA 共用 25 MHz；匯流排用「等一下」線；記憶體配置和 I/O 暫存器的位址；一次寫入 8 個像素；交換在 vblank 生效；程式讀寫的暫存器都在 I/O 周邊；匯流排解碼器由組員 4 做；reset 是第 0 號進入點；`KEY0` 是硬體 reset；`in`、`out` 當成 UNIMPL；固定的 16 色調色盤；SDRAM 一次讀 32 bit。每一題的理由見 [interfaces.md](interfaces.md) 的「提案」。
@@ -15,7 +17,8 @@ Nov 21, 2026 建立 · Dec 8, 2026 改版 · [Brian Duan](https://github.com/ice
 相關文件：
 
 - [介面關係圖與接線表](interfaces.md)：每一條線的名稱、寬度、方向
-- [SLM32 v0.2.2](slm32-v0.2.2.txt)：指令集的正式定義
+- [SLM32 v0.2.3](slm32-v0.2.3.txt)：指令集的正式定義
+- [Assembler 設計](assembler.md)：組合語言的寫法、指示詞、怎麼產生 `.hex`（提案）
 - [AI 使用政策](ai-policy.md)：AI 可以用在哪裡、怎麼記錄
 - [專案結構與工具流程](project-structure.md)：目錄和指令
 - [proposal.pdf](proposal.pdf)：12/8 的提案簡報，內容是改版前的設計
@@ -114,7 +117,7 @@ Lisp compiler 排在 X3，所以 N4、X1、X2 的程式要能只靠 assembler �
 
 ### SLM32 為這個專題補的部分
 
-指令集以 SLM32 v0.2 為基礎，用 SLM32-min profile。下面的修改已寫成 [SLM32 v0.2.2](slm32-v0.2.2.txt)（前七點是 v0.2.1 加的，最後兩點是 v0.2.2 加的），encoding 不變，也沒有新增 opcode。指令的細節以那份檔案為準。
+指令集以 SLM32 v0.2 為基礎，用 SLM32-min profile。下面的修改已寫成 [SLM32 v0.2.3](slm32-v0.2.3.txt)（前七點是 v0.2.1 加的，接著兩點是 v0.2.2 加的，最後一點是 v0.2.3 加的），encoding 不變，也沒有新增 opcode。指令的細節以那份檔案為準。
 
 1. **新增 cause `vblank` = `00010000`**：進入點照舊是 `TVEC + 4 × cause`。
 2. **新增系統暫存器 `status` = `1001`**：bit 0 是 IE（中斷開關），可讀可寫，reset 後是 0；bit 1 唯讀地顯示 `in_trap`。開關中斷用現有的 `rdreg`、`wrreg`。
@@ -128,6 +131,10 @@ Lisp compiler 排在 X3，所以 N4、X1、X2 的程式要能只靠 assembler �
 
 1. **reset 後的狀態**：`TVEC` 固定是 0，做成唯讀。reset 後 `PC` = 0，也就是把 reset 當成第 0 號進入點；位址 0 放一條 `jmp` 跳到開機程式。`SP` 的 reset 值是 `0x0001_0000`，stack 往高位址長。IE 和 `in_trap` 都是 0。其他暫存器由開機程式自己設。
 2. **`in`、`out`**：硬體不實作，觸發 UNIMPL。之後 OS 可以在 handler 裡給它們意義，例如讓 `out` 變成「在畫面上印一個字」。
+
+下面一點是 v0.2.3 加的，是提案，還沒經過全組同意：
+
+1. **`pushi` 的運算元改標 `S16`**：`pushi` 的立即值本來就是有號數，原本標的 `U16` 只表示寬度。assembler 把規格檔當指令表讀，改標之後才分得出 `pushi -1` 合法、`jmp -4` 不合法。只改標示，CPU 不受影響。理由見 [assembler.md](assembler.md)。
 
 設計代價（Q&A 要能講）：
 
@@ -186,10 +193,10 @@ Lisp compiler 排在 X3，所以 N4、X1、X2 的程式要能只靠 assembler �
 
 | 工具 | 負責 | 說明 |
 | --- | --- | --- |
-| assembler | 組員 1 | 預計從 [turing-complete-assembler](https://github.com/iceice666/turing-complete-assembler) 改：換成 SLM32 的指令表，輸出 Quartus 和 Icarus 都能讀的 `.hex` |
+| assembler | 組員 1 | 用 Rust 重寫（提案）：執行時讀 SLM32 的規格檔當指令表，把多個組合語言檔一次組成一份 Quartus 和 Icarus 都能讀的 `.hex`。舊的 [turing-complete-assembler](https://github.com/iceice666/turing-complete-assembler) 讀過之後只沿用「掃兩遍」的做法，程式幾乎都要重寫。設計見 [assembler.md](assembler.md) |
 | SLM32 模擬器（提案） | 組員 1 | 在電腦上跑的普通程式，不是 Verilog。讀 assembler 產生的同一份 `.hex`，一條一條執行指令，把 frame buffer 存成圖檔。不管時脈和 TOS cache，只管每條指令做完的結果 |
 | Lisp compiler（X3） | 組員 1 | 做最簡單的版本（提案）：一趟做完，不做最佳化；每一種 Lisp 寫法對應一段固定的堆疊機指令；輸出組合語言，再交給 assembler |
-| GIF 轉 `.hex` 工具 | 還沒定 | 沿用舊版的工具，改成產生程式要用的圖塊資料 |
+| GIF 轉 `.hex` 工具 | 還沒定 | 沿用舊版的工具，改成產生程式要用的圖塊資料。提案是輸出組合語言檔（label、`.word`、`.equ`），和程式一起交給 assembler，見 [assembler.md](assembler.md) |
 | Bad Apple 壓縮工具（X2） | 組員 3 | 把影片轉成放進 SDRAM 的資料 |
 
 模擬器有兩個用途（提案）：
@@ -197,7 +204,7 @@ Lisp compiler 排在 X3，所以 N4、X1、X2 的程式要能只靠 assembler �
 - 寫程式的人只要有 assembler 和模擬器就能開始，不用等 CPU。
 - 當 CPU 的對照組：同一支程式在模擬器和 CPU 上各跑一次，結果不一樣就是其中一邊有 bug。
 
-代價是多一個工具要寫，而且指令集有兩份實作，規格改了兩邊都要改。兩邊不一致時以 [SLM32 的規格檔](slm32-v0.2.2.txt)為準。沒選的做法是不寫模擬器、程式直接在 Icarus 裡跑 CPU；那樣程式要等 CPU 寫好才能測，出錯時也分不出是程式錯還是 CPU 錯。
+代價是多一個工具要寫，而且指令集有兩份實作，規格改了兩邊都要改。兩邊不一致時以 [SLM32 的規格檔](slm32-v0.2.3.txt)為準。沒選的做法是不寫模擬器、程式直接在 Icarus 裡跑 CPU；那樣程式要等 CPU 寫好才能測，出錯時也分不出是程式錯還是 CPU 錯。
 
 ### 哪些軟體可以用 AI 寫（提案）
 
@@ -345,7 +352,7 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 
 每個模組先在電腦上模擬通過才上板。模擬用 Icarus Verilog + GTKWave，合成用 Quartus Prime Lite。Quartus 不支援 macOS，Icarus 在 macOS 和 Linux 都能跑，全組用 `flake.nix` 鎖定同一個版本；目錄和指令見 [project-structure.md](project-structure.md)。
 
-下表是草稿，依功能清單的驗收條件和 SLM32 v0.2.2 的要求整理，由各負責人補齊。
+下表是草稿，依功能清單的驗收條件和 SLM32 v0.2.3 的要求整理，由各負責人補齊。
 
 | 模組 | testbench 做什麼 | 通過條件 | 負責 |
 | --- | --- | --- | --- |
@@ -477,6 +484,7 @@ Brian 的提案，要全組同意（每一題的理由見 [interfaces.md](interf
 - [ ] 寫一個電腦上跑的 SLM32 模擬器，由組員 1 負責（見「工具」）
 - [ ] 電腦上跑的工具可以用 AI 寫，SLM32 上跑的程式自己寫；同意後要更新 [ai-policy.md](ai-policy.md) 和 `AGENTS.md`
 - [ ] Lisp compiler 做最簡單的版本，用 AI 寫
+- [ ] assembler 的設計（見 [assembler.md](assembler.md)）：用 Rust 寫，預設開發環境加 Rust；GIF 工具改成輸出組合語言檔；label 用程式的名字當前綴；SLM32 規格檔 v0.2.3 把 `pushi` 改標 `S16`
 - [ ] 效能提升的 bonus：把一條軟體模擬的指令改成硬體做
 - [ ] 降低資源的 bonus：不排專門的工作，只訂「改小之前先打 tag、留報告」的規則
 
@@ -505,4 +513,4 @@ Brian 的提案，要全組同意（每一題的理由見 [interfaces.md](interf
 
 ---
 
-本檔 v9–v11 由 Claude 依 2026-12-08 與 Brian Duan 的討論整理。
+本檔 v9–v12 由 Claude 依 2026-12-08 與 Brian Duan 的討論整理。
