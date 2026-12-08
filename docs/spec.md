@@ -99,11 +99,11 @@ Lisp compiler 排在 X3，所以 N4、X1、X2 的程式要能只靠 assembler �
 | 模組（暫定名稱） | 負責 | 主要輸入 | 主要輸出 | 說明 |
 | --- | --- | --- | --- | --- |
 | `clk_gen` | 組員 3（提案） | `CLOCK_50` | `clk`（25 MHz）、`locked`；X2 再加 SDRAM 用的時脈 `[?]` | 包一個 Intel PLL IP（報告註明） |
-| `cpu` | 組員 1 | 讀回資料、「等一下」、vblank 待處理 | 位址、寫入資料、讀取請求、寫入請求、「已接受中斷」 | SLM32-min。多週期 FSM，不做 pipeline；一級 TOS cache；trap、`status` 暫存器、中斷進入。全機只有一個 32 位元加法器和一個 barrel shifter，固定量的移位直接用接線。`in`、`out` 不實作，當成 UNIMPL（提案） |
+| `cpu` | 組員 1 | 讀回資料、「等一下」、vblank 待處理 | 位址、寫入資料、讀取請求、寫入請求、「已接受中斷」、「已停機」（提案） | SLM32-min。多週期 FSM，不做 pipeline；一級 TOS cache；trap、`status` 暫存器、中斷進入。全機只有一個 32 位元加法器和一個 barrel shifter，固定量的移位直接用接線。`in`、`out` 不實作，當成 UNIMPL（提案） |
 | `main_ram` | 組員 3（提案） | 位址、寫入資料、寫入請求 | 讀回資料 | M9K。程式碼、stack、heap、全域區共用同一個位址空間。用 `$readmemh` 讀 assembler 產生的 `.hex` 當初始內容。M9K 是同步讀取，資料晚一拍出來 |
 | `reset_gen` | 組員 3（提案） | `KEY0`、`locked`（都是非同步） | reset | 把「`KEY0` 按下或 PLL `locked` 還沒拉高」用 2 級正反器同步成內部的 reset |
 | `bus_decoder` | 組員 4（提案） | CPU 的位址和讀寫請求；各對象的讀回資料；`sdram_bridge` 的「等一下」 | 給各對象的讀寫請求；給 CPU 的讀回資料和「等一下」 | 看位址決定這次讀寫是給主記憶體、frame buffer、SDRAM 還是 I/O，並把被選到的對象的資料送回 CPU。資料晚一拍，所以「選誰」也要記一拍 |
-| `io_periph` | 組員 4 | `SW`、`KEY1`（非同步）、匯流排、vblank 脈波、「已接受中斷」、4 個交換記號 | 讀回資料、`HEX0`–`HEX5`、`LEDR`、vblank 待處理、「目前 task」、「顯示中的 task」、「請交換」 | 程式讀寫的暫存器全部在這裡（提案）：SW、KEY 的 2 級正反器同步；HEX、LED 暫存器；vblank 待處理位元；和畫面有關的三個暫存器，用線接到 `frame_buffer`。讀回資料和 M9K 一樣晚一拍 |
+| `io_periph` | 組員 4 | `SW`、`KEY1`（非同步）、匯流排、vblank 脈波、「已接受中斷」、「已停機」（提案）、4 個交換記號 | 讀回資料、`HEX0`–`HEX5`、`LEDR`、vblank 待處理、「目前 task」、「顯示中的 task」、「請交換」 | 程式讀寫的暫存器全部在這裡（提案）：SW、KEY 的 2 級正反器同步；HEX、LED 暫存器；vblank 待處理位元；和畫面有關的三個暫存器，用線接到 `frame_buffer`。讀回資料和 M9K 一樣晚一拍 |
 | `vga_timing` | 組員 2 | reset | `x[9:0]`、`y[9:0]`、`active`、`hsync`、`vsync`、vblank 脈波 | sync 為負極性；vblank 在可見區域結束時（第 480 行畫完、進入垂直遮沒區）出一個脈波，和舊版的 `frame_tick` 是同一個時間點 |
 | `frame_buffer` | 組員 2 | 寫像素的位址和資料、「目前 task」、「顯示中的 task」、「請交換」、vblank 脈波、`x`、`y` | 調色盤索引 `idx[3:0]`、4 個交換記號 | 8 張 M9K buffer（4 個 task × ping-pong），每張 160×120 × 4 bit，排成 2,400 個 32 位元的字，一個字是橫向相鄰的 8 個像素（提案）。寫入一律進「目前 task」的背面；讀出一律讀「顯示中的 task」的正面，座標是螢幕座標右移 2 位（每個邏輯像素放大成 4×4）。收到「請交換」只記下記號，等 vblank 脈波才把正面和背面對調（提案）。在匯流排上只能寫，不能讀 |
 | `palette` | 組員 2 | `idx[3:0]` | `rgb[11:0]` | 一組固定的 16 色，寫死在硬體裡，所有 task 共用（提案）。輸出到 `VGA_R/G/B`，非 active 區域輸出黑色。M9K 讀取會晚一拍，`hsync`、`vsync`、`active` 要延遲同樣的拍數再送出去，這個對齊在組員 2 自己的範圍內處理 |
@@ -513,6 +513,7 @@ Brian 的提案，要全組同意（每一題的理由見 [interfaces.md](interf
 
 - [ ] 組員姓名與角色對應（組員 2–4）
 - [ ] 速度預算：4 個 task 共用 CPU，每個 task 能有幾 fps
+- [ ] CPU 多一條「已停機」的線到 `io_periph`，點亮一顆固定的 LED（[interfaces.md](interfaces.md) 的 P16）
 - [ ] 開機時怎麼把資料放進 SDRAM
 - [ ] SDRAM 用什麼時脈
 - [ ] Bad Apple 的解析度、fps 和壓縮方式
