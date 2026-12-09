@@ -16,13 +16,13 @@ impl Machine {
     }
     pub(super) fn op_wrreg(&mut self, reg: Sysreg) -> ExecResult {
         let value = self.stack_nth(1)?;
-        let status = self.reg.read(reg)?;
 
         let new_value = match reg {
             Sysreg::Tvec => {
                 return self.trap(Cause::Invalid);
             }
             Sysreg::Status => {
+                let status = self.reg.read(reg)?;
                 let b = value & 1u32;
                 (status & !1) | b
             }
