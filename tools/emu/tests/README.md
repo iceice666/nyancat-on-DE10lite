@@ -77,6 +77,7 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `raw_alu_arith` | `radd`、`rsub`、`rand`、`ror`、`rxor`、`rnot`；運算元順序是 `a b -- (a OP b)`；raw 加減 wrap around、不會 OVERFLOW | 每個運算各自 push 運算元，結果都留在 stack：`7 0xffffffff 1 0x30 0xfc 0xcc 0xffffff0f`。`rsub` 順序反了第一格會是 `0xfffffff9` |
 | `raw_alu_shift` | `rshl`、`rshr`、`rsar`；位移量取低 5 bits（`rshr`、`rsar` 在規格檔 v0.2.4 補上） | `1 << 31` = `0x80000000`、`1 << 33` = 2、`rshr 4` 補 0 得 `0x08000000`、`rsar 4` 補符號位元得 `0xf8000000`；位移 36 和 4 結果一樣 |
 | `raw_alu_compare` | `req`、`rult`、`rslt` 返回 T（`0x0e`）/ NIL（`0x06`）（`rult`、`rslt` 在規格檔 v0.2.4 補上） | `0xffffffff` 和 1：unsigned 比是 NIL、signed 比是 T；`1 < 2` 是 T、`2 < 1` 是 NIL，順序反了會對調 |
+| `fx_compare` | `fxlt`、`fxle`、`fxgt`、`fxge`、`fxeq` 返回 T / NIL（`fxlt`..`fxge` 在規格檔 v0.2.4 補上），用 signed 比 | 四條比較各比 1、2，2、2，2、1，再加 −1 和 1、`fxeq`。16 個結果都留在 stack；相等時只有 `fxle`、`fxge` 是 T；−1 < 1 用 unsigned 比會變成 NIL |
 | `trap_overflow` | `fxadd` 溢位；fault 是 precise | 用 raw 指令拼出最大的 FIXNUM `0x7ffffff8` 再加 1。`CAUSE` = 2、`EPC` = `fxadd` 自己的位址、停在 `0x08`；兩個運算元還在 stack 上 |
 | `trap_unimpl_reserved` | 規格檔沒定義的 opcode 觸發 UNIMPL | `0x2c` 是保留的 opcode。`CAUSE` = 9、`EPC` = 出錯的那條、停在 `0x24` |
 | `trap_wrreg_tvec` | `TVEC` 固定是 0，`wrreg tvec` 觸發 INVALID；fault 是 precise | `CAUSE` = 6、`EPC` = `wrreg` 自己的位址 `0x48`、停在 `0x18`；要寫的值 `0x100` 還在 stack 上，`tvec` 還是 0 |
@@ -86,6 +87,11 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `trap_starg_bounds` | `starg` 的格數 ≥ argc 觸發 BOUNDS；fault 是 precise | argc = 1 時 `starg 1`：`CAUSE` = 4、`EPC` = `0x5c`、停在 `0x10`。沒有 pop，要寫的值 `0x48` 還在 stack 頂端 |
 | `trap_argref_bounds` | `argref` 的 index ≥ argc 觸發 BOUNDS | argc = 2、index 2（剛好等於 argc）：`CAUSE` = 4、`EPC` = `0x60`、停在 `0x10`。index `0x10` 還在 stack 頂端 |
 | `trap_argref_type` | `argref` 的 index 不是 FIXNUM 觸發 TYPE_ERROR（規格檔 v0.2.4 補上） | index 是 NIL：`CAUSE` = 1、`EPC` = `0x5c`、停在 `0x04`。沒檢查 tag 的話 `0x06 >> 3` = 0，會讀到 arg 0 而不 trap |
+| `trap_fxeq_type` | `fxeq` 的運算元不是 FIXNUM 觸發 TYPE_ERROR | 兩個 NIL：沒檢查 tag 的話會 push T。`CAUSE` = 1、`EPC` = `0x4c`、停在 `0x04`，兩個 NIL 還在 stack 上 |
+| `trap_fxlt_type` | `fxlt` 下面的運算元 a 不是 FIXNUM 也要 TYPE_ERROR | a 是 NIL、b 是 1：只檢查頂端的話會漏掉。`CAUSE` = 1、`EPC` = `0x4c`、停在 `0x04`，stack 是 `0x06 0x08` |
+| `trap_fxadd_type` | `fxadd` 的運算元不是 FIXNUM 觸發 TYPE_ERROR | 兩個 NIL：沒檢查 tag 的話會 push `0x0c`（char）。`CAUSE` = 1、`EPC` = `0x4c`、停在 `0x04`，兩個 NIL 還在 stack 上 |
+| `trap_fxsub_type` | `fxsub` 頂端的 b 不是 FIXNUM 也要 TYPE_ERROR | a 是 1、b 是 NIL：沒檢查的話會 push `0x02`（object）。`CAUSE` = 1、`EPC` = `0x4c`、停在 `0x04`，stack 是 `0x08 0x06` |
+| `trap_fxneg_type` | `fxneg` 的運算元不是 FIXNUM 觸發 TYPE_ERROR | NIL：沒檢查的話會 push `0xfffffffa`。`CAUSE` = 1、`EPC` = `0x48`、停在 `0x04`，NIL 還在 stack 上 |
 | `trap_instruction` | `trap` 指令的 `EPC` 是下一條 | `trap 5`：`EPC` = `0x48`（硬體 fault 的話會是 `0x44`）、停在 `0x14` |
 | `double_fault` | 在 trap 裡再出錯就停機 | UNIMPL 的進入點放 `ret`，`FP` = 0 再觸發 BAD_FRAME。`CAUSE` 是第二次的 8、`EPC` 保留第一次的 `0x44`；第一行是 `double fault at 0x00000024`，狀態碼 1 |
 | `double_fault_trap` | 在 trap 裡執行 `trap` 指令也算 double fault | 第 1 號進入點放 `trap bounds`。`CAUSE` 是第二次的 4、`EPC` 保留第一次的 `0x48`（不是第二個 `trap` 的下一條 `0x08`）；第一行是 `double fault at 0x00000004`，狀態碼 1 |
