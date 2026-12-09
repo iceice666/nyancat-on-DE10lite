@@ -3,8 +3,8 @@ use isa::{Cause, Sysreg};
 
 // ===== system =====
 impl Machine {
-    pub(super) fn op_trap(&mut self, _cause: Cause) -> ExecResult {
-        todo!()
+    pub(super) fn op_trap(&mut self, cause: Cause) -> ExecResult {
+        self.trap(cause, true)
     }
     pub(super) fn op_iret(&mut self) -> ExecResult {
         todo!()
@@ -19,7 +19,7 @@ impl Machine {
 
         let new_value = match reg {
             Sysreg::Tvec => {
-                return self.trap(Cause::Invalid);
+                return self.trap(Cause::Invalid, false);
             }
             Sysreg::Status => {
                 let status = self.reg.read(reg)?;

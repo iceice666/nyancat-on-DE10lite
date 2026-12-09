@@ -25,7 +25,7 @@ fn main_loop(machine: &mut Machine, program: Vec<u8>) -> Result<ExitCode, EmuErr
                 Control::DoubleFault => return Ok(ExitCode::FAILURE),
             },
             Err(DecodeError::Unimpl { .. }) => {
-                let ctrl = machine.trap(Cause::Unimpl)?;
+                let ctrl = machine.trap(Cause::Unimpl, false)?;
                 match ctrl {
                     Control::Next => machine.pc += 4,
                     Control::Jumped => {}
@@ -34,7 +34,7 @@ fn main_loop(machine: &mut Machine, program: Vec<u8>) -> Result<ExitCode, EmuErr
                 }
             }
             Err(DecodeError::ReservedSysreg { .. }) => {
-                let ctrl = machine.trap(Cause::Invalid)?;
+                let ctrl = machine.trap(Cause::Invalid, false)?;
                 match ctrl {
                     Control::Next => machine.pc += 4,
                     Control::Jumped => {}

@@ -11,7 +11,7 @@ impl Machine {
         let overflow = ((a ^ r) & (b ^ r)) >> 31 == 1;
 
         if overflow {
-            self.trap(Cause::Overflow)
+            self.trap(Cause::Overflow, false)
         } else {
             let _ = self.pop_stack();
             let _ = self.pop_stack();
@@ -27,7 +27,7 @@ impl Machine {
         let overflow = ((a ^ b) & (a ^ r)) >> 31 == 1;
 
         if overflow {
-            self.trap(Cause::Overflow)
+            self.trap(Cause::Overflow, false)
         } else {
             let _ = self.pop_stack();
             let _ = self.pop_stack();
@@ -66,7 +66,7 @@ impl Machine {
                 let _ = self.pop_stack();
                 self.push_stack(r as u32)?
             }
-            None => return self.trap(Cause::Overflow),
+            None => return self.trap(Cause::Overflow, false),
         }
 
         Ok(Control::Next)

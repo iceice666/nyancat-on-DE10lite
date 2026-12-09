@@ -81,7 +81,7 @@ impl Machine {
         Ok(result)
     }
 
-    pub(crate) fn trap(&mut self, cause: Cause) -> Result<Control, EmuError> {
+    pub(crate) fn trap(&mut self, cause: Cause, explicit: bool) -> Result<Control, EmuError> {
         if self.in_trap()? {
             self.reg.write(Sysreg::Cause, cause.raw_value().into());
 
@@ -91,7 +91,8 @@ impl Machine {
         }
 
         self.reg.write(Sysreg::Cause, cause.raw_value().into());
-        self.reg.write(Sysreg::Epc, self.pc);
+        self.reg
+            .write(Sysreg::Epc, self.pc + if explicit { 4 } else { 0 });
         let handler_selector: u32 = cause.raw_value().into();
         self.pc = self.reg.read(Sysreg::Tvec)? + handler_selector * 4;
         let status = self.reg.read(Sysreg::Status)?;
