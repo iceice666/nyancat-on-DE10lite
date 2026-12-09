@@ -1,15 +1,15 @@
 mod machine;
 
-use emu::{asm_parser, error::Error};
+use emu::{asm_parser, error::EmuError};
 use isa::{Cause, DecodeError, Instruction as I};
 use machine::{Control, Machine};
 
-fn main_loop(machine: &mut Machine, program: Vec<u8>) -> Result<(), Error> {
+fn main_loop(machine: &mut Machine, program: Vec<u8>) -> Result<(), EmuError> {
     machine.mem.load(0, &program)?;
 
     loop {
         if !machine.pc.is_multiple_of(4) {
-            return Err(Error::MisalignedRegisterValue);
+            return Err(EmuError::MisalignedRegisterValue);
         }
         let raw = machine.read_u32(machine.pc)?;
         match I::decode(raw) {

@@ -1,6 +1,6 @@
 use isa::Sysreg;
 
-use crate::error::Error;
+use crate::error::EmuError;
 
 pub struct SysRegState {
     sp: u32,
@@ -31,7 +31,7 @@ impl SysRegState {
         }
     }
 
-    pub fn read(&mut self, field: Sysreg) -> Result<u32, Error> {
+    pub fn read(&mut self, field: Sysreg) -> Result<u32, EmuError> {
         use Sysreg as S;
         let result = match field {
             S::Sp => self.sp,
@@ -45,7 +45,7 @@ impl SysRegState {
             S::Epc if self.epc.is_some() => self.epc.unwrap(),
             S::Cause if self.cause.is_some() => self.cause.unwrap(),
             S::Gb if self.gb.is_some() => self.gb.unwrap(),
-            _ => return Err(Error::ReadUninitializedSysReg),
+            _ => return Err(EmuError::ReadUninitializedSysReg),
         };
         Ok(result)
     }

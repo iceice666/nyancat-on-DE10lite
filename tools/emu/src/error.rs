@@ -1,7 +1,7 @@
 use crate::memory::N;
 
 #[derive(Debug, thiserror::Error)]
-pub enum Error {
+pub enum EmuError {
     #[error("Read uninitialized system register")]
     ReadUninitializedSysReg,
     #[error("Read uninitialized memory at {addr}")]

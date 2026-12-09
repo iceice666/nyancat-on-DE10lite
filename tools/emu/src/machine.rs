@@ -1,4 +1,4 @@
-use emu::{error::Error, memory::Mem, sys_reg::SysRegState};
+use emu::{error::EmuError, memory::Mem, sys_reg::SysRegState};
 use isa::{Cause, Instruction as I, Sysreg};
 
 mod control_flow;
@@ -22,7 +22,7 @@ pub(crate) enum Control {
     Halt,
 }
 
-type ExecResult = Result<Control, Error>;
+type ExecResult = Result<Control, EmuError>;
 
 pub(crate) struct Machine {
     pub mem: Mem,
@@ -39,12 +39,12 @@ impl Machine {
         }
     }
 
-    fn in_trap(&mut self) -> Result<bool, Error> {
+    fn in_trap(&mut self) -> Result<bool, EmuError> {
         let reg = self.reg.read(Sysreg::Status)?;
         Ok((reg >> 1) & 1 == 1)
     }
 
-    pub(crate) fn read_u32(&self, addr: u32) -> Result<u32, Error> {
+    pub(crate) fn read_u32(&self, addr: u32) -> Result<u32, EmuError> {
         Ok(u32::from_le_bytes([
             self.mem.read(addr)?,
             self.mem.read(addr + 1)?,
@@ -53,11 +53,11 @@ impl Machine {
         ]))
     }
 
-    fn write_u32(&mut self, addr: u32, value: u32) -> Result<(), Error> {
+    fn write_u32(&mut self, addr: u32, value: u32) -> Result<(), EmuError> {
         self.mem.load(addr, &value.to_le_bytes())
     }
 
-    fn push_stack(&mut self, value: u32) -> Result<(), Error> {
+    fn push_stack(&mut self, value: u32) -> Result<(), EmuError> {
         let sp = self.reg.read(Sysreg::Sp)?;
         self.write_u32(sp, value)?;
         self.reg.write(Sysreg::Sp, sp + 4);
@@ -65,7 +65,7 @@ impl Machine {
         Ok(())
     }
 
-    fn pop_stack(&mut self) -> Result<u32, Error> {
+    fn pop_stack(&mut self) -> Result<u32, EmuError> {
         let sp = self.reg.read(Sysreg::Sp)?;
         let result = self.read_u32(sp - 4)?;
         self.reg.write(Sysreg::Sp, sp - 4);
@@ -73,13 +73,13 @@ impl Machine {
         Ok(result)
     }
 
-    fn stack_nth(&mut self, nth: u32) -> Result<u32, Error> {
+    fn stack_nth(&mut self, nth: u32) -> Result<u32, EmuError> {
         let sp = self.reg.read(Sysreg::Sp)?;
         let result = self.read_u32(sp - 4 * nth)?;
         Ok(result)
     }
 
-    pub(crate) fn trap(&mut self, cause: Cause) -> Result<Control, Error> {
+    pub(crate) fn trap(&mut self, cause: Cause) -> Result<Control, EmuError> {
         if self.in_trap()? {
             self.reg.write(Sysreg::Cause, cause.raw_value().into());
 
@@ -98,7 +98,7 @@ impl Machine {
         Ok(Control::Jumped)
     }
 
-    pub(crate) fn print_register(&mut self) -> Result<(), Error> {
+    pub(crate) fn print_register(&mut self) -> Result<(), EmuError> {
         use Sysreg as S;
         for r in [
             S::Sp,
