@@ -184,6 +184,7 @@ frame buffer 的行為照 spec：寫入一律進「目前 task」（`0xFF40`）�
 | 讀 reset 後還沒設定過的系統暫存器：`hp`、`hl`、`env`、`epc`、`cause`、`gb` | 規格檔寫「內容未定義」，讀到什麼值沒有保證 |
 | 用到沒對齊的位址：`PC`、`SP`、`FP`、`GB` 不是 4 的倍數，`HP` 不是 8 的倍數，`pushptr` 的位址不是 8 的倍數 | 規格檔沒寫，要問組員 1 和組員 3 |
 | `pushptr` 的 tag 不是 cons、object、closure | 規格檔只寫「必須」，沒寫違反時怎麼辦。照 `result = %b \| %a`，硬體會照樣 push |
+| `FP` = 0（沒有 frame）時執行用到目前 frame 的指令：`enter`、`ldarg`、`starg`、`ldlocal`、`stlocal`、`argc`、`argref`、`tailcall`、`tailcallc` | 規格檔 v0.2.4 寫「行為未定義」。硬體會拿 `FP` = 0 算位址，讀寫到位址 0 附近的 trap 進入點表 |
 
 「沒有初始化」的判斷方法：模擬器替主記憶體的每個字多記一個記號，`.hex` 裡有的字和寫過的字才算有內容。assembler 只輸出到最後一個用到的位址，就是為了讓這種錯誤看得出來。
 
@@ -225,6 +226,13 @@ frame buffer 的行為照 spec：寫入一律進「目前 task」（`0xFF40`）�
 - 不檢查，只靠 assembler 擋。tag 是寫在指令裡的常數，assembler 組譯時就看得到，但手寫的機器碼會照樣跑下去。
 
 assembler 也應該擋這種寫法，兩邊不衝突：assembler 擋寫錯的組合語言，模擬器擋手寫的或壞掉的機器碼。
+
+沒有 frame 時用到 frame（2026-12-09，Brian 決定）。規格檔只規定 `ret` 在 `FP` = 0 時觸發 BAD_FRAME，其他用到目前 frame 的指令在 `FP` = 0 時「行為未定義」。模擬器把它當成比硬體嚴格的檢查，停在那條指令，狀態碼 2。這個檢查排在指令的其他檢查前面，例如 `ldarg` 先看有沒有 frame，再讀 argc 看是不是 BOUNDS，因為沒有 frame 就沒有 argc 可以讀。
+
+- 好處：最外層的程式（還沒 `call` 過）誤用 `ldarg` 這類指令時，在那條指令就停下來，不會讀到 trap 進入點表的內容當成參數，也不會把 local 寫進進入點表。
+- 代價：CPU 不檢查，所以這種程式在板子上會照樣跑，和模擬器不一樣。
+
+沒選的做法：觸發 BAD_FRAME，和 `ret` 一樣。CPU 也要跟著做，要改規格檔，要全組同意。
 
 規格檔裡有定義的錯誤不在這張表裡，例如型別錯誤、raw memory 指令（`load_32`、`store_abs` 這類）的位址沒對齊、heap 滿。那些照規格檔觸發 trap，和 CPU 一樣。
 
@@ -311,6 +319,7 @@ stack  0x00000018
 | `PC`、`SP`、`FP`、`GB` 不是 4 的倍數，`HP` 不是 8 的倍數 | `misaligned sp 0x00010002` | 那個暫存器的值，名字換成 `pc`、`fp`、`gb`、`hp` |
 | `pushptr` 的位址不是 8 的倍數 | `misaligned pushptr 0x...` | 指令裡的位址 |
 | `pushptr` 的 tag 不是 cons、object、closure | `bad pushptr tag 0x00000005` | 指令裡的 tag 欄位（3 位元），例子是 `code` |
+| `FP` = 0 時執行用到目前 frame 的指令 | `no frame 0x00000000` | `FP`（一定是 0，和其他原因一樣印值） |
 
 例子：`jmp_star` 跳到 `0x46`，取指令時被抓到。
 
