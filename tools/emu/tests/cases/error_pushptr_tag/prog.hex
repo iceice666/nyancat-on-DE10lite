@@ -1,0 +1,7 @@
+// error_pushptr_tag: pushptr 的 tag 不是 cons、object、closure（比硬體嚴格的檢查，emulator.md）。
+// pushptr code 0x0008：tag 是 code（101），位址 0x0008 是 8 的倍數，所以只會碰到 tag 的檢查。
+// 停在 pushptr 自己的位址 0x04，原因的值是 tag 欄位 5。沒有 push 任何東西，stack 上只有之前的 0x08。狀態碼 2。
+// 每行：機器碼  // 位址  指令  說明
+10000001  // 00000000  pushi 1
+1aa00008  // 00000004  pushptr code 0x0008  ; tag 不是指標
+01000000  // 00000008  halt                 ; 不會執行到

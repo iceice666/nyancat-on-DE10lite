@@ -90,6 +90,7 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `error_unset_gb` | 讀全域變數時 `GB` 沒設定過 | `ldglobal 0` 的位址是 `GB + 0`，要讀 `GB` |
 | `error_misaligned_gb` | `GB` 不是 4 的倍數 | `wrreg gb` 設成 2 時不停，用到它的 `ldglobal`（`0x08`）才停；`gb` 印 `0x00000002` |
 | `error_misaligned_pushptr` | `pushptr` 的位址不是 8 的倍數 | `pushptr cons 0x0004`，原因的值是指令裡的位址 4 |
+| `error_pushptr_tag` | `pushptr` 的 tag 不是 cons、object、closure | `pushptr code 0x0008`：位址有對齊，只會碰到 tag 的檢查。原因是 `bad pushptr tag 0x00000005`（tag 欄位），停在 `pushptr` 自己的位址 `0x04`，stack 只有之前的 `0x08` |
 | `error_read_write_only_io` | 讀只能寫的 I/O 暫存器 | `load_abs 0xff08` 讀 `LEDR`（interfaces.md 的 I/O 表，位址是提案） |
 
 ### 參數或檔案有問題（狀態碼 64）
