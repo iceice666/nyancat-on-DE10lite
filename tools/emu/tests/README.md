@@ -41,14 +41,14 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 
 ## 會用到 trap 的測試
 
-名稱是 `trap_` 開頭的和 `double_fault`，位址 `0x00` 到 `0x40` 是 trap 進入點表：
+名稱是 `trap_` 或 `double_fault` 開頭的，位址 `0x00` 到 `0x40` 是 trap 進入點表：
 
 - `0x00`（reset）：`jmp 0x0044`，跳到程式開頭。
 - `0x04` 到 `0x40`（第 1 到 16 號）：都是 `halt`。
 
 進入 trap 之後馬上停在那個進入點，最後的狀態就看得到 `CAUSE`、`EPC` 和 `status` 的 in_trap 位元，「停在哪個位址」也告訴你跳到了第幾號進入點（位址 ÷ 4）。程式從 `0x44` 開始。
 
-例外：`trap_wrreg_status_in_trap` 要在 trap 裡執行指令，所以第 1 號進入點（`0x04`）放 `jmp 0x004c`，跳到 `0x4c` 的 handler。
+例外：`trap_wrreg_status_in_trap` 要在 trap 裡執行指令，所以第 1 號進入點（`0x04`）放 `jmp 0x004c`，跳到 `0x4c` 的 handler。`double_fault` 和 `double_fault_trap` 要在進入點再出一次錯，所以那個進入點放的是 `ret` 或 `trap`。
 
 ## 每個測試在測什麼
 
@@ -70,6 +70,7 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `trap_bad_frame` | `FP` = 0 時 `ret` 觸發 BAD_FRAME | `CAUSE` = 8、停在 `0x20`；`ret` 沒有拿走 stack 頂端的值 |
 | `trap_instruction` | `trap` 指令的 `EPC` 是下一條 | `trap 5`：`EPC` = `0x48`（硬體 fault 的話會是 `0x44`）、停在 `0x14` |
 | `double_fault` | 在 trap 裡再出錯就停機 | UNIMPL 的進入點放 `ret`，`FP` = 0 再觸發 BAD_FRAME。`CAUSE` 是第二次的 8、`EPC` 保留第一次的 `0x44`；第一行是 `double fault at 0x00000024`，狀態碼 1 |
+| `double_fault_trap` | 在 trap 裡執行 `trap` 指令也算 double fault | 第 1 號進入點放 `trap bounds`。`CAUSE` 是第二次的 4、`EPC` 保留第一次的 `0x48`（不是第二個 `trap` 的下一條 `0x08`）；第一行是 `double fault at 0x00000004`，狀態碼 1 |
 
 ### 比硬體嚴格的檢查（狀態碼 2）
 
