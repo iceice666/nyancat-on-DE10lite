@@ -39,8 +39,22 @@ impl Machine {
 
         Ok(Control::Next)
     }
-    pub(super) fn op_starg(&mut self, _n: u8) -> ExecResult {
-        todo!()
+    pub(super) fn op_starg(&mut self, n: u8) -> ExecResult {
+        let n = n as u32;
+        let fp = self.reg.read(Sysreg::Fp)?;
+        if fp == 0 {
+            return Err(emu::error::EmuError::NoFrame { fp });
+        }
+        let argc = self.read_u32(fp + 12)?;
+        if argc <= n {
+            return self.trap(Cause::Bounds, false);
+        }
+
+        let value = self.pop_stack()?;
+        let addr = fp - 4 * (1 + n);
+        self.write_u32(addr, value)?;
+
+        Ok(Control::Next)
     }
     pub(super) fn op_ldlocal(&mut self, n: u8) -> ExecResult {
         let fp = self.reg.read(isa::Sysreg::Fp)?;
@@ -92,9 +106,34 @@ impl Machine {
         todo!()
     }
     pub(super) fn op_argc(&mut self) -> ExecResult {
-        todo!()
+        let fp = self.reg.read(isa::Sysreg::Fp)?;
+        if fp == 0 {
+            return Err(emu::error::EmuError::NoFrame { fp });
+        }
+        let argc = self.read_u32(fp + 12)? << 3;
+        self.push_stack(argc)?;
+
+        Ok(Control::Next)
     }
     pub(super) fn op_argref(&mut self) -> ExecResult {
-        todo!()
+        let fp = self.reg.read(isa::Sysreg::Fp)?;
+        if fp == 0 {
+            return Err(emu::error::EmuError::NoFrame { fp });
+        }
+
+        let index = self.stack_nth(1)?;
+        if index & 0b111 != 0b000 {
+            return self.trap(Cause::TypeError, false);
+        }
+        let n = index >> 3;
+        let argc = self.read_u32(fp + 12)?;
+        if argc <= n {
+            return self.trap(Cause::Bounds, false);
+        }
+        let _ = self.pop_stack()?;
+        let addr = fp - 4 * (1 + n);
+        let value = self.read_u32(addr)?;
+        self.push_stack(value)?;
+        Ok(Control::Next)
     }
 }
