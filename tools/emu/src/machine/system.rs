@@ -9,11 +9,30 @@ impl Machine {
     pub(super) fn op_iret(&mut self) -> ExecResult {
         todo!()
     }
-    pub(super) fn op_rdreg(&mut self, _reg: Sysreg) -> ExecResult {
-        todo!()
+    pub(super) fn op_rdreg(&mut self, reg: Sysreg) -> ExecResult {
+        let value = self.reg.read(reg)?;
+        self.push_stack(value)?;
+        Ok(super::Control::Next)
     }
-    pub(super) fn op_wrreg(&mut self, _reg: Sysreg) -> ExecResult {
-        todo!()
+    pub(super) fn op_wrreg(&mut self, reg: Sysreg) -> ExecResult {
+        let value = self.stack_nth(1)?;
+        let status = self.reg.read(reg)?;
+
+        let new_value = match reg {
+            Sysreg::Tvec => {
+                return self.trap(Cause::Invalid);
+            }
+            Sysreg::Status => {
+                let b = value & 1u32;
+                (status & !1) | b
+            }
+            _ => value,
+        };
+
+        self.reg.write(reg, new_value);
+
+        let _ = self.pop_stack()?;
+        Ok(super::Control::Next)
     }
     pub(super) fn op_in(&mut self) -> ExecResult {
         todo!()
