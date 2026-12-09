@@ -1,0 +1,7 @@
+// error_misaligned_pc: PC 不是 4 的倍數（比硬體嚴格的檢查），emulator.md 的例子。
+// jmp_star 跳到 0x46。PC 在取指令時才檢查，所以停在跳過去的位址 0x46，不是 jmp_star。
+// jmp_star 已經做完，把位址 pop 掉了，stack 是空的。狀態碼 2。
+// 每行：機器碼  // 位址  指令  說明
+11000046  // 00000000  pushraw 0x0046
+41000000  // 00000004  jmp_star             ; PC = 0x46
+01000000  // 00000008  halt                 ; 不會執行到

@@ -1,0 +1,6 @@
+// error_read_write_only_io: 讀只能寫的 I/O 暫存器（比硬體嚴格的檢查）。
+// 0xFF08 是 LEDR，interfaces.md 的 I/O 表寫它只能寫（位址是提案）。
+// 停在 load_abs 自己的位址 0x00，沒有 push 任何東西。狀態碼 2。
+// 每行：機器碼  // 位址  指令  說明
+5600ff08  // 00000000  load_abs 0xff08      ; LEDR
+01000000  // 00000004  halt                 ; 不會執行到

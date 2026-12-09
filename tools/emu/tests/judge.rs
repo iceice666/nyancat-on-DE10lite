@@ -3,7 +3,8 @@
 //!
 //! A case is a folder:
 //!
-//!   prog.hex       the program, in $readmemh format
+//!   prog.hex       the program, in $readmemh format (left out only by
+//!                  input_missing_file)
 //!   expected.out   the exact stdout the emulator must print
 //!   expected.code  the exit code the emulator must return
 //!   args           (optional) extra command-line arguments, split on whitespace
@@ -152,7 +153,9 @@ fn judge() {
     let mut cases: Vec<PathBuf> = fs::read_dir(cases_dir())
         .expect("cannot list tests/cases")
         .map(|e| e.unwrap().path())
-        .filter(|p| p.join("prog.hex").is_file())
+        // A case is any folder with an answer. prog.hex may be missing on
+        // purpose (input_missing_file tests that the emulator reports it).
+        .filter(|p| p.join("expected.code").is_file())
         .filter(|p| p.file_name().unwrap().to_string_lossy().contains(filter.as_str()))
         .collect();
     cases.sort();

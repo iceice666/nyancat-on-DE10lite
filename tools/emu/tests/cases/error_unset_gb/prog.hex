@@ -1,0 +1,6 @@
+// error_unset_gb: 讀全域變數時 GB 沒設定過（比硬體嚴格的檢查）。
+// ldglobal 的位址是 GB + 4 * %a，要讀 GB。停在 ldglobal 自己的位址 0x00。
+// ldglobal 沒有 push 任何東西。狀態碼 2。
+// 每行：機器碼  // 位址  指令  說明
+7b000000  // 00000000  ldglobal 0
+01000000  // 00000004  halt                 ; 不會執行到

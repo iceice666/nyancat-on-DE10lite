@@ -28,10 +28,12 @@ JUDGE_CASE=trap cargo test -p emu --test judge           # 只跑資料夾名稱
 
 | 檔案 | 內容 |
 | --- | --- |
-| `prog.hex` | 程式。`$readmemh` 的格式，一行一個 32 位元的字，第 N 行在位址 `4 × N`。開頭的註解寫這個測試在測什麼，每一行後面寫位址和原本的指令 |
+| `prog.hex` | 程式。`$readmemh` 的格式，一行一個 32 位元的字，第 N 行在位址 `4 × N`。開頭的註解寫這個測試在測什麼，每一行後面寫位址和原本的指令。只有 `input_missing_file` 故意沒有這個檔案 |
 | `expected.out` | 照規格檔手算的 stdout |
 | `expected.code` | 預期的狀態碼 |
 | `args` | （可以沒有）多給模擬器的參數，用空白隔開 |
+
+judge 把有 `expected.code` 的資料夾都當成一個測試。
 
 assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的最高 8 位元（opcode）都用一支一次性的腳本對過規格檔的編碼（當時是 `slm32-v0.2.4.txt`，之後改成 TOML 格式的 [slm32-v0.2.4.toml](../../../docs/slm32-v0.2.4.toml)，編碼沒有變）；運算元和答案是照規格檔手算的，沒有拿任何模擬器的輸出當答案。
 
@@ -64,13 +66,44 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `trap_instruction` | `trap` 指令的 `EPC` 是下一條 | `trap 5`：`EPC` = `0x48`（硬體 fault 的話會是 `0x44`）、停在 `0x14` |
 | `double_fault` | 在 trap 裡再出錯就停機 | UNIMPL 的進入點放 `ret`，`FP` = 0 再觸發 BAD_FRAME。`CAUSE` 是第二次的 8、`EPC` 保留第一次的 `0x44`；第一行是 `double fault at 0x00000024`，狀態碼 1 |
 
+### 比硬體嚴格的檢查（狀態碼 2）
+
+原因的寫法照 emulator.md 的「終端機的輸出和狀態碼」。這些測試都挑了出錯前沒有改過任何狀態的指令，所以答案不受兩件還沒定的事影響：讀一個字時報字的位址還是 byte 的位址，以及出錯時印出的狀態是指令做之前的，還是做到一半的。
+
+| 測試 | 測什麼 | 答案的重點 |
+| --- | --- | --- |
+| `error_uninit_fetch` | 取指令時讀到沒初始化的記憶體 | `.hex` 只有 `0x00` 的 `nop`，去 `0x04` 取指令時停下來，報的位址和原因的值都是 `0x04` |
+| `error_uninit_load` | 讀沒初始化的記憶體（emulator.md 的例子） | `load_abs 0x1000` 停在它自己的位址 `0x04`；它沒有 push，stack 上只有之前的 `0x08` |
+| `error_misaligned_pc` | `PC` 不是 4 的倍數（emulator.md 的例子） | `jmp_star` 跳到 `0x46`，在取指令時才抓到，所以停在 `0x46`；`jmp_star` 已經做完，stack 是空的 |
+| `error_unset_hp` | `rdreg` 讀沒設定過的暫存器 | `unset register hp`，停在 `rdreg` 自己的位址 |
+| `error_unset_epc` | 指令自己讀到沒設定過的暫存器 | 沒進過 trap 就 `iret`，要讀 `EPC` |
+| `error_unset_gb` | 讀全域變數時 `GB` 沒設定過 | `ldglobal 0` 的位址是 `GB + 0`，要讀 `GB` |
+| `error_misaligned_gb` | `GB` 不是 4 的倍數 | `wrreg gb` 設成 2 時不停，用到它的 `ldglobal`（`0x08`）才停；`gb` 印 `0x00000002` |
+| `error_misaligned_pushptr` | `pushptr` 的位址不是 8 的倍數 | `pushptr cons 0x0004`，原因的值是指令裡的位址 4 |
+| `error_read_write_only_io` | 讀只能寫的 I/O 暫存器 | `load_abs 0xff08` 讀 `LEDR`（interfaces.md 的 I/O 表，位址是提案） |
+
+### 參數或檔案有問題（狀態碼 64）
+
+stdout 要是空的，原因印到 stderr，judge 不比對 stderr。
+
+| 測試 | 測什麼 |
+| --- | --- |
+| `input_bad_hex` | `.hex` 裡有一行 `nothex`，不是十六進位數字 |
+| `input_missing_file` | 資料夾裡沒有 `prog.hex`，judge 照樣把路徑傳給模擬器 |
+
 ## 還沒有的測試
 
 下面這些要等格式或功能先定，emulator.md 的「怎麼測」列了完整的清單：
 
 - 模擬器怎麼找到規格檔和設定檔還沒定。如果是用參數給，judge 要改成每個測試都加上那些參數。
 - `wrreg sp` 換過 stack 之後，最後的狀態怎麼印 stack 還沒定。現在的答案都假設 stack 底是 `0x00010000`。
-- 「比硬體嚴格的檢查」：`error at` 後面的原因怎麼寫已經定了（emulator.md 的「終端機的輸出和狀態碼」），測試還沒寫。
+- 「比硬體嚴格的檢查」的其他情況：
+  - 出錯前會先 pop 的指令（例如 `load_32`、`store_abs`），要等「出錯時印出的狀態是做之前的，還是做到一半的」定了才能寫答案。讀 frame buffer、寫 SDRAM、沒有 SDRAM 資料檔、寫只能讀的 I/O 暫存器，都要用到這類指令。
+  - 只寫過一部分的字，要等「報字的位址還是 byte 的位址」定了。
+  - 超過主記憶體大小的位址：主記憶體大小的預設值還沒定。
+  - `SP`、`FP`、`HP` 沒對齊：`SP` 比 `0x00010000` 低時 stack 怎麼印還沒定；`FP`、`HP` 要用到 frame 或配置記憶體的指令，比較複雜，之後再寫。
+  - `ldenv`、`stenv`、`makeclosure` 的 environment 檢查：要先在 heap 上配置 object。
+- 參數或檔案有問題：程式大到放不進主記憶體（主記憶體大小還沒定）、不認得的參數（參數還沒定）。
 - 指令數上限：參數的名字還沒定。
 - `[opt]` 指令的開關、腳本檔：第二版才有。
 - 畫面存成圖檔、vblank 中斷：圖檔的格式和設定檔還沒定。

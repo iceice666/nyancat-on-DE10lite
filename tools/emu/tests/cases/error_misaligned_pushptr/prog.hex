@@ -1,0 +1,6 @@
+// error_misaligned_pushptr: pushptr 的位址不是 8 的倍數（比硬體嚴格的檢查）。
+// pushptr cons 0x0004：4 不是 8 的倍數。原因的值是指令裡的位址 4。
+// 停在 pushptr 自己的位址 0x00，沒有 push 任何東西。狀態碼 2。
+// 每行：機器碼  // 位址  指令  說明
+1a200004  // 00000000  pushptr cons 0x0004
+01000000  // 00000004  halt                 ; 不會執行到
