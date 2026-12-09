@@ -10,4 +10,7 @@ pub enum Error {
     AddrOutOfBound { addr: u32 },
     #[error("Invalid instruction {0}")]
     InstructionDecode(#[from] isa::DecodeError),
+    #[error("Misaligned register value")]
+    MisalignedRegisterValue,
 }
+

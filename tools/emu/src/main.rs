@@ -1,5 +1,5 @@
 use emu::{asm_parser, error::Error, memory::Mem, sys_reg::SysRegState};
-use isa::{Cause, Instruction as I, Otype, Special, Sysreg, Tag};
+use isa::{Cause, DecodeError, Instruction as I, Otype, Special, Sysreg, Tag};
 
 /// 指令執行完之後 pc 要怎麼處理
 enum Control {
@@ -17,7 +17,6 @@ struct Machine {
     pub mem: Mem,
     pub reg: SysRegState,
     pub pc: u32,
-    pub in_trap: bool,
 }
 
 impl Machine {
@@ -26,8 +25,12 @@ impl Machine {
             mem: Mem::default(),
             reg: SysRegState::default(),
             pc: 0,
-            in_trap: false,
         }
+    }
+
+    fn in_trap(&mut self) -> Result<bool, Error> {
+        let reg = self.reg.read(Sysreg::Status)?;
+        Ok((reg >> 1) & 1 == 1)
     }
 
     fn read_u32(&self, addr: u32) -> Result<u32, Error> {
@@ -66,18 +69,56 @@ impl Machine {
     }
 
     fn trap(&mut self, cause: Cause) -> Result<Control, Error> {
-        if self.in_trap {
+        if self.in_trap()? {
             self.reg.write(Sysreg::Cause, cause.raw_value().into());
-            return self.op_halt();
+
+            println!("double fault at {:#010x}", self.pc);
+            self.print_register()?;
+            return Ok(Control::Halt);
         }
 
         self.reg.write(Sysreg::Cause, cause.raw_value().into());
         self.reg.write(Sysreg::Epc, self.pc);
         let handler_selector: u32 = cause.raw_value().into();
         self.pc = self.reg.read(Sysreg::Tvec)? + handler_selector * 4;
-        self.in_trap = true;
+        let status = self.reg.read(Sysreg::Status)?;
+        self.reg.write(Sysreg::Status, status | 1u32 << 1);
 
         Ok(Control::Jumped)
+    }
+
+    fn print_register(&mut self) -> Result<(), Error> {
+        use Sysreg as S;
+        for r in [
+            S::Sp,
+            S::Fp,
+            S::Hp,
+            S::Hl,
+            S::Env,
+            S::Tvec,
+            S::Epc,
+            S::Cause,
+            S::Gb,
+            S::Status,
+        ] {
+            self.reg.print(r);
+        }
+
+        print!("stack ");
+        let mut sp_bottom = 0x0001_0000;
+        let sp_top = self.reg.read(S::Sp).unwrap();
+        if sp_bottom == sp_top {
+            print!(" (empty)");
+        } else {
+            while sp_bottom < sp_top {
+                let value = self.read_u32(sp_bottom)?;
+                print!(" {value:#010x}");
+                sp_bottom += 4;
+            }
+        }
+        println!();
+
+        Ok(())
     }
 
     fn execute(&mut self, inst: I) -> ExecResult {
@@ -204,37 +245,9 @@ impl Machine {
     }
 
     fn op_halt(&mut self) -> ExecResult {
-        use Sysreg as S;
-
         println!("halt at {:#010x}", self.pc);
-        for r in [
-            S::Sp,
-            S::Fp,
-            S::Hp,
-            S::Hl,
-            S::Env,
-            S::Tvec,
-            S::Epc,
-            S::Cause,
-            S::Gb,
-            S::Status,
-        ] {
-            self.reg.print(r);
-        }
 
-        print!("stack ");
-        let mut sp_bottom = 0x0001_0000;
-        let sp_top = self.reg.read(S::Sp).unwrap();
-        if sp_bottom == sp_top {
-            print!(" (empty)");
-        } else {
-            while sp_bottom < sp_top {
-                let value = self.read_u32(sp_bottom)?;
-                print!(" {value:#010x}");
-                sp_bottom += 4;
-            }
-        }
-        println!();
+        self.print_register()?;
 
         Ok(Control::Halt)
     }
@@ -470,8 +483,9 @@ impl Machine {
 
 // ===== control flow =====
 impl Machine {
-    fn op_jmp(&mut self, _target: u16) -> ExecResult {
-        todo!()
+    fn op_jmp(&mut self, target: u16) -> ExecResult {
+        self.pc = target as u32;
+        Ok(Control::Jumped)
     }
     fn op_jmp_star(&mut self) -> ExecResult {
         todo!()
@@ -613,19 +627,50 @@ impl Machine {
     }
 }
 
-fn main() -> Result<(), Error> {
-    let mut machine = Machine::new();
-    let program = asm_parser::parse();
+fn main_loop(machine: &mut Machine, program: Vec<u8>) -> Result<(), Error> {
     machine.mem.load(0, &program)?;
 
     loop {
+        if !machine.pc.is_multiple_of(4) {
+            return Err(Error::MisalignedRegisterValue);
+        }
         let raw = machine.read_u32(machine.pc)?;
-        let inst = I::decode(raw)?;
-
-        match machine.execute(inst)? {
-            Control::Next => machine.pc += 4,
-            Control::Jumped => {}
-            Control::Halt => return Ok(()),
+        match I::decode(raw) {
+            Ok(inst) => match machine.execute(inst)? {
+                Control::Next => machine.pc += 4,
+                Control::Jumped => {}
+                Control::Halt => return Ok(()),
+            },
+            Err(DecodeError::Unimpl { .. }) => {
+                let ctrl = machine.trap(Cause::Unimpl)?;
+                match ctrl {
+                    Control::Next => machine.pc += 4,
+                    Control::Jumped => {}
+                    Control::Halt => return Ok(()),
+                }
+            }
+            Err(DecodeError::ReservedSysreg { .. }) => {
+                let ctrl = machine.trap(Cause::Invalid)?;
+                match ctrl {
+                    Control::Next => machine.pc += 4,
+                    Control::Jumped => {}
+                    Control::Halt => return Ok(()),
+                }
+            }
+            Err(err) => return Err(err.into()),
         }
     }
+}
+
+fn main() {
+    let mut machine = Machine::new();
+    let program = asm_parser::parse();
+    let Err(result) = main_loop(&mut machine, program) else {
+        return;
+    };
+
+    let pc = machine.pc;
+    print!("error at {pc:#010x}:");
+    println!();
+    let _ = machine.print_register();
 }
