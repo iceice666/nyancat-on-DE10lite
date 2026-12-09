@@ -1,0 +1,9 @@
+[package]
+name = "isa"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+bitbybit = "2"
+arbitrary-int = "2"

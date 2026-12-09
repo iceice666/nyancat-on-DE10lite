@@ -21,7 +21,7 @@ nyancat-on-DE10lite/
 │   ├── golden/          標準答案圖（.ppm），進版控，改程式後拿來比對
 │   └── out/             模擬輸出（.vvp、.vcd、.ppm），不進版控
 ├── tools/               組員 1：電腦上跑的 Rust 工具，一個 Cargo workspace（Cargo.toml 在這一層）
-│   ├── slm32-spec/      讀 SLM32 規格檔的共用程式，下面三個工具都用
+│   ├── isa/             SLM32 指令集的共用定義（opcode、指令編解碼、tag），下面三個工具都用
 │   ├── asm/             assembler
 │   ├── emu/             SLM32 模擬器（不叫 sim，因為 sim/ 是 testbench）
 │   ├── lispc/           Lisp compiler
@@ -63,7 +63,7 @@ nyancat-on-DE10lite/
   Rust 工具的測試放在每個工具的 `tests/` 資料夾，不寫成 `src/` 裡的 `#[cfg(test)]`。
   - 好處：寫在 `src/` 裡的話，AI 寫的測試和負責人寫的程式會在同一個檔案、同一個 commit 裡，分不開。
   - 代價：`tests/` 裡的測試只能用 crate 公開的函式庫介面，呼叫不到私有的函式。工具如果只有 `main.rs`，測試就只能執行整個程式、檢查輸出。想測內部的步驟（例如 assembler 的第一趟掃描），工具要寫成 `src/lib.rs` 加一個很薄的 `main.rs`，要測的部分設成 `pub`。
-- **三個工具放在同一個 workspace**：[assembler.md](assembler.md)、[emulator.md](emulator.md)、[lisp-compiler.md](lisp-compiler.md) 都說要共用讀規格檔的程式，所以那段程式自己是一個 crate（`slm32-spec`）。workspace 放在 `tools/` 底下而不是 repo 最上層，最上層才不會多出 `Cargo.toml`、`Cargo.lock`、`target/`，和 Quartus、Icarus 的檔案混在一起。在 `tools/` 裡可以直接下 `cargo` 指令；在最上層用 `just`。rust-analyzer 會往下一層找 `Cargo.toml`，打開 repo 根目錄也找得到。
+- **三個工具放在同一個 workspace**：[assembler.md](assembler.md)、[emulator.md](emulator.md)、[lisp-compiler.md](lisp-compiler.md) 都說要共用 SLM32 指令集的定義，所以那段程式自己是一個 crate（`isa`）：opcode、指令的編碼和解碼、tag 這些型別。目前是手寫的，從規格檔讀編碼還沒做。workspace 放在 `tools/` 底下而不是 repo 最上層，最上層才不會多出 `Cargo.toml`、`Cargo.lock`、`target/`，和 Quartus、Icarus 的檔案混在一起。在 `tools/` 裡可以直接下 `cargo` 指令；在最上層用 `just`。rust-analyzer 會往下一層找 `Cargo.toml`，打開 repo 根目錄也找得到。
 
 `tools/` 底下的資料夾名稱是暫定的，由負責人建 crate 時決定。
 
