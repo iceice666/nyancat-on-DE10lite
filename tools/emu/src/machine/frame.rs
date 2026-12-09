@@ -99,11 +99,35 @@ impl Machine {
     pub(super) fn op_closurecode(&mut self) -> ExecResult {
         todo!()
     }
-    pub(super) fn op_ldglobal(&mut self, _n: u16) -> ExecResult {
-        todo!()
+    pub(super) fn op_ldglobal(&mut self, n: u16) -> ExecResult {
+        let gb = self.reg.read(Sysreg::Gb)?;
+        if !gb.is_multiple_of(4) {
+            return Err(emu::error::EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Gb,
+                value: gb,
+            });
+        }
+        let addr = gb + 4 * n as u32;
+        let value = self.read_u32(addr)?;
+        self.push_stack(value)?;
+
+        Ok(Control::Next)
     }
-    pub(super) fn op_stglobal(&mut self, _n: u16) -> ExecResult {
-        todo!()
+    pub(super) fn op_stglobal(&mut self, n: u16) -> ExecResult {
+        let gb = self.reg.read(Sysreg::Gb)?;
+        if !gb.is_multiple_of(4) {
+            return Err(emu::error::EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Gb,
+                value: gb,
+            });
+        }
+        let addr = gb + 4 * n as u32;
+        let value = self.stack_nth(1)?;
+
+        self.write_u32(addr, value)?;
+        let _ = self.pop_stack()?;
+
+        Ok(Control::Next)
     }
     pub(super) fn op_argc(&mut self) -> ExecResult {
         let fp = self.reg.read(isa::Sysreg::Fp)?;
