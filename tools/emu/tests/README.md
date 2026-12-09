@@ -58,6 +58,7 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `pushi_fxadd` | `pushi` 轉成 FIXNUM、`fxadd` | 1 → `0x08`、2 → `0x10`，相加得 `0x18`；push 一次 `SP` 加 4 |
 | `pushi_negative` | 負的立即值、`fxneg` | `pushi -1` 先 sign extend 再左移 3 位 → `0xfffffff8`；`fxneg` → `0x08`；最小的 S16 `-32768` → `0xfffc0000` |
 | `stack_ops` | `rot`、`swap`、`over` 的方向 | 1 2 3 → 2 3 1 → 2 1 3 → 2 1 3 1。stack 從底印到頂 |
+| `stack_dup_drop_pick` | `pick n` 從頂端往下數、`pick 0` 等於 `dup`、`drop`、`dup` | 1 2 3 → `pick 2` → 1 2 3 1 → `drop` → 1 2 3 → `pick 0` → 1 2 3 3 → `pick 3` → 1 2 3 3 1 → `dup` → 1 2 3 3 1 1。頂端是第 0 格；`pick` 少算一格的話會拿到 2 |
 | `rdreg_sp` | `SP` 指下一個空格；`rdreg sp` push 執行前的 `SP` | push 一個值後 `SP` = `0x00010004`，`rdreg sp` push 的就是它 |
 | `wrreg_status` | `wrreg status` 只寫 IE；in_trap 唯讀，保留的位元寫入忽略 | 寫 `0xffff` 後讀回 `0x1`；再寫 `0xfffe` 後讀回 `0x0`。IE = 1 只有幾條指令，vblank 預設每 84,000 條才來一次，不會進中斷 |
 | `store_load_abs` | `store_abs`、`load_abs` | 寫到 `0x1000` 再讀回來是 `0x38`。`0x1000` 不在 `.hex` 裡，所以也測「寫過的字算有內容」，不會被「讀沒初始化的記憶體」擋下來 |
