@@ -59,6 +59,27 @@ impl Machine {
         Ok(result)
     }
 
+    fn stack_nth(&mut self, nth: u32) -> Result<u32, Error> {
+        let sp = self.reg.read(Sysreg::Sp)?;
+        let result = self.read_u32(sp - 4 * nth)?;
+        Ok(result)
+    }
+
+    fn trap(&mut self, cause: Cause) -> Result<Control, Error> {
+        if self.in_trap {
+            self.reg.write(Sysreg::Cause, cause.raw_value().into());
+            return self.op_halt();
+        }
+
+        self.reg.write(Sysreg::Cause, cause.raw_value().into());
+        self.reg.write(Sysreg::Epc, self.pc);
+        let handler_selector: u32 = cause.raw_value().into();
+        self.pc = self.reg.read(Sysreg::Tvec)? + handler_selector * 4;
+        self.in_trap = true;
+
+        Ok(Control::Jumped)
+    }
+
     fn execute(&mut self, inst: I) -> ExecResult {
         match inst {
             I::Nop => self.op_nop(),
@@ -341,37 +362,47 @@ impl Machine {
 // ===== fixnum arithmetic =====
 impl Machine {
     fn op_fxadd(&mut self) -> ExecResult {
-        let b = self.pop_stack()?;
-        let a = self.pop_stack()?;
+        let b = self.stack_nth(1)?;
+        let a = self.stack_nth(2)?;
         let r = a.wrapping_add(b);
 
         let overflow = ((a ^ r) & (b ^ r)) >> 31 == 1;
 
         if overflow {
-            todo!()
+            self.trap(Cause::Overflow)
         } else {
+            let _ = self.pop_stack();
+            let _ = self.pop_stack();
             self.push_stack(r)?;
+            Ok(Control::Next)
         }
-
-        Ok(Control::Next)
     }
     fn op_fxsub(&mut self) -> ExecResult {
-        let b = self.pop_stack()?;
-        let a = self.pop_stack()?;
+        let b = self.stack_nth(1)?;
+        let a = self.stack_nth(2)?;
         let r = a.wrapping_sub(b);
 
         let overflow = ((a ^ b) & (a ^ r)) >> 31 == 1;
 
         if overflow {
-            todo!()
+            self.trap(Cause::Overflow)
         } else {
+            let _ = self.pop_stack();
+            let _ = self.pop_stack();
             self.push_stack(r)?;
+            Ok(Control::Next)
         }
-
-        Ok(Control::Next)
     }
     fn op_fxeq(&mut self) -> ExecResult {
-        todo!()
+        let b = self.pop_stack()?;
+        let a = self.pop_stack()?;
+
+        let r = match a == b {
+            true => Special::True,
+            false => Special::Nil,
+        };
+
+        self.op_pushspecial(r)
     }
     fn op_fxlt(&mut self) -> ExecResult {
         todo!()
@@ -386,7 +417,17 @@ impl Machine {
         todo!()
     }
     fn op_fxneg(&mut self) -> ExecResult {
-        todo!()
+        let a = self.stack_nth(1)? as i32;
+        let r = a.checked_neg();
+        match r {
+            Some(r) => {
+                let _ = self.pop_stack();
+                self.push_stack(r as u32)?
+            }
+            None => return self.trap(Cause::Overflow),
+        }
+
+        Ok(Control::Next)
     }
     fn op_fxle(&mut self) -> ExecResult {
         todo!()
