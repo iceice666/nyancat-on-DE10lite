@@ -183,6 +183,7 @@ frame buffer 的行為照 spec：寫入一律進「目前 task」（`0xFF40`）�
 | `ldenv`、`stenv` 時 `ENV` 不是 environment 這一種 object，或格數超出它的長度；`makeclosure` 拿到別種 object | 硬體只檢查 tag（規格檔 v0.2.4），會照樣讀寫那個 object |
 | 讀 reset 後還沒設定過的系統暫存器：`hp`、`hl`、`env`、`epc`、`cause`、`gb` | 規格檔寫「內容未定義」，讀到什麼值沒有保證 |
 | 用到沒對齊的位址：`PC`、`SP`、`FP`、`GB` 不是 4 的倍數，`HP` 不是 8 的倍數，`pushptr` 的位址不是 8 的倍數 | 規格檔沒寫，要問組員 1 和組員 3 |
+| `pushptr` 的 tag 不是 cons、object、closure | 規格檔只寫「必須」，沒寫違反時怎麼辦。照 `result = %b \| %a`，硬體會照樣 push |
 
 「沒有初始化」的判斷方法：模擬器替主記憶體的每個字多記一個記號，`.hex` 裡有的字和寫過的字才算有內容。assembler 只輸出到最後一個用到的位址，就是為了讓這種錯誤看得出來。
 
@@ -212,6 +213,18 @@ frame buffer 的行為照 spec：寫入一律進「目前 task」（`0xFF40`）�
 沒選的做法：照硬體的行為忽略位址的最低幾位。跑出來和板子一樣，但 bug 會被吃掉，而且要先知道硬體實際上怎麼做。
 
 硬體要不要也在這些情況觸發 ALIGNMENT，要改規格檔，見「要決定的事」。
+
+`pushptr` 的 tag（2026-12-09，Brian 決定）。規格檔說 tag 必須是 cons、object 或 closure，但沒說不是的時候怎麼辦，所以不觸發 trap，也不是停機。模擬器把它當成比硬體嚴格的檢查，停在那條 `pushptr`，狀態碼 2。這和 `pushptr` 的位址沒對齊是同一種情況：規格檔寫了「必須」，沒寫違反時怎麼辦。
+
+- 好處：只改模擬器，規格檔和 CPU 都不用改。手寫的機器碼或被寫壞的記憶體在這條指令就被抓到。
+- 代價：CPU 不檢查，所以這種程式在板子上會照樣跑，和模擬器不一樣。
+
+沒選的做法：
+
+- 觸發 INVALID，和 `rdreg`、`wrreg` 用到保留的暫存器編號一樣。CPU 也要跟著做，要改規格檔，要全組同意。
+- 不檢查，只靠 assembler 擋。tag 是寫在指令裡的常數，assembler 組譯時就看得到，但手寫的機器碼會照樣跑下去。
+
+assembler 也應該擋這種寫法，兩邊不衝突：assembler 擋寫錯的組合語言，模擬器擋手寫的或壞掉的機器碼。
 
 規格檔裡有定義的錯誤不在這張表裡，例如型別錯誤、raw memory 指令（`load_32`、`store_abs` 這類）的位址沒對齊、heap 滿。那些照規格檔觸發 trap，和 CPU 一樣。
 
@@ -297,6 +310,7 @@ stack  0x00000018
 | 讀 reset 後還沒設定過的系統暫存器 | `unset register hp` | 暫存器的名字 |
 | `PC`、`SP`、`FP`、`GB` 不是 4 的倍數，`HP` 不是 8 的倍數 | `misaligned sp 0x00010002` | 那個暫存器的值，名字換成 `pc`、`fp`、`gb`、`hp` |
 | `pushptr` 的位址不是 8 的倍數 | `misaligned pushptr 0x...` | 指令裡的位址 |
+| `pushptr` 的 tag 不是 cons、object、closure | `bad pushptr tag 0x00000005` | 指令裡的 tag 欄位（3 位元），例子是 `code` |
 
 例子：`jmp_star` 跳到 `0x46`，取指令時被抓到。
 
