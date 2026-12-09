@@ -250,14 +250,26 @@ impl Machine {
 
         Ok(Control::Next)
     }
-    fn op_pushraw(&mut self, _v: u16) -> ExecResult {
-        todo!()
+    fn op_pushraw(&mut self, v: u16) -> ExecResult {
+        let v = v as u32;
+
+        self.push_stack(v)?;
+
+        Ok(Control::Next)
     }
-    fn op_pushspecial(&mut self, _s: Special) -> ExecResult {
-        todo!()
+    fn op_pushspecial(&mut self, s: Special) -> ExecResult {
+        let v = ((s as u32) << 3) | 0b110;
+
+        self.push_stack(v)?;
+
+        Ok(Control::Next)
     }
-    fn op_pushcode(&mut self, _addr: u16) -> ExecResult {
-        todo!()
+    fn op_pushcode(&mut self, addr: u16) -> ExecResult {
+        let v = ((addr as u32) << 3) | 0b101;
+
+        self.push_stack(v)?;
+
+        Ok(Control::Next)
     }
     fn op_dup(&mut self) -> ExecResult {
         todo!()
@@ -277,8 +289,12 @@ impl Machine {
     fn op_pick(&mut self, _n: u8) -> ExecResult {
         todo!()
     }
-    fn op_pushptr(&mut self, _tag: Tag, _addr: u16) -> ExecResult {
-        todo!()
+    fn op_pushptr(&mut self, tag: Tag, addr: u16) -> ExecResult {
+        let v = addr as u32 | u32::from(tag.raw_value());
+
+        self.push_stack(v)?;
+
+        Ok(Control::Next)
     }
 }
 
