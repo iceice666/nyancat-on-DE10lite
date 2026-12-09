@@ -45,7 +45,7 @@
 ## git
 
 - 只在使用者要求時才 commit。
-- 你只 commit 自己寫的東西：文件類檔案、測試、轉檔工具，和四個軟體裡的機械性改動。Verilog、testbench 和核心邏輯的 commit 由寫的人自己做，因為助教用 commit 紀錄看每個人的開發過程。
+- 你可以 commit 自己寫的東西：文件類檔案、測試、轉檔工具，和四個軟體裡的機械性改動。使用者要求時，也可以幫使用者 commit 自己做的改動，commit message 照實寫成使用者的改動，不要標成 AI 做的。Verilog、testbench 和核心邏輯的 commit 由寫的人自己做，因為助教用 commit 紀錄看每個人的開發過程。
 - 機械性改動自己一個 commit，不要和使用者的改動混在一起，commit message 寫明是 AI 做的機械性改動。
 - 開發過程要持續小量 commit，不要建議使用者把大量變更合成一次提交。
 
@@ -69,4 +69,4 @@
 
 ---
 
-本檔由 Claude 依 `docs/ai-policy.md` 產生（2026-12-05 初稿，同日依助教答覆改寫；2026-12-08 依 spec v9 更新「專案背景」；2026-12-09 依 `docs/ai-policy.md` 更新軟體和測試的規則，同日再更新機械性改動和記錄的規則）。
+本檔由 Claude 依 `docs/ai-policy.md` 產生（2026-12-05 初稿，同日依助教答覆改寫；2026-12-08 依 spec v9 更新「專案背景」；2026-12-09 依 `docs/ai-policy.md` 更新軟體和測試的規則，同日再更新機械性改動和記錄的規則，再依 `docs/ai-policy.md` 放寬 git 規則：可以幫使用者 commit 自己做的改動）。
