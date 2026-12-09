@@ -44,6 +44,10 @@ impl Machine {
         todo!()
     }
     pub(super) fn op_out(&mut self) -> ExecResult {
-        todo!()
+        let value = self.pop_stack()?;
+
+        println!("out {value:#010x}");
+
+        Ok(crate::machine::Control::Next)
     }
 }
