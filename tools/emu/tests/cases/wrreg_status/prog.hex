@@ -1,0 +1,12 @@
+// wrreg_status: wrreg status 只寫 bit 0（IE）。bit 1（in_trap）唯讀，寫入時忽略；其他位元是保留的，寫入忽略、讀為 0。
+// 第一次寫 0xffff：只有 IE 變成 1，in_trap 還是 0，所以 rdreg status 得 0x1。
+// 第二次寫 0xfffe：IE 變回 0，bit 1 和保留的位元一樣忽略，所以 rdreg status 得 0x0。
+// IE = 1 的期間只有幾條指令，照預設的拍數 vblank 每 84,000 條指令才來一次，不會進入中斷。
+// 每行：機器碼  // 位址  指令  說明
+1100ffff  // 00000000  pushraw 0xffff
+05900000  // 00000004  wrreg status         ; STATUS = 0x1
+04900000  // 00000008  rdreg status         ; push 0x1
+1100fffe  // 0000000c  pushraw 0xfffe
+05900000  // 00000010  wrreg status         ; STATUS = 0x0
+04900000  // 00000014  rdreg status         ; push 0x0
+01000000  // 00000018  halt

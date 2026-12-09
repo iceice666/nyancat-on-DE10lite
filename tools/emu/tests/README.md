@@ -48,6 +48,8 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 
 進入 trap 之後馬上停在那個進入點，最後的狀態就看得到 `CAUSE`、`EPC` 和 `status` 的 in_trap 位元，「停在哪個位址」也告訴你跳到了第幾號進入點（位址 ÷ 4）。程式從 `0x44` 開始。
 
+例外：`trap_wrreg_status_in_trap` 要在 trap 裡執行指令，所以第 1 號進入點（`0x04`）放 `jmp 0x004c`，跳到 `0x4c` 的 handler。
+
 ## 每個測試在測什麼
 
 | 測試 | 測什麼 | 答案的重點 |
@@ -57,11 +59,14 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `pushi_negative` | 負的立即值、`fxneg` | `pushi -1` 先 sign extend 再左移 3 位 → `0xfffffff8`；`fxneg` → `0x08`；最小的 S16 `-32768` → `0xfffc0000` |
 | `stack_ops` | `rot`、`swap`、`over` 的方向 | 1 2 3 → 2 3 1 → 2 1 3 → 2 1 3 1。stack 從底印到頂 |
 | `rdreg_sp` | `SP` 指下一個空格；`rdreg sp` push 執行前的 `SP` | push 一個值後 `SP` = `0x00010004`，`rdreg sp` push 的就是它 |
+| `wrreg_status` | `wrreg status` 只寫 IE；in_trap 唯讀，保留的位元寫入忽略 | 寫 `0xffff` 後讀回 `0x1`；再寫 `0xfffe` 後讀回 `0x0`。IE = 1 只有幾條指令，vblank 預設每 84,000 條才來一次，不會進中斷 |
 | `store_load_abs` | `store_abs`、`load_abs` | 寫到 `0x1000` 再讀回來是 `0x38`。`0x1000` 不在 `.hex` 裡，所以也測「寫過的字算有內容」，不會被「讀沒初始化的記憶體」擋下來 |
 | `countdown_out` | 迴圈、`fxeq`、`brnil`、`out` | 印出 `0x18`、`0x10`、`0x08`；不相等得 NIL，跳回去；相等得 T，往下執行到 `halt` |
 | `call_ret` | `call` 建 frame、`ldarg`、`ret` 拆 frame | 先把 `ENV` 設成 NIL，`call` 才不會存到沒設定過的 `ENV`。`ret` 之後 `FP` 回到 0、`SP` = `0x00010004`、stack 只剩結果 `0x30`（5 + 1） |
 | `trap_overflow` | `fxadd` 溢位；fault 是 precise | 用 raw 指令拼出最大的 FIXNUM `0x7ffffff8` 再加 1。`CAUSE` = 2、`EPC` = `fxadd` 自己的位址、停在 `0x08`；兩個運算元還在 stack 上 |
 | `trap_unimpl_reserved` | 規格檔沒定義的 opcode 觸發 UNIMPL | `0x2c` 是保留的 opcode。`CAUSE` = 9、`EPC` = 出錯的那條、停在 `0x24` |
+| `trap_wrreg_tvec` | `TVEC` 固定是 0，`wrreg tvec` 觸發 INVALID；fault 是 precise | `CAUSE` = 6、`EPC` = `wrreg` 自己的位址 `0x48`、停在 `0x18`；要寫的值 `0x100` 還在 stack 上，`tvec` 還是 0 |
+| `trap_wrreg_status_in_trap` | 在 trap 裡 `wrreg status` 不會清掉 in_trap | handler 寫 `0x0001`：IE 變 1、in_trap 保留 1，讀回 `0x3`。`CAUSE` = 1、`EPC` = `0x48`（`trap` 的下一條） |
 | `trap_bad_frame` | `FP` = 0 時 `ret` 觸發 BAD_FRAME | `CAUSE` = 8、停在 `0x20`；`ret` 沒有拿走 stack 頂端的值 |
 | `trap_instruction` | `trap` 指令的 `EPC` 是下一條 | `trap 5`：`EPC` = `0x48`（硬體 fault 的話會是 `0x44`）、停在 `0x14` |
 | `double_fault` | 在 trap 裡再出錯就停機 | UNIMPL 的進入點放 `ret`，`FP` = 0 再觸發 BAD_FRAME。`CAUSE` 是第二次的 8、`EPC` 保留第一次的 `0x44`；第一行是 `double fault at 0x00000024`，狀態碼 1 |
