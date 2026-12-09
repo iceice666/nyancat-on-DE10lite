@@ -68,11 +68,14 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `branch_nil_cond` | `brnil`、`brtrue` 只把 NIL 當成假，FIXNUM 0 是真；跳不跳都 pop 條件 | NIL 是 `(0 << 3) \| 0b110` = `0x06`。`brnil` 拿到 0 不跳、`brtrue` 拿到 0 跳、`brtrue` 拿到 NIL 不跳，停在 `0x1c`，stack 是空的。停在 `0x10`、`0x20`、`0x24` 各代表一種錯 |
 | `jmp_star` | `jmp_star` pop 一個 raw 位址，`PC` = 那個位址 | `pushraw 0x10` 再 `jmp_star`，跳過 `0x0c` 的 `halt`，停在 `0x10`；位址被 pop 掉，stack 只剩之前的 `0x08` |
 | `call_ret` | `call` 建 frame、`ldarg`、`ret` 拆 frame | 先把 `ENV` 設成 NIL，`call` 才不會存到沒設定過的 `ENV`。`ret` 之後 `FP` 回到 0、`SP` = `0x00010004`、stack 只剩結果 `0x30`（5 + 1） |
+| `call_two_args` | 兩個參數的順序：arg0 離 `FP` 最近 | caller 先 push arg1 再 push arg0。f(7, 2) = arg0 − arg1 = 5 → `0x28`；`ldarg` 讀反會得到 −5。`ret` 後 `SP` = `0x00010008` − 8，再 push 結果 |
+| `call_nested` | 函式裡再 `call`，`ret` 把 `FP` 接回上一層 | f(x) = g(x) + x、g(y) = y + 10，f(3) = 16 → `0x80`。g 的 frame 存的舊 `FP` 是 `0x00010004`；接不回去的話，f 第二次 `ldarg 0` 會讀錯 |
 | `trap_overflow` | `fxadd` 溢位；fault 是 precise | 用 raw 指令拼出最大的 FIXNUM `0x7ffffff8` 再加 1。`CAUSE` = 2、`EPC` = `fxadd` 自己的位址、停在 `0x08`；兩個運算元還在 stack 上 |
 | `trap_unimpl_reserved` | 規格檔沒定義的 opcode 觸發 UNIMPL | `0x2c` 是保留的 opcode。`CAUSE` = 9、`EPC` = 出錯的那條、停在 `0x24` |
 | `trap_wrreg_tvec` | `TVEC` 固定是 0，`wrreg tvec` 觸發 INVALID；fault 是 precise | `CAUSE` = 6、`EPC` = `wrreg` 自己的位址 `0x48`、停在 `0x18`；要寫的值 `0x100` 還在 stack 上，`tvec` 還是 0 |
 | `trap_wrreg_status_in_trap` | 在 trap 裡 `wrreg status` 不會清掉 in_trap | handler 寫 `0x0001`：IE 變 1、in_trap 保留 1，讀回 `0x3`。`CAUSE` = 1、`EPC` = `0x48`（`trap` 的下一條） |
 | `trap_bad_frame` | `FP` = 0 時 `ret` 觸發 BAD_FRAME | `CAUSE` = 8、停在 `0x20`；`ret` 沒有拿走 stack 頂端的值 |
+| `trap_ldarg_bounds` | `ldarg` 的格數 ≥ argc 觸發 BOUNDS；fault 是 precise | argc = 1 時 `ldarg 1`：`CAUSE` = 4、`EPC` = `0x58`、停在 `0x10`、`FP` = `0x00010004`。沒有 push，stack 印出 arg 0 和整個 frame header：`0x28 0 0x06 0x54 1` |
 | `trap_instruction` | `trap` 指令的 `EPC` 是下一條 | `trap 5`：`EPC` = `0x48`（硬體 fault 的話會是 `0x44`）、停在 `0x14` |
 | `double_fault` | 在 trap 裡再出錯就停機 | UNIMPL 的進入點放 `ret`，`FP` = 0 再觸發 BAD_FRAME。`CAUSE` 是第二次的 8、`EPC` 保留第一次的 `0x44`；第一行是 `double fault at 0x00000024`，狀態碼 1 |
 | `double_fault_trap` | 在 trap 裡執行 `trap` 指令也算 double fault | 第 1 號進入點放 `trap bounds`。`CAUSE` 是第二次的 4、`EPC` 保留第一次的 `0x48`（不是第二個 `trap` 的下一條 `0x08`）；第一行是 `double fault at 0x00000004`，狀態碼 1 |
@@ -94,6 +97,7 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `error_misaligned_gb` | `GB` 不是 4 的倍數 | `wrreg gb` 設成 2 時不停，用到它的 `ldglobal`（`0x08`）才停；`gb` 印 `0x00000002` |
 | `error_misaligned_pushptr` | `pushptr` 的位址不是 8 的倍數 | `pushptr cons 0x0004`，原因的值是指令裡的位址 4 |
 | `error_pushptr_tag` | `pushptr` 的 tag 不是 cons、object、closure | `pushptr code 0x0008`：位址有對齊，只會碰到 tag 的檢查。原因是 `bad pushptr tag 0x00000005`（tag 欄位），停在 `pushptr` 自己的位址 `0x04`，stack 只有之前的 `0x08` |
+| `error_ldarg_no_frame` | `FP` = 0（沒有 frame）時用到 frame | 沒 `call` 過就 `ldarg 0`。原因是 `no frame 0x00000000`（值是 `FP`），停在 `ldarg` 自己的位址 `0x04`，stack 只有之前的 `0x08`。這個檢查排在 BOUNDS 前面 |
 | `error_read_write_only_io` | 讀只能寫的 I/O 暫存器 | `load_abs 0xff08` 讀 `LEDR`（interfaces.md 的 I/O 表，位址是提案） |
 
 ### 參數或檔案有問題（狀態碼 64）

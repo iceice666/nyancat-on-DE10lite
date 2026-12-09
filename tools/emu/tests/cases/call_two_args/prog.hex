@@ -1,0 +1,15 @@
+// call_two_args: 兩個參數的順序。caller 由右至左 push：先 push arg1，最後 push arg0，所以 arg0 離 FP 最近（FP - 4）。
+// f(arg0 = 7, arg1 = 2) = arg0 - arg1 = 5 -> 0x28。ldarg 讀反的話會得到 2 - 7 = -5。
+// call 時 FP = 0x00010008（兩個 arg push 完的 SP），frame：舊 FP 0、ENV 0x06、返回位址 0x14、argc 2，SP = FP + 16。
+// ret 之後 FP 回到 0，SP = 0x00010008 - 4 * 2 = 0x00010000，再 push 結果 -> SP = 0x00010004。
+// 每行：機器碼  // 位址  指令  說明
+12000000  // 00000000  pushnil
+05400000  // 00000004  wrreg env            ; ENV = NIL，call 才不會讀到沒設定過的 ENV
+10000002  // 00000008  pushi 2              ; arg 1
+10000007  // 0000000c  pushi 7              ; arg 0
+44020018  // 00000010  call 0x0018, 2
+01000000  // 00000014  halt
+71000000  // 00000018  ldarg 0              ; f: 7，位址 FP - 4
+71010000  // 0000001c  ldarg 1              ; 2，位址 FP - 8
+81000000  // 00000020  fxsub                ; 7 - 2 = 5
+46000000  // 00000024  ret
