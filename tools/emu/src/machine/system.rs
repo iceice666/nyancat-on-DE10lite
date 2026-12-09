@@ -7,7 +7,13 @@ impl Machine {
         self.trap(cause, true)
     }
     pub(super) fn op_iret(&mut self) -> ExecResult {
-        todo!()
+        let pc = self.reg.read(Sysreg::Epc)?;
+        let status = self.reg.read(Sysreg::Status)?;
+
+        let new_status = status & 0b01u32;
+        self.pc = pc;
+        self.reg.write(Sysreg::Status, new_status);
+        Ok(super::Control::Jumped)
     }
     pub(super) fn op_rdreg(&mut self, reg: Sysreg) -> ExecResult {
         let value = self.reg.read(reg)?;
