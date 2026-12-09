@@ -1,0 +1,20 @@
+// frame_locals: enter 配置 local 並設成 NIL，ldlocal、stlocal 讀寫 FP + 16 + 4n。
+// call 之後 FP = 0x00010004，frame：舊 FP 0、ENV 0x06、返回位址 0x10、argc 1，SP = FP + 16 = 0x00010014。
+// enter 2：local 0（0x00010014）、local 1（0x00010018）都是 NIL，SP = 0x0001001c。enter 是函式的第一條，所以 SP 本來就在 FP + 16。
+// 停在函式裡面（0x34），這樣 stack 會印出整個 frame：arg 0、header、兩個 local、之後 push 的值。
+// stack 由下往上：0x20（arg 0 = 4）、0、0x06、0x10、1、0x48（local 0 = 9）、0x20（local 1 = arg 0）、0x06、0x06、0x48。
+// 每行：機器碼  // 位址  指令  說明
+12000000  // 00000000  pushnil
+05400000  // 00000004  wrreg env            ; ENV = NIL，call 才不會讀到沒設定過的 ENV
+10000004  // 00000008  pushi 4              ; arg 0 = 0x20
+44010014  // 0000000c  call 0x0014, 1
+01000000  // 00000010  halt                 ; 不會執行到
+70020000  // 00000014  enter 2              ; local 0、local 1 = NIL，SP = 0x0001001c
+73000000  // 00000018  ldlocal 0            ; push NIL：enter 有設 local 0
+73010000  // 0000001c  ldlocal 1            ; push NIL：enter 有設 local 1。這兩格放在 local 上面，不會蓋掉 local
+10000009  // 00000020  pushi 9
+74000000  // 00000024  stlocal 0            ; local 0 = 0x48，pop 掉 9
+71000000  // 00000028  ldarg 0              ; push 0x20
+74010000  // 0000002c  stlocal 1            ; local 1 = 0x20，pop 掉
+73000000  // 00000030  ldlocal 0            ; push 0x48：讀的是 local 0，不是 local 1（0x20）
+01000000  // 00000034  halt

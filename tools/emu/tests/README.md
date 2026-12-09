@@ -70,6 +70,8 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `call_ret` | `call` 建 frame、`ldarg`、`ret` 拆 frame | 先把 `ENV` 設成 NIL，`call` 才不會存到沒設定過的 `ENV`。`ret` 之後 `FP` 回到 0、`SP` = `0x00010004`、stack 只剩結果 `0x30`（5 + 1） |
 | `call_two_args` | 兩個參數的順序：arg0 離 `FP` 最近 | caller 先 push arg1 再 push arg0。f(7, 2) = arg0 − arg1 = 5 → `0x28`；`ldarg` 讀反會得到 −5。`ret` 後 `SP` = `0x00010008` − 8，再 push 結果 |
 | `call_nested` | 函式裡再 `call`，`ret` 把 `FP` 接回上一層 | f(x) = g(x) + x、g(y) = y + 10，f(3) = 16 → `0x80`。g 的 frame 存的舊 `FP` 是 `0x00010004`；接不回去的話，f 第二次 `ldarg 0` 會讀錯 |
+| `frame_locals` | `enter` 把 local 設成 NIL、`ldlocal`／`stlocal` 讀寫 `FP + 16 + 4n`、`stlocal` 會 pop | 停在函式裡面（`0x34`），stack 印出整個 frame：arg 0、header、兩個 local（`0x48`、`0x20`），上面是之後 push 的 `0x06 0x06 0x48`。`enter` 沒設 NIL 會讀到沒初始化的字（狀態碼 2）；local 位址算錯，最後的 `ldlocal 0` 會讀到 `0x20` |
+| `call_enter_ret` | `ret` 把 local 和暫存的值一起丟掉 | `enter 3` 之後 `SP` = `0x00010024`，但 `ret` 照 `FP - 4 × argc` 退到 `0x00010004`。f(4) = local 2 + 4 = 9 → `0x48`；參數下面的 `0x08` 還在，stack 是 `0x08 0x48` |
 | `trap_overflow` | `fxadd` 溢位；fault 是 precise | 用 raw 指令拼出最大的 FIXNUM `0x7ffffff8` 再加 1。`CAUSE` = 2、`EPC` = `fxadd` 自己的位址、停在 `0x08`；兩個運算元還在 stack 上 |
 | `trap_unimpl_reserved` | 規格檔沒定義的 opcode 觸發 UNIMPL | `0x2c` 是保留的 opcode。`CAUSE` = 9、`EPC` = 出錯的那條、停在 `0x24` |
 | `trap_wrreg_tvec` | `TVEC` 固定是 0，`wrreg tvec` 觸發 INVALID；fault 是 precise | `CAUSE` = 6、`EPC` = `wrreg` 自己的位址 `0x48`、停在 `0x18`；要寫的值 `0x100` 還在 stack 上，`tvec` 還是 0 |
@@ -98,6 +100,7 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `error_misaligned_pushptr` | `pushptr` 的位址不是 8 的倍數 | `pushptr cons 0x0004`，原因的值是指令裡的位址 4 |
 | `error_pushptr_tag` | `pushptr` 的 tag 不是 cons、object、closure | `pushptr code 0x0008`：位址有對齊，只會碰到 tag 的檢查。原因是 `bad pushptr tag 0x00000005`（tag 欄位），停在 `pushptr` 自己的位址 `0x04`，stack 只有之前的 `0x08` |
 | `error_ldarg_no_frame` | `FP` = 0（沒有 frame）時用到 frame | 沒 `call` 過就 `ldarg 0`。原因是 `no frame 0x00000000`（值是 `FP`），停在 `ldarg` 自己的位址 `0x04`，stack 只有之前的 `0x08`。這個檢查排在 BOUNDS 前面 |
+| `error_ldlocal_no_frame` | `FP` = 0 時 `ldlocal` | 和 `error_ldarg_no_frame` 一樣：原因是 `no frame 0x00000000`，停在 `0x04`，stack 只有之前的 `0x08` |
 | `error_read_write_only_io` | 讀只能寫的 I/O 暫存器 | `load_abs 0xff08` 讀 `LEDR`（interfaces.md 的 I/O 表，位址是提案） |
 
 ### 參數或檔案有問題（狀態碼 64）
