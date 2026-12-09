@@ -61,6 +61,8 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `rdreg_sp` | `SP` 指下一個空格；`rdreg sp` push 執行前的 `SP` | push 一個值後 `SP` = `0x00010004`，`rdreg sp` push 的就是它 |
 | `wrreg_status` | `wrreg status` 只寫 IE；in_trap 唯讀，保留的位元寫入忽略 | 寫 `0xffff` 後讀回 `0x1`；再寫 `0xfffe` 後讀回 `0x0`。IE = 1 只有幾條指令，vblank 預設每 84,000 條才來一次，不會進中斷 |
 | `store_load_abs` | `store_abs`、`load_abs` | 寫到 `0x1000` 再讀回來是 `0x38`。`0x1000` 不在 `.hex` 裡，所以也測「寫過的字算有內容」，不會被「讀沒初始化的記憶體」擋下來 |
+| `trap_load_abs_misaligned` | `load_abs` 的位址不是 4 的倍數觸發 ALIGNMENT（規格檔定義的 trap，不是狀態碼 2）；fault 是 precise | `load_abs 0x0002`：讀的範圍在 `.hex` 裡，避開「讀沒初始化的記憶體」。`CAUSE` = 7、`EPC` = `0x48`、停在 `0x1c`；沒有 push，stack 只有之前的 `0x08` |
+| `trap_store_abs_misaligned` | `store_abs` 的位址不是 4 的倍數觸發 ALIGNMENT；fault 是 precise | `store_abs 0x1001`：`CAUSE` = 7、`EPC` = `0x48`、停在 `0x1c`；沒有 pop，`0x38` 還在 stack 上 |
 | `countdown_out` | 迴圈、`fxeq`、`brnil`、`out` | 印出 `0x18`、`0x10`、`0x08`；不相等得 NIL，跳回去；相等得 T，往下執行到 `halt` |
 | `call_ret` | `call` 建 frame、`ldarg`、`ret` 拆 frame | 先把 `ENV` 設成 NIL，`call` 才不會存到沒設定過的 `ENV`。`ret` 之後 `FP` 回到 0、`SP` = `0x00010004`、stack 只剩結果 `0x30`（5 + 1） |
 | `trap_overflow` | `fxadd` 溢位；fault 是 precise | 用 raw 指令拼出最大的 FIXNUM `0x7ffffff8` 再加 1。`CAUSE` = 2、`EPC` = `fxadd` 自己的位址、停在 `0x08`；兩個運算元還在 stack 上 |
