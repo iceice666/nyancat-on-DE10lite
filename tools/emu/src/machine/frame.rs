@@ -6,8 +6,20 @@ use super::{ExecResult, Machine};
 
 // ===== frames / env / closures / globals =====
 impl Machine {
-    pub(super) fn op_enter(&mut self, _n: u8) -> ExecResult {
-        todo!()
+    pub(super) fn op_enter(&mut self, n: u8) -> ExecResult {
+        let fp = self.reg.read(Sysreg::Fp)?;
+        if fp == 0 {
+            return Err(emu::error::EmuError::NoFrame { fp });
+        }
+        for i in 0..n as u32 {
+            let addr = i * 4 + 16 + fp;
+            self.write_u32(addr, 0b110)?;
+        }
+
+        let sp = fp + 16 + 4 * n as u32;
+        self.reg.write(Sysreg::Sp, sp);
+
+        Ok(Control::Next)
     }
     pub(super) fn op_ldarg(&mut self, n: u8) -> ExecResult {
         let n = n as u32;
@@ -30,11 +42,30 @@ impl Machine {
     pub(super) fn op_starg(&mut self, _n: u8) -> ExecResult {
         todo!()
     }
-    pub(super) fn op_ldlocal(&mut self, _n: u8) -> ExecResult {
-        todo!()
+    pub(super) fn op_ldlocal(&mut self, n: u8) -> ExecResult {
+        let fp = self.reg.read(isa::Sysreg::Fp)?;
+        if fp == 0 {
+            return Err(emu::error::EmuError::NoFrame { fp });
+        }
+
+        let addr = n as u32 * 4 + 16 + fp;
+        let value = self.read_u32(addr)?;
+
+        self.push_stack(value)?;
+
+        Ok(Control::Next)
     }
-    pub(super) fn op_stlocal(&mut self, _n: u8) -> ExecResult {
-        todo!()
+    pub(super) fn op_stlocal(&mut self, n: u8) -> ExecResult {
+        let fp = self.reg.read(isa::Sysreg::Fp)?;
+        if fp == 0 {
+            return Err(emu::error::EmuError::NoFrame { fp });
+        }
+        let value = self.stack_nth(1)?;
+        let addr = n as u32 * 4 + 16 + fp;
+        let _ = self.pop_stack()?;
+        self.write_u32(addr, value)?;
+
+        Ok(Control::Next)
     }
     pub(super) fn op_ldenv(&mut self, _n: u8) -> ExecResult {
         todo!()
