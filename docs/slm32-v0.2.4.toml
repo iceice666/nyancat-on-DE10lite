@@ -73,6 +73,7 @@ version = "0.2.4"
 #     closureenv / closurecode / argref 補上 TYPE_ERROR；objset 補上 BOUNDS。
 #   - ldenv / stenv / makeclosure：硬體只檢查 tag，不檢查 otype。
 #   - rult / rslt 和 req 一樣返回 tagged T / NIL；
+#     fxlt / fxle / fxgt / fxge 和 fxeq 一樣返回 T / NIL；
 #     rshr / rsar 和 rshl 一樣，shift 取低 5 bits。
 #   - Raw memory：位元組順序為 little-endian。
 #   以上修改由 Claude 依 2026-12-09 與 Brian Duan 的討論起草，是提案，
@@ -846,6 +847,7 @@ name     = "fxlt"
 pattern  = "10001011 00000000 00000000 00000000"
 # ALU_MODE = SLT
 # FIXNUM encoding 保持 signed ordering，可直接比較 tagged word。
+# 返回 T / NIL。（v0.2.4 補上）
 
 
 [[instructions]]
@@ -896,18 +898,21 @@ pattern  = "10001111 00000000 00000000 00000000"
 name     = "fxle"
 pattern  = "10010000 00000000 00000000 00000000"
 # ALU_MODE = LE
+# 返回 T / NIL。（v0.2.4 補上）
 
 
 [[instructions]]
 name     = "fxgt"
 pattern  = "10010001 00000000 00000000 00000000"
 # ALU_MODE = GT
+# 返回 T / NIL。（v0.2.4 補上）
 
 
 [[instructions]]
 name     = "fxge"
 pattern  = "10010010 00000000 00000000 00000000"
 # ALU_MODE = GE
+# 返回 T / NIL。（v0.2.4 補上）
 
 
 # ================================================================
