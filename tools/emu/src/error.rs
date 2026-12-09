@@ -1,6 +1,6 @@
 use core::fmt;
 
-use isa::Sysreg;
+use isa::{Sysreg, Tag};
 
 /// Errors from the checks that are stricter than the hardware.
 /// The messages follow the reason table in docs/emulator.md
@@ -34,6 +34,9 @@ pub enum EmuError {
     ReadUninitializedSysReg { reg: Sysreg },
     #[error("misaligned {what} {value:#010x}")]
     MisalignedRegisterValue { what: Misaligned, value: u32 },
+    /// `pushptr`: the tag is not cons, object or closure. The value is the tag field.
+    #[error("bad pushptr tag {:#010x}", u32::from(.tag.raw_value()))]
+    BadPushptrTag { tag: Tag },
     #[error("Invalid instruction {0}")]
     InstructionDecode(#[from] isa::DecodeError),
 }
