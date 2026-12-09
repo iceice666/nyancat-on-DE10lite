@@ -45,7 +45,7 @@ impl SysRegState {
             S::Epc if self.epc.is_some() => self.epc.unwrap(),
             S::Cause if self.cause.is_some() => self.cause.unwrap(),
             S::Gb if self.gb.is_some() => self.gb.unwrap(),
-            _ => return Err(EmuError::ReadUninitializedSysReg),
+            _ => return Err(EmuError::ReadUninitializedSysReg { reg: field }),
         };
         Ok(result)
     }

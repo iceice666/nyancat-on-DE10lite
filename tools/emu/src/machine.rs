@@ -20,6 +20,8 @@ pub(crate) enum Control {
     Jumped,
     /// 停機，結束主迴圈
     Halt,
+    /// 巢狀錯誤，結束主迴圈
+    DoubleFault,
 }
 
 type ExecResult = Result<Control, EmuError>;
@@ -85,7 +87,7 @@ impl Machine {
 
             println!("double fault at {:#010x}", self.pc);
             self.print_register()?;
-            return Ok(Control::Halt);
+            return Ok(Control::DoubleFault);
         }
 
         self.reg.write(Sysreg::Cause, cause.raw_value().into());
