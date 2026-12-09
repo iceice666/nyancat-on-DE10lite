@@ -72,6 +72,8 @@ version = "0.2.4"
 #   - rplaca / rplacd / objref / objset / objlen / objtype /
 #     closureenv / closurecode / argref 補上 TYPE_ERROR；objset 補上 BOUNDS。
 #   - ldenv / stenv / makeclosure：硬體只檢查 tag，不檢查 otype。
+#   - rult / rslt 和 req 一樣返回 tagged T / NIL；
+#     rshr / rsar 和 rshl 一樣，shift 取低 5 bits。
 #   - Raw memory：位元組順序為 little-endian。
 #   以上修改由 Claude 依 2026-12-09 與 Brian Duan 的討論起草，是提案，
 #   尚未經全組同意。
@@ -774,6 +776,7 @@ name     = "rshr"
 pattern  = "00100111 00000000 00000000 00000000"
 # ALU_MODE = SHR
 # Logical right shift。
+# shift 取低 5 bits。（v0.2.4 補上）
 
 
 [[instructions]]
@@ -781,6 +784,7 @@ name     = "rsar"
 pattern  = "00101000 00000000 00000000 00000000"
 # ALU_MODE = SAR
 # Arithmetic right shift。
+# shift 取低 5 bits。（v0.2.4 補上）
 
 
 [[instructions]]
@@ -794,14 +798,14 @@ pattern  = "00101001 00000000 00000000 00000000"
 name     = "rult"
 pattern  = "00101010 00000000 00000000 00000000"
 # ALU_MODE = ULT
-# Raw unsigned a < b。
+# Raw unsigned a < b。返回 tagged T / NIL。（v0.2.4 補上）
 
 
 [[instructions]]
 name     = "rslt"
 pattern  = "00101011 00000000 00000000 00000000"
 # ALU_MODE = SLT
-# Raw signed a < b。
+# Raw signed a < b。返回 tagged T / NIL。（v0.2.4 補上）
 
 
 # 00101100..00111111 reserved.
