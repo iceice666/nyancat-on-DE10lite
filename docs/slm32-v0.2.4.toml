@@ -70,7 +70,7 @@ version = "0.2.4"
 #     iret 不檢查 in_trap；無法辨識的 opcode 觸發 UNIMPL；
 #     reserved 的 sysreg 編號觸發 INVALID；標為 0 的 bits 硬體不檢查。
 #   - rplaca / rplacd / objref / objset / objlen / objtype /
-#     closureenv / closurecode 補上 TYPE_ERROR；objset 補上 BOUNDS。
+#     closureenv / closurecode / argref 補上 TYPE_ERROR；objset 補上 BOUNDS。
 #   - ldenv / stenv / makeclosure：硬體只檢查 tag，不檢查 otype。
 #   - Raw memory：位元組順序為 little-endian。
 #   以上修改由 Claude 依 2026-12-09 與 Brian Duan 的討論起草，是提案，
@@ -1478,6 +1478,7 @@ name     = "argref"
 pattern  = "01111110 00000000 00000000 00000000"
 # ... index -- ... value
 # 動態讀取 argument[index]，index 為 FIXNUM。
+# 非 FIXNUM -> TYPE_ERROR。（v0.2.4 補上）
 # 越界 -> BOUNDS。
 
 
