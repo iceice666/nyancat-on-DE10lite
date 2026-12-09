@@ -52,6 +52,25 @@ pub enum Sysreg {
     Status = 0b1001,
 }
 
+// The names are the keys of [fields.sysreg] in docs/slm32-v0.2.4.toml.
+impl fmt::Display for Sysreg {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = match self {
+            Self::Sp => "sp",
+            Self::Fp => "fp",
+            Self::Hp => "hp",
+            Self::Hl => "hl",
+            Self::Env => "env",
+            Self::Tvec => "tvec",
+            Self::Epc => "epc",
+            Self::Cause => "cause",
+            Self::Gb => "gb",
+            Self::Status => "status",
+        };
+        f.write_str(name)
+    }
+}
+
 #[bitenum(u8, exhaustive = false)]
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub enum Cause {
