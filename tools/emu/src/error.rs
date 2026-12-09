@@ -37,6 +37,10 @@ pub enum EmuError {
     /// `pushptr`: the tag is not cons, object or closure. The value is the tag field.
     #[error("bad pushptr tag {:#010x}", u32::from(.tag.raw_value()))]
     BadPushptrTag { tag: Tag },
+    /// An instruction that uses the current frame (`ldarg`, `ldlocal`, `argc`, ...)
+    /// runs while `FP` is 0. The value is `FP`.
+    #[error("no frame {fp:#010x}")]
+    NoFrame { fp: u32 },
     #[error("Invalid instruction {0}")]
     InstructionDecode(#[from] isa::DecodeError),
 }
