@@ -74,6 +74,9 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `call_enter_ret` | `ret` 把 local 和暫存的值一起丟掉 | `enter 3` 之後 `SP` = `0x00010024`，但 `ret` 照 `FP - 4 × argc` 退到 `0x00010004`。f(4) = local 2 + 4 = 9 → `0x48`；參數下面的 `0x08` 還在，stack 是 `0x08 0x48` |
 | `frame_args` | `starg` 寫參數並 pop、`argc` push FIXNUM、`argref` 用 FIXNUM index 讀參數 | 停在函式裡面（`0x3c`），stack 印出整個 frame：`starg` 改過的 arg 1 `0x18`、arg 0 `0x28`、header，上面是 `argc` 的 `0x10`（不是 raw 的 2）、`argref 1` 的 `0x18`、`argref 0` 的 `0x28`。`argref` 沒把 index 右移 3 位的話，index 1 會變成 8 → BOUNDS |
 | `global_ld_st` | `stglobal` 寫、`ldglobal` 讀 `GB + 4n`，`stglobal` 會 pop | `GB` = `0x200`，global 0、1、`0x100` 寫進 `0x18`、`0x28`、`0x38` 再倒過來讀，stack 是 `0x28 0x18 0x38`。`%a` 被截成 8 位元的話 `0x100` 變成 0，`ldglobal 0` 會讀到 `0x38` |
+| `raw_alu_arith` | `radd`、`rsub`、`rand`、`ror`、`rxor`、`rnot`；運算元順序是 `a b -- (a OP b)`；raw 加減 wrap around、不會 OVERFLOW | 每個運算各自 push 運算元，結果都留在 stack：`7 0xffffffff 1 0x30 0xfc 0xcc 0xffffff0f`。`rsub` 順序反了第一格會是 `0xfffffff9` |
+| `raw_alu_shift` | `rshl`、`rshr`、`rsar`；位移量取低 5 bits（`rshr`、`rsar` 在規格檔 v0.2.4 補上） | `1 << 31` = `0x80000000`、`1 << 33` = 2、`rshr 4` 補 0 得 `0x08000000`、`rsar 4` 補符號位元得 `0xf8000000`；位移 36 和 4 結果一樣 |
+| `raw_alu_compare` | `req`、`rult`、`rslt` 返回 T（`0x0e`）/ NIL（`0x06`）（`rult`、`rslt` 在規格檔 v0.2.4 補上） | `0xffffffff` 和 1：unsigned 比是 NIL、signed 比是 T；`1 < 2` 是 T、`2 < 1` 是 NIL，順序反了會對調 |
 | `trap_overflow` | `fxadd` 溢位；fault 是 precise | 用 raw 指令拼出最大的 FIXNUM `0x7ffffff8` 再加 1。`CAUSE` = 2、`EPC` = `fxadd` 自己的位址、停在 `0x08`；兩個運算元還在 stack 上 |
 | `trap_unimpl_reserved` | 規格檔沒定義的 opcode 觸發 UNIMPL | `0x2c` 是保留的 opcode。`CAUSE` = 9、`EPC` = 出錯的那條、停在 `0x24` |
 | `trap_wrreg_tvec` | `TVEC` 固定是 0，`wrreg tvec` 觸發 INVALID；fault 是 precise | `CAUSE` = 6、`EPC` = `wrreg` 自己的位址 `0x48`、停在 `0x18`；要寫的值 `0x100` 還在 stack 上，`tvec` 還是 0 |
