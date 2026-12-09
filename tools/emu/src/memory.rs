@@ -2,15 +2,16 @@ use crate::error::Error;
 
 pub const N: usize = 96 * 1024 / size_of::<u8>();
 
-pub struct Mem(Box<[u8; N]>);
+pub struct Mem(Box<[Option<u8>; N]>);
 impl Mem {
     pub fn new() -> Self {
-        Mem(vec![114; N].into_boxed_slice().try_into().unwrap())
+        Mem(vec![None; N].into_boxed_slice().try_into().unwrap())
     }
 
     pub fn read(&self, addr: u32) -> Result<u8, Error> {
         match (*self.0).get(addr as usize) {
-            Some(&v) => Ok(v),
+            Some(&Some(v)) => Ok(v),
+            Some(&None) => Err(Error::ReadUninitializedMemory { addr }),
             None => Err(Error::AddrOutOfBound { addr }),
         }
     }
@@ -18,7 +19,7 @@ impl Mem {
     pub fn write(&mut self, addr: u32, value: u8) -> Result<(), Error> {
         match (*self.0).get_mut(addr as usize) {
             Some(v) => {
-                *v = value;
+                *v = Some(value);
                 Ok(())
             }
             None => Err(Error::AddrOutOfBound { addr }),
@@ -29,7 +30,8 @@ impl Mem {
         if addr as usize >= N || addr as usize + bytes.len() > N {
             Err(Error::AddrOutOfBound { addr })
         } else {
-            (*self.0)[addr as usize..addr as usize + bytes.len()].copy_from_slice(bytes);
+            let bytes: Vec<Option<u8>> = bytes.iter().map(|&i| Some(i)).collect();
+            (*self.0)[addr as usize..addr as usize + bytes.len()].copy_from_slice(bytes.as_slice());
             Ok(())
         }
     }

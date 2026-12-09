@@ -39,6 +39,26 @@ impl Machine {
         ]))
     }
 
+    fn write_u32(&mut self, addr: u32, value: u32) -> Result<(), Error> {
+        self.mem.load(addr, &value.to_le_bytes())
+    }
+
+    fn push_stack(&mut self, value: u32) -> Result<(), Error> {
+        let sp = self.reg.read(Sysreg::Sp)?;
+        self.write_u32(sp, value)?;
+        self.reg.write(Sysreg::Sp, sp + 4);
+
+        Ok(())
+    }
+
+    fn pop_stack(&mut self) -> Result<u32, Error> {
+        let sp = self.reg.read(Sysreg::Sp)?;
+        let result = self.read_u32(sp - 4)?;
+        self.reg.write(Sysreg::Sp, sp - 4);
+
+        Ok(result)
+    }
+
     fn execute(&mut self, inst: I) -> ExecResult {
         match inst {
             I::Nop => self.op_nop(),
@@ -185,7 +205,7 @@ impl Machine {
         let mut sp_bottom = 0x0001_0000;
         let sp_top = self.reg.read(S::Sp).unwrap();
         if sp_bottom == sp_top {
-            println!(" (empty)");
+            print!(" (empty)");
         } else {
             while sp_bottom < sp_top {
                 let value = self.read_u32(sp_bottom)?;
@@ -193,6 +213,7 @@ impl Machine {
                 sp_bottom += 4;
             }
         }
+        println!();
 
         Ok(Control::Halt)
     }
@@ -222,8 +243,12 @@ impl Machine {
 
 // ===== stack =====
 impl Machine {
-    fn op_pushi(&mut self, _v: i16) -> ExecResult {
-        todo!()
+    fn op_pushi(&mut self, v: i16) -> ExecResult {
+        let v = (v as u32) << 3;
+
+        self.push_stack(v)?;
+
+        Ok(Control::Next)
     }
     fn op_pushraw(&mut self, _v: u16) -> ExecResult {
         todo!()
@@ -300,10 +325,34 @@ impl Machine {
 // ===== fixnum arithmetic =====
 impl Machine {
     fn op_fxadd(&mut self) -> ExecResult {
-        todo!()
+        let b = self.pop_stack()?;
+        let a = self.pop_stack()?;
+        let r = a.wrapping_add(b);
+
+        let overflow = ((a ^ r) & (b ^ r)) >> 31 == 1;
+
+        if overflow {
+            todo!()
+        } else {
+            self.push_stack(r)?;
+        }
+
+        Ok(Control::Next)
     }
     fn op_fxsub(&mut self) -> ExecResult {
-        todo!()
+        let b = self.pop_stack()?;
+        let a = self.pop_stack()?;
+        let r = a.wrapping_sub(b);
+
+        let overflow = ((a ^ b) & (a ^ r)) >> 31 == 1;
+
+        if overflow {
+            todo!()
+        } else {
+            self.push_stack(r)?;
+        }
+
+        Ok(Control::Next)
     }
     fn op_fxeq(&mut self) -> ExecResult {
         todo!()
