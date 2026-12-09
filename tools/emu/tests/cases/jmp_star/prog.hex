@@ -1,0 +1,8 @@
+// jmp_star: pop stack 頂端的 raw 位址，PC = 那個位址（規格檔 v0.2.4：... raw_address -- ...）。
+// pushraw 0x10 再 jmp_star：跳過 0x0c 的 halt，停在 0x10。位址被 pop 掉，stack 只剩之前的 0x08。
+// 每行：機器碼  // 位址  指令  說明
+10000001  // 00000000  pushi 1              ; 0x08
+11000010  // 00000004  pushraw 0x0010
+41000000  // 00000008  jmp_star             ; PC = 0x10
+01000000  // 0000000c  halt                 ; 不會執行到
+01000000  // 00000010  halt
