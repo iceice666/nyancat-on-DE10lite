@@ -72,12 +72,16 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `call_nested` | 函式裡再 `call`，`ret` 把 `FP` 接回上一層 | f(x) = g(x) + x、g(y) = y + 10，f(3) = 16 → `0x80`。g 的 frame 存的舊 `FP` 是 `0x00010004`；接不回去的話，f 第二次 `ldarg 0` 會讀錯 |
 | `frame_locals` | `enter` 把 local 設成 NIL、`ldlocal`／`stlocal` 讀寫 `FP + 16 + 4n`、`stlocal` 會 pop | 停在函式裡面（`0x34`），stack 印出整個 frame：arg 0、header、兩個 local（`0x48`、`0x20`），上面是之後 push 的 `0x06 0x06 0x48`。`enter` 沒設 NIL 會讀到沒初始化的字（狀態碼 2）；local 位址算錯，最後的 `ldlocal 0` 會讀到 `0x20` |
 | `call_enter_ret` | `ret` 把 local 和暫存的值一起丟掉 | `enter 3` 之後 `SP` = `0x00010024`，但 `ret` 照 `FP - 4 × argc` 退到 `0x00010004`。f(4) = local 2 + 4 = 9 → `0x48`；參數下面的 `0x08` 還在，stack 是 `0x08 0x48` |
+| `frame_args` | `starg` 寫參數並 pop、`argc` push FIXNUM、`argref` 用 FIXNUM index 讀參數 | 停在函式裡面（`0x3c`），stack 印出整個 frame：`starg` 改過的 arg 1 `0x18`、arg 0 `0x28`、header，上面是 `argc` 的 `0x10`（不是 raw 的 2）、`argref 1` 的 `0x18`、`argref 0` 的 `0x28`。`argref` 沒把 index 右移 3 位的話，index 1 會變成 8 → BOUNDS |
 | `trap_overflow` | `fxadd` 溢位；fault 是 precise | 用 raw 指令拼出最大的 FIXNUM `0x7ffffff8` 再加 1。`CAUSE` = 2、`EPC` = `fxadd` 自己的位址、停在 `0x08`；兩個運算元還在 stack 上 |
 | `trap_unimpl_reserved` | 規格檔沒定義的 opcode 觸發 UNIMPL | `0x2c` 是保留的 opcode。`CAUSE` = 9、`EPC` = 出錯的那條、停在 `0x24` |
 | `trap_wrreg_tvec` | `TVEC` 固定是 0，`wrreg tvec` 觸發 INVALID；fault 是 precise | `CAUSE` = 6、`EPC` = `wrreg` 自己的位址 `0x48`、停在 `0x18`；要寫的值 `0x100` 還在 stack 上，`tvec` 還是 0 |
 | `trap_wrreg_status_in_trap` | 在 trap 裡 `wrreg status` 不會清掉 in_trap | handler 寫 `0x0001`：IE 變 1、in_trap 保留 1，讀回 `0x3`。`CAUSE` = 1、`EPC` = `0x48`（`trap` 的下一條） |
 | `trap_bad_frame` | `FP` = 0 時 `ret` 觸發 BAD_FRAME | `CAUSE` = 8、停在 `0x20`；`ret` 沒有拿走 stack 頂端的值 |
 | `trap_ldarg_bounds` | `ldarg` 的格數 ≥ argc 觸發 BOUNDS；fault 是 precise | argc = 1 時 `ldarg 1`：`CAUSE` = 4、`EPC` = `0x58`、停在 `0x10`、`FP` = `0x00010004`。沒有 push，stack 印出 arg 0 和整個 frame header：`0x28 0 0x06 0x54 1` |
+| `trap_starg_bounds` | `starg` 的格數 ≥ argc 觸發 BOUNDS；fault 是 precise | argc = 1 時 `starg 1`：`CAUSE` = 4、`EPC` = `0x5c`、停在 `0x10`。沒有 pop，要寫的值 `0x48` 還在 stack 頂端 |
+| `trap_argref_bounds` | `argref` 的 index ≥ argc 觸發 BOUNDS | argc = 2、index 2（剛好等於 argc）：`CAUSE` = 4、`EPC` = `0x60`、停在 `0x10`。index `0x10` 還在 stack 頂端 |
+| `trap_argref_type` | `argref` 的 index 不是 FIXNUM 觸發 TYPE_ERROR（規格檔 v0.2.4 補上） | index 是 NIL：`CAUSE` = 1、`EPC` = `0x5c`、停在 `0x04`。沒檢查 tag 的話 `0x06 >> 3` = 0，會讀到 arg 0 而不 trap |
 | `trap_instruction` | `trap` 指令的 `EPC` 是下一條 | `trap 5`：`EPC` = `0x48`（硬體 fault 的話會是 `0x44`）、停在 `0x14` |
 | `double_fault` | 在 trap 裡再出錯就停機 | UNIMPL 的進入點放 `ret`，`FP` = 0 再觸發 BAD_FRAME。`CAUSE` 是第二次的 8、`EPC` 保留第一次的 `0x44`；第一行是 `double fault at 0x00000024`，狀態碼 1 |
 | `double_fault_trap` | 在 trap 裡執行 `trap` 指令也算 double fault | 第 1 號進入點放 `trap bounds`。`CAUSE` 是第二次的 4、`EPC` 保留第一次的 `0x48`（不是第二個 `trap` 的下一條 `0x08`）；第一行是 `double fault at 0x00000004`，狀態碼 1 |

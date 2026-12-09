@@ -1,0 +1,22 @@
+// frame_args: starg 寫參數、argc push FIXNUM 的 argc、argref 用 FIXNUM index 讀參數。
+// call 時 FP = 0x00010008，frame：舊 FP 0、ENV 0x06、返回位址 0x14、argc 2，SP = 0x00010018。
+// 停在函式裡面（0x3c），stack 印出整個 frame。由下往上：arg 1 0x18、arg 0 0x28、header 0 0x06 0x14 2，
+// 上面是 argc 的 0x10、argref 1 的 0x18、argref 0 的 0x28。
+// argc push 成 raw 的 2 會印 0x00000002；argref 沒把 index 右移 3 位，index 1（0x08）會變成 8 -> BOUNDS。
+// 每行：機器碼  // 位址  指令  說明
+12000000  // 00000000  pushnil
+05400000  // 00000004  wrreg env            ; ENV = NIL，call 才不會讀到沒設定過的 ENV
+10000002  // 00000008  pushi 2              ; arg 1（0x00010000）
+10000007  // 0000000c  pushi 7              ; arg 0（0x00010004）
+44020018  // 00000010  call 0x0018, 2
+01000000  // 00000014  halt                 ; 不會執行到
+10000003  // 00000018  pushi 3
+72010000  // 0000001c  starg 1              ; arg 1 = 0x18，寫到 FP - 8，pop 掉
+10000005  // 00000020  pushi 5
+72000000  // 00000024  starg 0              ; arg 0 = 0x28，寫到 FP - 4，pop 掉
+7d000000  // 00000028  argc                 ; push FIXNUM 2 = 0x10，不是 raw 的 2
+10000001  // 0000002c  pushi 1              ; index = FIXNUM 1 = 0x08
+7e000000  // 00000030  argref               ; pop index，push arg 1 = 0x18
+10000000  // 00000034  pushi 0              ; index = FIXNUM 0
+7e000000  // 00000038  argref               ; push arg 0 = 0x28
+01000000  // 0000003c  halt
