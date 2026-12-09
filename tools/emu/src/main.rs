@@ -1,5 +1,17 @@
 use emu::{asm_parser, error::Error, memory::Mem, sys_reg::SysRegState};
-use isa::Sysreg;
+use isa::{Cause, Instruction as I, Otype, Special, Sysreg, Tag};
+
+/// 指令執行完之後 pc 要怎麼處理
+enum Control {
+    /// 一般情況：pc += 4
+    Next,
+    /// 指令自己已經設定好 pc（jmp / call / ret / trap ...）
+    Jumped,
+    /// 停機，結束主迴圈
+    Halt,
+}
+
+type ExecResult = Result<Control, Error>;
 
 struct Machine {
     pub mem: Mem,
@@ -17,6 +29,482 @@ impl Machine {
             in_trap: false,
         }
     }
+
+    fn read_u32(&self, addr: u32) -> Result<u32, Error> {
+        Ok(u32::from_le_bytes([
+            self.mem.read(addr)?,
+            self.mem.read(addr + 1)?,
+            self.mem.read(addr + 2)?,
+            self.mem.read(addr + 3)?,
+        ]))
+    }
+
+    fn execute(&mut self, inst: I) -> ExecResult {
+        match inst {
+            I::Nop => self.op_nop(),
+            I::Halt => self.op_halt(),
+
+            // system
+            I::Trap(cause) => self.op_trap(cause),
+            I::Iret => self.op_iret(),
+            I::Rdreg(r) => self.op_rdreg(r),
+            I::Wrreg(r) => self.op_wrreg(r),
+            I::In => self.op_in(),
+            I::Out => self.op_out(),
+
+            // stack
+            I::Pushi(v) => self.op_pushi(v),
+            I::Pushraw(v) => self.op_pushraw(v),
+            I::Pushspecial(s) => self.op_pushspecial(s),
+            I::Pushcode(a) => self.op_pushcode(a),
+            I::Dup => self.op_dup(),
+            I::Drop => self.op_drop(),
+            I::Swap => self.op_swap(),
+            I::Over => self.op_over(),
+            I::Rot => self.op_rot(),
+            I::Pick(n) => self.op_pick(n),
+            I::Pushptr { tag, addr } => self.op_pushptr(tag, addr),
+
+            // raw arithmetic
+            I::Radd => self.op_radd(),
+            I::Rsub => self.op_rsub(),
+            I::Rand => self.op_rand(),
+            I::Ror => self.op_ror(),
+            I::Rxor => self.op_rxor(),
+            I::Rnot => self.op_rnot(),
+            I::Rshl => self.op_rshl(),
+            I::Rshr => self.op_rshr(),
+            I::Rsar => self.op_rsar(),
+            I::Req => self.op_req(),
+            I::Rult => self.op_rult(),
+            I::Rslt => self.op_rslt(),
+
+            // fixnum arithmetic
+            I::Fxadd => self.op_fxadd(),
+            I::Fxsub => self.op_fxsub(),
+            I::Fxeq => self.op_fxeq(),
+            I::Fxlt => self.op_fxlt(),
+            I::Fxmul => self.op_fxmul(),
+            I::Fxdiv => self.op_fxdiv(),
+            I::Fxmod => self.op_fxmod(),
+            I::Fxneg => self.op_fxneg(),
+            I::Fxle => self.op_fxle(),
+            I::Fxgt => self.op_fxgt(),
+            I::Fxge => self.op_fxge(),
+
+            // conversion / tags
+            I::Rawfix => self.op_rawfix(),
+            I::Codeaddr => self.op_codeaddr(),
+            I::Fixraw => self.op_fixraw(),
+            I::Eq => self.op_eq(),
+            I::Tagof => self.op_tagof(),
+            I::Ptraddr => self.op_ptraddr(),
+            I::Settag(tag) => self.op_settag(tag),
+            I::Tagp(tag) => self.op_tagp(tag),
+
+            // control flow
+            I::Jmp(a) => self.op_jmp(a),
+            I::JmpStar => self.op_jmp_star(),
+            I::Brnil(a) => self.op_brnil(a),
+            I::Brtrue(a) => self.op_brtrue(a),
+            I::Call { target, argc } => self.op_call(target, argc),
+            I::Callc { argc } => self.op_callc(argc),
+            I::Ret => self.op_ret(),
+            I::Tailcall { target, argc } => self.op_tailcall(target, argc),
+            I::Tailcallc { argc } => self.op_tailcallc(argc),
+
+            // raw memory
+            I::Load8 => self.op_load8(),
+            I::Load16 => self.op_load16(),
+            I::Load32 => self.op_load32(),
+            I::Store8 => self.op_store8(),
+            I::Store16 => self.op_store16(),
+            I::Store32 => self.op_store32(),
+            I::LoadAbs(a) => self.op_load_abs(a),
+            I::StoreAbs(a) => self.op_store_abs(a),
+
+            // heap objects
+            I::Cons => self.op_cons(),
+            I::Car => self.op_car(),
+            I::Cdr => self.op_cdr(),
+            I::Rplaca => self.op_rplaca(),
+            I::Rplacd => self.op_rplacd(),
+            I::Alloc { otype, len } => self.op_alloc(otype, len),
+            I::Allocv(otype) => self.op_allocv(otype),
+            I::Objref => self.op_objref(),
+            I::Objset => self.op_objset(),
+            I::Objlen => self.op_objlen(),
+            I::Objtype => self.op_objtype(),
+
+            // frames / env / closures / globals
+            I::Enter(n) => self.op_enter(n),
+            I::Ldarg(i) => self.op_ldarg(i),
+            I::Starg(i) => self.op_starg(i),
+            I::Ldlocal(i) => self.op_ldlocal(i),
+            I::Stlocal(i) => self.op_stlocal(i),
+            I::Ldenv(i) => self.op_ldenv(i),
+            I::Stenv(i) => self.op_stenv(i),
+            I::Makeenv(n) => self.op_makeenv(n),
+            I::Makeclosure(a) => self.op_makeclosure(a),
+            I::Closureenv => self.op_closureenv(),
+            I::Closurecode => self.op_closurecode(),
+            I::Ldglobal(i) => self.op_ldglobal(i),
+            I::Stglobal(i) => self.op_stglobal(i),
+            I::Argc => self.op_argc(),
+            I::Argref => self.op_argref(),
+        }
+    }
+}
+
+// ===== misc =====
+impl Machine {
+    fn op_nop(&mut self) -> ExecResult {
+        Ok(Control::Next)
+    }
+
+    fn op_halt(&mut self) -> ExecResult {
+        use Sysreg as S;
+
+        println!("halt at {:#010x}", self.pc);
+        for r in [
+            S::Sp,
+            S::Fp,
+            S::Hp,
+            S::Hl,
+            S::Env,
+            S::Tvec,
+            S::Epc,
+            S::Cause,
+            S::Gb,
+            S::Status,
+        ] {
+            self.reg.print(r);
+        }
+
+        print!("stack ");
+        let mut sp_bottom = 0x0001_0000;
+        let sp_top = self.reg.read(S::Sp).unwrap();
+        if sp_bottom == sp_top {
+            println!(" (empty)");
+        } else {
+            while sp_bottom < sp_top {
+                let value = self.read_u32(sp_bottom)?;
+                print!(" {value:#010x}");
+                sp_bottom += 4;
+            }
+        }
+
+        Ok(Control::Halt)
+    }
+}
+
+// ===== system =====
+impl Machine {
+    fn op_trap(&mut self, _cause: Cause) -> ExecResult {
+        todo!()
+    }
+    fn op_iret(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_rdreg(&mut self, _reg: Sysreg) -> ExecResult {
+        todo!()
+    }
+    fn op_wrreg(&mut self, _reg: Sysreg) -> ExecResult {
+        todo!()
+    }
+    fn op_in(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_out(&mut self) -> ExecResult {
+        todo!()
+    }
+}
+
+// ===== stack =====
+impl Machine {
+    fn op_pushi(&mut self, _v: i16) -> ExecResult {
+        todo!()
+    }
+    fn op_pushraw(&mut self, _v: u16) -> ExecResult {
+        todo!()
+    }
+    fn op_pushspecial(&mut self, _s: Special) -> ExecResult {
+        todo!()
+    }
+    fn op_pushcode(&mut self, _addr: u16) -> ExecResult {
+        todo!()
+    }
+    fn op_dup(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_drop(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_swap(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_over(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_rot(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_pick(&mut self, _n: u8) -> ExecResult {
+        todo!()
+    }
+    fn op_pushptr(&mut self, _tag: Tag, _addr: u16) -> ExecResult {
+        todo!()
+    }
+}
+
+// ===== raw arithmetic =====
+impl Machine {
+    fn op_radd(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_rsub(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_rand(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_ror(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_rxor(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_rnot(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_rshl(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_rshr(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_rsar(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_req(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_rult(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_rslt(&mut self) -> ExecResult {
+        todo!()
+    }
+}
+
+// ===== fixnum arithmetic =====
+impl Machine {
+    fn op_fxadd(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_fxsub(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_fxeq(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_fxlt(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_fxmul(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_fxdiv(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_fxmod(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_fxneg(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_fxle(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_fxgt(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_fxge(&mut self) -> ExecResult {
+        todo!()
+    }
+}
+
+// ===== conversion / tags =====
+impl Machine {
+    fn op_rawfix(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_codeaddr(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_fixraw(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_eq(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_tagof(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_ptraddr(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_settag(&mut self, _tag: Tag) -> ExecResult {
+        todo!()
+    }
+    fn op_tagp(&mut self, _tag: Tag) -> ExecResult {
+        todo!()
+    }
+}
+
+// ===== control flow =====
+impl Machine {
+    fn op_jmp(&mut self, _target: u16) -> ExecResult {
+        todo!()
+    }
+    fn op_jmp_star(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_brnil(&mut self, _target: u16) -> ExecResult {
+        todo!()
+    }
+    fn op_brtrue(&mut self, _target: u16) -> ExecResult {
+        todo!()
+    }
+    fn op_call(&mut self, _target: u16, _argc: u8) -> ExecResult {
+        todo!()
+    }
+    fn op_callc(&mut self, _argc: u8) -> ExecResult {
+        todo!()
+    }
+    fn op_ret(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_tailcall(&mut self, _target: u16, _argc: u8) -> ExecResult {
+        todo!()
+    }
+    fn op_tailcallc(&mut self, _argc: u8) -> ExecResult {
+        todo!()
+    }
+}
+
+// ===== raw memory =====
+impl Machine {
+    fn op_load8(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_load16(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_load32(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_store8(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_store16(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_store32(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_load_abs(&mut self, _addr: u16) -> ExecResult {
+        todo!()
+    }
+    fn op_store_abs(&mut self, _addr: u16) -> ExecResult {
+        todo!()
+    }
+}
+
+// ===== heap objects =====
+impl Machine {
+    fn op_cons(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_car(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_cdr(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_rplaca(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_rplacd(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_alloc(&mut self, _otype: Otype, _len: u16) -> ExecResult {
+        todo!()
+    }
+    fn op_allocv(&mut self, _otype: Otype) -> ExecResult {
+        todo!()
+    }
+    fn op_objref(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_objset(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_objlen(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_objtype(&mut self) -> ExecResult {
+        todo!()
+    }
+}
+
+// ===== frames / env / closures / globals =====
+impl Machine {
+    fn op_enter(&mut self, _n: u8) -> ExecResult {
+        todo!()
+    }
+    fn op_ldarg(&mut self, _n: u8) -> ExecResult {
+        todo!()
+    }
+    fn op_starg(&mut self, _n: u8) -> ExecResult {
+        todo!()
+    }
+    fn op_ldlocal(&mut self, _n: u8) -> ExecResult {
+        todo!()
+    }
+    fn op_stlocal(&mut self, _n: u8) -> ExecResult {
+        todo!()
+    }
+    fn op_ldenv(&mut self, _n: u8) -> ExecResult {
+        todo!()
+    }
+    fn op_stenv(&mut self, _n: u8) -> ExecResult {
+        todo!()
+    }
+    fn op_makeenv(&mut self, _n: u8) -> ExecResult {
+        todo!()
+    }
+    fn op_makeclosure(&mut self, _addr: u16) -> ExecResult {
+        todo!()
+    }
+    fn op_closureenv(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_closurecode(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_ldglobal(&mut self, _n: u16) -> ExecResult {
+        todo!()
+    }
+    fn op_stglobal(&mut self, _n: u16) -> ExecResult {
+        todo!()
+    }
+    fn op_argc(&mut self) -> ExecResult {
+        todo!()
+    }
+    fn op_argref(&mut self) -> ExecResult {
+        todo!()
+    }
 }
 
 fn main() -> Result<(), Error> {
@@ -25,150 +513,13 @@ fn main() -> Result<(), Error> {
     machine.mem.load(0, &program)?;
 
     loop {
-        // fetch instruction
-        let inst = {
-            let c1 = machine.mem.read(machine.pc)?;
-            let c2 = machine.mem.read(machine.pc + 1)?;
-            let c3 = machine.mem.read(machine.pc + 2)?;
-            let c4 = machine.mem.read(machine.pc + 3)?;
+        let raw = machine.read_u32(machine.pc)?;
+        let inst = I::decode(raw)?;
 
-            u32::from_le_bytes([c1, c2, c3, c4])
-        };
-        // parse instruction
-        let inst = isa::Instruction::decode(inst)?;
-        // Execute instruction
-        match inst {
-            isa::Instruction::Nop => (),
-            isa::Instruction::Halt => {
-                println!("halt at {:#010x}", machine.pc);
-                use Sysreg as S;
-                for r in [
-                    S::Sp,
-                    S::Fp,
-                    S::Hp,
-                    S::Hl,
-                    S::Env,
-                    S::Tvec,
-                    S::Epc,
-                    S::Cause,
-                    S::Gb,
-                    S::Status,
-                ] {
-                    machine.reg.print(r);
-                }
-
-                print!("stack ");
-                let mut sp_bottom = 0x00010000;
-                let sp_top = machine.reg.read(S::Sp).unwrap();
-                if sp_bottom == sp_top {
-                    println!(" (empty)")
-                } else {
-                    while sp_bottom < sp_top {
-                        let c1 = machine.mem.read(sp_bottom)?;
-                        let c2 = machine.mem.read(sp_bottom + 1)?;
-                        let c3 = machine.mem.read(sp_bottom + 2)?;
-                        let c4 = machine.mem.read(sp_bottom + 3)?;
-                        let value = u32::from_le_bytes([c1, c2, c3, c4]);
-                        print!(" {value:#010x}");
-                        sp_bottom += 4;
-                    }
-                }
-
-                return Ok(());
-            }
-            isa::Instruction::Trap(cause) => todo!(),
-            isa::Instruction::Iret => todo!(),
-            isa::Instruction::Rdreg(sysreg) => todo!(),
-            isa::Instruction::Wrreg(sysreg) => todo!(),
-            isa::Instruction::In => todo!(),
-            isa::Instruction::Out => todo!(),
-            isa::Instruction::Pushi(_) => todo!(),
-            isa::Instruction::Pushraw(_) => todo!(),
-            isa::Instruction::Pushspecial(special) => todo!(),
-            isa::Instruction::Pushcode(_) => todo!(),
-            isa::Instruction::Dup => todo!(),
-            isa::Instruction::Drop => todo!(),
-            isa::Instruction::Swap => todo!(),
-            isa::Instruction::Over => todo!(),
-            isa::Instruction::Rot => todo!(),
-            isa::Instruction::Pick(_) => todo!(),
-            isa::Instruction::Pushptr { tag, addr } => todo!(),
-            isa::Instruction::Radd => todo!(),
-            isa::Instruction::Rsub => todo!(),
-            isa::Instruction::Rand => todo!(),
-            isa::Instruction::Ror => todo!(),
-            isa::Instruction::Rxor => todo!(),
-            isa::Instruction::Rnot => todo!(),
-            isa::Instruction::Rshl => todo!(),
-            isa::Instruction::Rshr => todo!(),
-            isa::Instruction::Rsar => todo!(),
-            isa::Instruction::Req => todo!(),
-            isa::Instruction::Rult => todo!(),
-            isa::Instruction::Rslt => todo!(),
-            isa::Instruction::Fxadd => todo!(),
-            isa::Instruction::Fxsub => todo!(),
-            isa::Instruction::Fxeq => todo!(),
-            isa::Instruction::Fxlt => todo!(),
-            isa::Instruction::Fxmul => todo!(),
-            isa::Instruction::Fxdiv => todo!(),
-            isa::Instruction::Fxmod => todo!(),
-            isa::Instruction::Fxneg => todo!(),
-            isa::Instruction::Fxle => todo!(),
-            isa::Instruction::Fxgt => todo!(),
-            isa::Instruction::Fxge => todo!(),
-            isa::Instruction::Rawfix => todo!(),
-            isa::Instruction::Codeaddr => todo!(),
-            isa::Instruction::Fixraw => todo!(),
-            isa::Instruction::Eq => todo!(),
-            isa::Instruction::Tagof => todo!(),
-            isa::Instruction::Ptraddr => todo!(),
-            isa::Instruction::Settag(tag) => todo!(),
-            isa::Instruction::Tagp(tag) => todo!(),
-            isa::Instruction::Jmp(_) => todo!(),
-            isa::Instruction::JmpStar => todo!(),
-            isa::Instruction::Brnil(_) => todo!(),
-            isa::Instruction::Brtrue(_) => todo!(),
-            isa::Instruction::Call { target, argc } => todo!(),
-            isa::Instruction::Callc { argc } => todo!(),
-            isa::Instruction::Ret => todo!(),
-            isa::Instruction::Tailcall { target, argc } => todo!(),
-            isa::Instruction::Tailcallc { argc } => todo!(),
-            isa::Instruction::Load8 => todo!(),
-            isa::Instruction::Load16 => todo!(),
-            isa::Instruction::Load32 => todo!(),
-            isa::Instruction::Store8 => todo!(),
-            isa::Instruction::Store16 => todo!(),
-            isa::Instruction::Store32 => todo!(),
-            isa::Instruction::LoadAbs(_) => todo!(),
-            isa::Instruction::StoreAbs(_) => todo!(),
-            isa::Instruction::Cons => todo!(),
-            isa::Instruction::Car => todo!(),
-            isa::Instruction::Cdr => todo!(),
-            isa::Instruction::Rplaca => todo!(),
-            isa::Instruction::Rplacd => todo!(),
-            isa::Instruction::Alloc { otype, len } => todo!(),
-            isa::Instruction::Allocv(otype) => todo!(),
-            isa::Instruction::Objref => todo!(),
-            isa::Instruction::Objset => todo!(),
-            isa::Instruction::Objlen => todo!(),
-            isa::Instruction::Objtype => todo!(),
-            isa::Instruction::Enter(_) => todo!(),
-            isa::Instruction::Ldarg(_) => todo!(),
-            isa::Instruction::Starg(_) => todo!(),
-            isa::Instruction::Ldlocal(_) => todo!(),
-            isa::Instruction::Stlocal(_) => todo!(),
-            isa::Instruction::Ldenv(_) => todo!(),
-            isa::Instruction::Stenv(_) => todo!(),
-            isa::Instruction::Makeenv(_) => todo!(),
-            isa::Instruction::Makeclosure(_) => todo!(),
-            isa::Instruction::Closureenv => todo!(),
-            isa::Instruction::Closurecode => todo!(),
-            isa::Instruction::Ldglobal(_) => todo!(),
-            isa::Instruction::Stglobal(_) => todo!(),
-            isa::Instruction::Argc => todo!(),
-            isa::Instruction::Argref => todo!(),
+        match machine.execute(inst)? {
+            Control::Next => machine.pc += 4,
+            Control::Jumped => {}
+            Control::Halt => return Ok(()),
         }
-
-        machine.pc += 4;
     }
 }
