@@ -80,6 +80,11 @@ impl Machine {
         let result = self.read_u32(sp - 4 * nth)?;
         Ok(result)
     }
+    fn stack_nth_write(&mut self, nth: u32, value: u32) -> Result<(), EmuError> {
+        let sp = self.reg.read(Sysreg::Sp)?;
+        self.write_u32(sp - 4 * nth, value)?;
+        Ok(())
+    }
 
     pub(crate) fn trap(&mut self, cause: Cause, explicit: bool) -> Result<Control, EmuError> {
         if self.in_trap()? {

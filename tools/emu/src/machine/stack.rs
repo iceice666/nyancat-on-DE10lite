@@ -32,22 +32,43 @@ impl Machine {
         Ok(Control::Next)
     }
     pub(super) fn op_dup(&mut self) -> ExecResult {
-        todo!()
+        let a = self.stack_nth(1)?;
+        self.push_stack(a)?;
+
+        Ok(Control::Next)
     }
     pub(super) fn op_drop(&mut self) -> ExecResult {
-        todo!()
+        self.pop_stack()?;
+        Ok(Control::Next)
     }
     pub(super) fn op_swap(&mut self) -> ExecResult {
-        todo!()
+        let b = self.stack_nth(1)?;
+        let a = self.stack_nth(2)?;
+        self.stack_nth_write(1, a)?;
+        self.stack_nth_write(2, b)?;
+
+        Ok(Control::Next)
     }
     pub(super) fn op_over(&mut self) -> ExecResult {
-        todo!()
+        let a = self.stack_nth(2)?;
+        self.push_stack(a)?;
+
+        Ok(Control::Next)
     }
     pub(super) fn op_rot(&mut self) -> ExecResult {
-        todo!()
+        let c = self.stack_nth(1)?;
+        let b = self.stack_nth(2)?;
+        let a = self.stack_nth(3)?;
+        self.stack_nth_write(1, a)?;
+        self.stack_nth_write(2, c)?;
+        self.stack_nth_write(3, b)?;
+
+        Ok(Control::Next)
     }
-    pub(super) fn op_pick(&mut self, _n: u8) -> ExecResult {
-        todo!()
+    pub(super) fn op_pick(&mut self, n: u8) -> ExecResult {
+        let value = self.stack_nth(1 + n as u32)?;
+        self.push_stack(value)?;
+        Ok(Control::Next)
     }
     pub(super) fn op_pushptr(&mut self, tag: Tag, addr: u16) -> ExecResult {
         let v = addr as u32 | u32::from(tag.raw_value());
