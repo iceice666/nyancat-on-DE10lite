@@ -1,4 +1,5 @@
 use super::{Control, ExecResult, Machine};
+use emu::error::{EmuError, Misaligned};
 use isa::{Special, Tag};
 
 // ===== stack =====
@@ -71,6 +72,16 @@ impl Machine {
         Ok(Control::Next)
     }
     pub(super) fn op_pushptr(&mut self, tag: Tag, addr: u16) -> ExecResult {
+        if !matches!(tag, Tag::Cons | Tag::Object | Tag::Closure) {
+            return Err(EmuError::BadPushptrTag { tag });
+        }
+        if !addr.is_multiple_of(8) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: Misaligned::Pushptr,
+                value: addr as u32,
+            });
+        }
+
         let v = addr as u32 | u32::from(tag.raw_value());
 
         self.push_stack(v)?;
