@@ -56,6 +56,12 @@ impl Machine {
 
     fn push_stack(&mut self, value: u32) -> Result<(), EmuError> {
         let sp = self.reg.read(Sysreg::Sp)?;
+        if !sp.is_multiple_of(4) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Sp,
+                value: sp,
+            });
+        }
         self.mem.write_u32(sp, value)?;
         self.reg.write(Sysreg::Sp, sp + 4);
 
@@ -64,6 +70,12 @@ impl Machine {
 
     fn pop_stack(&mut self) -> Result<u32, EmuError> {
         let sp = self.reg.read(Sysreg::Sp)?;
+        if !sp.is_multiple_of(4) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Sp,
+                value: sp,
+            });
+        }
         let result = self.mem.read_u32(sp - 4)?;
         self.reg.write(Sysreg::Sp, sp - 4);
 
@@ -72,11 +84,23 @@ impl Machine {
 
     fn stack_nth(&mut self, nth: u32) -> Result<u32, EmuError> {
         let sp = self.reg.read(Sysreg::Sp)?;
+        if !sp.is_multiple_of(4) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Sp,
+                value: sp,
+            });
+        }
         let result = self.mem.read_u32(sp - 4 * nth)?;
         Ok(result)
     }
     fn stack_nth_write(&mut self, nth: u32, value: u32) -> Result<(), EmuError> {
         let sp = self.reg.read(Sysreg::Sp)?;
+        if !sp.is_multiple_of(4) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Sp,
+                value: sp,
+            });
+        }
         self.mem.write_u32(sp - 4 * nth, value)?;
         Ok(())
     }
@@ -124,7 +148,7 @@ impl Machine {
         if sp_bottom == sp_top {
             print!(" (empty)");
         } else {
-            while sp_bottom < sp_top {
+            while sp_bottom + 4 <= sp_top {
                 let value = self.mem.read_u32(sp_bottom)?;
                 print!(" {value:#010x}");
                 sp_bottom += 4;

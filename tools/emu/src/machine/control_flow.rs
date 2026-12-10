@@ -1,3 +1,5 @@
+use emu::error::EmuError;
+
 use super::{Control, ExecResult, Machine};
 
 // ===== control flow =====
@@ -32,6 +34,12 @@ impl Machine {
     pub(super) fn op_call(&mut self, target: u16, argc: u8) -> ExecResult {
         let pc = self.pc;
         let sp = self.reg.read(isa::Sysreg::Sp)?;
+        if !sp.is_multiple_of(4) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Sp,
+                value: sp,
+            });
+        }
         let fp = self.reg.read(isa::Sysreg::Fp)?;
         let env = self.reg.read(isa::Sysreg::Env)?;
 
@@ -54,6 +62,12 @@ impl Machine {
         if fp == 0 {
             return self.trap(isa::Cause::BadFrame, false);
         }
+        if !fp.is_multiple_of(4) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Fp,
+                value: fp,
+            });
+        }
 
         let result = self.stack_nth(1)?;
         let old_fp = self.mem.read_u32(fp)?;
@@ -63,12 +77,12 @@ impl Machine {
 
         let new_sp = fp - 4 * argc;
 
+        self.mem.write_u32(new_sp, result)?;
+
         self.pc = return_pc;
-        self.reg.write(isa::Sysreg::Sp, new_sp);
+        self.reg.write(isa::Sysreg::Sp, new_sp + 4);
         self.reg.write(isa::Sysreg::Fp, old_fp);
         self.reg.write(isa::Sysreg::Env, old_env);
-
-        self.push_stack(result)?;
 
         Ok(Control::Jumped)
     }

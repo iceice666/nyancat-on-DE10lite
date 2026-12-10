@@ -1,3 +1,4 @@
+use emu::error::EmuError;
 use isa::{Cause, Sysreg};
 
 use crate::machine::Control;
@@ -10,6 +11,12 @@ impl Machine {
         let fp = self.reg.read(Sysreg::Fp)?;
         if fp == 0 {
             return Err(emu::error::EmuError::NoFrame { fp });
+        }
+        if !fp.is_multiple_of(4) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Fp,
+                value: fp,
+            });
         }
         for i in 0..n as u32 {
             let addr = i * 4 + 16 + fp;
@@ -26,6 +33,12 @@ impl Machine {
         let fp = self.reg.read(Sysreg::Fp)?;
         if fp == 0 {
             return Err(emu::error::EmuError::NoFrame { fp });
+        }
+        if !fp.is_multiple_of(4) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Fp,
+                value: fp,
+            });
         }
         let argc = self.mem.read_u32(fp + 12)?;
         if argc <= n {
@@ -45,6 +58,12 @@ impl Machine {
         if fp == 0 {
             return Err(emu::error::EmuError::NoFrame { fp });
         }
+        if !fp.is_multiple_of(4) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Fp,
+                value: fp,
+            });
+        }
         let argc = self.mem.read_u32(fp + 12)?;
         if argc <= n {
             return self.trap(Cause::Bounds, false);
@@ -61,6 +80,12 @@ impl Machine {
         if fp == 0 {
             return Err(emu::error::EmuError::NoFrame { fp });
         }
+        if !fp.is_multiple_of(4) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Fp,
+                value: fp,
+            });
+        }
 
         let addr = n as u32 * 4 + 16 + fp;
         let value = self.mem.read_u32(addr)?;
@@ -73,6 +98,12 @@ impl Machine {
         let fp = self.reg.read(isa::Sysreg::Fp)?;
         if fp == 0 {
             return Err(emu::error::EmuError::NoFrame { fp });
+        }
+        if !fp.is_multiple_of(4) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Fp,
+                value: fp,
+            });
         }
         let value = self.stack_nth(1)?;
         let addr = n as u32 * 4 + 16 + fp;
@@ -134,6 +165,12 @@ impl Machine {
         if fp == 0 {
             return Err(emu::error::EmuError::NoFrame { fp });
         }
+        if !fp.is_multiple_of(4) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Fp,
+                value: fp,
+            });
+        }
         let argc = self.mem.read_u32(fp + 12)? << 3;
         self.push_stack(argc)?;
 
@@ -143,6 +180,12 @@ impl Machine {
         let fp = self.reg.read(isa::Sysreg::Fp)?;
         if fp == 0 {
             return Err(emu::error::EmuError::NoFrame { fp });
+        }
+        if !fp.is_multiple_of(4) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Fp,
+                value: fp,
+            });
         }
 
         let index = self.stack_nth(1)?;
