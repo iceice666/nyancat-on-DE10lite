@@ -14,6 +14,7 @@ fn main_loop(
     machine: &mut Machine,
     program: Vec<u32>,
     trace_writer: &mut Option<BufWriter<File>>,
+    max_steps_countdown: &mut Option<u64>,
 ) -> Result<ExitCode, EmuError> {
     let mut display_frame_counter = 0;
 
@@ -21,6 +22,18 @@ fn main_loop(
     machine.mem.write_words(0, &program)?;
 
     loop {
+        if let Some(cd) = max_steps_countdown {
+            if *cd == 0 {
+                output::print_step_limit(machine.pc);
+                if let Err(err) = output::print_final_state(machine) {
+                    eprintln!("{err}");
+                    return Ok(ExitCode::from(2));
+                }
+                return Ok(ExitCode::from(3));
+            }
+            *cd -= 1;
+        }
+
         // Check pc is aligned
         let pc = machine.pc;
         if !pc.is_multiple_of(4) {
@@ -79,10 +92,13 @@ struct Cli {
 
     #[arg(short, long)]
     trace: Option<String>,
+
+    #[arg(short, long)]
+    max_steps: Option<u64>,
 }
 
 fn main() -> ExitCode {
-    let cli = match Cli::try_parse() {
+    let mut cli = match Cli::try_parse() {
         Ok(v) => v,
         Err(err) => {
             err.print().unwrap();
@@ -122,7 +138,7 @@ fn main() -> ExitCode {
     }
 
     // Run the emulator
-    let emu_result = main_loop(&mut machine, program, &mut trace_writer);
+    let emu_result = main_loop(&mut machine, program, &mut trace_writer, &mut cli.max_steps);
 
     if let Some(mut w) = trace_writer
         && let Err(e) = w.flush()
