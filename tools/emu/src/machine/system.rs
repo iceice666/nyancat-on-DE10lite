@@ -35,9 +35,9 @@ impl Machine {
             _ => value,
         };
 
+        let _ = self.pop_stack()?;
         self.reg.write(reg, new_value);
 
-        let _ = self.pop_stack()?;
         Ok(super::Control::Next)
     }
     pub(super) fn op_in(&mut self) -> ExecResult {
