@@ -12,8 +12,9 @@
 //!                  write; when it exists, the emulator also gets
 //!                  `--trace <temporary file>` and that file is compared
 //!
-//! The emulator runs as `emu [args...] [--trace <file>] <path to prog.hex>`, with
-//! the case folder as the working directory. The output format and exit codes
+//! The emulator runs as `emu [args...] [--max-steps N] [--trace <file>] <path to
+//! prog.hex>`, with the case folder as the working directory. `--max-steps` is
+//! DEFAULT_MAX_STEPS unless the case's args already set it. The output format and exit codes
 //! are in docs/emulator.md, section 「終端機的輸出」; the trace format is in the
 //! section 「和 CPU 比對」.
 //!
@@ -31,6 +32,12 @@ use std::time::{Duration, Instant};
 /// A case that runs longer than this is killed and counts as failed.
 /// The cases are small, so this only catches an emulator stuck in a loop.
 const TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The step limit judge gives every case whose args do not set one, so that a
+/// case stuck in a loop stops with "step limit at" and its final state instead
+/// of only timing out. The debug build runs about 2 million instructions a
+/// second, so this stops well before TIMEOUT; every case is far shorter.
+const DEFAULT_MAX_STEPS: u64 = 5_000_000;
 
 struct Outcome {
     stdout: String,
@@ -53,8 +60,20 @@ fn read(path: &Path) -> String {
 fn run(case: &Path, trace: Option<&Path>) -> Outcome {
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_emu"));
     let args_file = case.join("args");
-    if args_file.exists() {
-        cmd.args(read(&args_file).split_whitespace());
+    let args: Vec<String> = if args_file.exists() {
+        read(&args_file)
+            .split_whitespace()
+            .map(String::from)
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let sets_limit = args
+        .iter()
+        .any(|a| a == "--max-steps" || a == "-m" || a.starts_with("--max-steps="));
+    cmd.args(&args);
+    if !sets_limit {
+        cmd.arg("--max-steps").arg(DEFAULT_MAX_STEPS.to_string());
     }
     if let Some(trace) = trace {
         cmd.arg("--trace").arg(trace);

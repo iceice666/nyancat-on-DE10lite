@@ -8,7 +8,7 @@
 
 1. 執行 `emu [args 裡的參數] prog.hex`，工作目錄是那個測試的資料夾。有 `expected.trace` 的測試多加 `--trace <暫存檔>`：`emu [args 裡的參數] --trace <暫存檔> prog.hex`。暫存檔放在系統的暫存目錄，比完就刪掉，不會留在 repo 裡。
 2. stdout 要和 `expected.out` 一個字都不差，狀態碼要等於 `expected.code`。輸出的格式見 [emulator.md](../../../docs/emulator.md) 的「終端機的輸出和狀態碼」。有 `expected.trace` 的話，紀錄檔也要和它一個字都不差，格式見 emulator.md 的「和 CPU 比對」。
-3. 一個測試跑超過 10 秒就停掉，算失敗。這只是防止模擬器卡在無窮迴圈。
+3. `args` 裡沒有 `--max-steps`（或 `-m`）的測試，judge 會加上 `--max-steps 5000000`。卡在迴圈裡的測試會印 `step limit at` 和最後的狀態（狀態碼 3），失敗時看得到卡在哪裡。一個測試跑超過 10 秒也會停掉，算失敗，這只是最後一道防線。
 4. 全部跑完才報告。失敗的測試印出狀態碼、第一行不一樣的地方、兩份完整的 stdout（或紀錄）和 stderr。
 
 stderr 不比對，模擬器可以在那裡印任何東西。
@@ -203,7 +203,6 @@ stdout 要是空的，原因印到 stderr，judge 不比對 stderr。
   - `SP`、`FP`、`HP` 沒對齊：`SP` 比 `0x00010000` 低時 stack 怎麼印還沒定；`FP`、`HP` 要用到 frame 或配置記憶體的指令，比較複雜，之後再寫。
   - `ldenv`、`stenv`、`makeclosure` 的 environment 檢查：要先在 heap 上配置 object。
 - 參數或檔案有問題：程式大到放不進主記憶體（主記憶體大小還沒定）、不認得的參數（參數還沒定）。
-- judge 對每個測試預設加 `--max-steps`：要等模擬器支援這個參數，否則每個測試都會變成參數錯誤（狀態碼 64）。
 - `[opt]` 指令的開關、腳本檔：第二版才有。
 - 畫面存成圖檔、vblank 中斷：圖檔的格式和設定檔還沒定。
 - LED、七段：印出來的那一行格式還沒定。
