@@ -160,7 +160,7 @@ Nov 21, 2026 建立 · Dec 8, 2026 改版 · [Brian Duan](https://github.com/ice
 
 1. **`pushi` 的運算元改標 `S16`**：`pushi` 的立即值本來就是有號數，原本標的 `U16` 只表示寬度。assembler 把規格檔當指令表讀，改標之後才分得出 `pushi -1` 合法、`jmp -4` 不合法。只改標示，CPU 不受影響。理由見 [assembler.md](assembler.md)。
 
-下面七點是 v0.2.4 加的（2026-12-09），是提案，還沒經過全組同意。它們補的是規格檔原本沒寫清楚的地方；CPU 和模擬器要做得一模一樣，所以每一點都要有確定的答案：
+下面八點是 v0.2.4 加的（2026-12-09，第 8 點 2026-12-11），是提案，還沒經過全組同意。它們補的是規格檔原本沒寫清楚的地方；CPU 和模擬器要做得一模一樣，所以每一點都要有確定的答案：
 
 1. **`SP` 指下一個空格**：push 是「寫在 `SP`，然後 `SP` 加 4」，stack 最上面的值在 `SP − 4`。reset 值 `0x0001_0000` 就是第一個值的位置；stack 的範圍是「底到 `SP`，不含 `SP`」，GC 照這個範圍掃；`call` 時新的 `FP` 就是當時的 `SP`。`rdreg sp` 讀到的是這條指令執行前的 `SP`。沒選的做法是 `SP` 指最上面的值：比較直覺，但 `0x0001_0000` 那格永遠空著，範圍的兩端都要加 4。CPU 內部有 TOS cache，用哪種指法都可以，只要 `rdreg sp`、`wrreg sp` 給出約定的值。
 2. **`FP` = 0 代表沒有 frame**：reset 後 `FP` = 0，OS 啟動新 task 時也設成 0。`ret` 先看 `FP`，是 0 就觸發 BAD_FRAME，什麼都不動。`call` 會把舊的 `FP` 存進 frame，所以最外層的函式回傳後 `FP` 自動變回 0。代價是一個「是不是全 0」的比較。OS 可以把 BAD_FRAME 當成「這個 task 做完了」。沒選的做法是硬體不檢查：`main` 回傳時 CPU 會把不相干的資料當成位址跳過去。
@@ -169,6 +169,7 @@ Nov 21, 2026 建立 · Dec 8, 2026 改版 · [Brian Duan](https://github.com/ice
 5. **其他沒寫到的錯誤情況**：`rplaca`、`objref`、`closureenv` 這類指令拿到型別不對的值，觸發 TYPE_ERROR，和 `car`、`cdr` 一樣；在 trap 裡執行 `trap` 指令和在 trap 裡出錯一樣，HALT；不在 trap 裡執行 `iret` 不檢查，等於跳到 `EPC`；保留的系統暫存器編號觸發 INVALID；指令裡沒用到的 bit 硬體不看。
 6. **`ldenv`、`stenv`、`makeclosure` 硬體只檢查 tag**：`ENV` 是不是 object 看最低 3 bit 就知道，不用讀記憶體；是不是 environment 這一種 object 寫在 header 裡，要多讀一次。常見的錯誤是環境是 NIL，只看 tag 就抓得到。種類不對只會來自 compiler 或 OS 的 bug，由模擬器檢查。代價是板子上 `ENV` 裡放了別種 object 時不會 trap。
 7. **位元組順序是小端**：一格 32 位元佔 4 個位址，最低的位址對應最低的 8 位元，和 x86、ARM、RISC-V 一樣。`load_8` 這類指令在 min 版是 UNIMPL，硬體現在不受影響；模擬器、OS 的 handler 和之後做進硬體的人要用同一個答案。SDRAM 的兩格 16 位元哪一格是高位由組員 3 決定，建議也用「低位址放低位」，整台機器才一致。
+8. **`tailcall` 時 `FP` 跟著 frame header 移**：參數放在 `FP` 下面，header 在 `FP` 上面。規格檔原本同時寫了「`FP` 保持不變」和「新的 argc 可以和原本不同，header 整體位移」，參數變多時兩句不能同時成立。改成：frame 的底（`FP − 4 × 舊 argc`）不變；先讀出 saved FP、saved ENV、return PC，再由低往高把新參數搬到底開始的位置；`FP` = 底 + 4 × 新 argc，在那裡寫回 header，argc 改成新的；`SP` = `FP` + 16；`ENV` 不變。header 裡的值不變，所以 `ret` 照樣退回底、回到原本的呼叫者。理由是 Lisp compiler 只有呼叫別的函式（互相遞迴、把下一步當參數傳）才用 `tailcall`，自己呼叫自己用 `starg` 加 `jmp`，所以 argc 通常不同。代價是每次要搬「新參數 + 3 格 header」。沒選的做法：規定新舊 argc 一樣，`FP` 真的不變，但 compiler 的用法大多不能用 `tailcall`；每個 frame 預留最多的參數格數，不用搬 header，但每次 `call` 都浪費 stack，`call`、`ret` 也要改。min 版的 CPU 把 `tailcall` 當 UNIMPL，由 OS 的 handler 照同一個定義搬；它也是效能 bonus 的候選。
 
 stack 滿了硬體不擋（提案）：CPU 不知道每個 task 的 stack 到哪裡為止，push 太多會寫進相鄰的記憶體。做法是 OS 在每段 stack 的頂端放一格固定的值（哨兵），每次切換 task 時檢查它還在不在，不在就結束那個 task；記憶體排成每個 task 的 stack 上面接它自己的 heap，先被蓋掉的就是它自己的資料。代價是最晚要到下一次切換才發現。沒選的做法是加一個「stack 上限」的系統暫存器，硬體每次 push 都比：錯誤當場抓到，但要改指令集、多一個比較器，handler 開始執行時 stack 還是滿的。核心的 OS v1 只有一支程式，X1 多工才需要這個。
 

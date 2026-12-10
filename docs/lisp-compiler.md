@@ -538,7 +538,7 @@ assembler 還沒有放進 repo，但寫法已經有提案，見 [assembler.md](a
 - **`main` 回傳之後做什麼**：停住、重跑，還是通知 OS，要 OS 決定。規格檔 v0.2.4（提案）讓這件事有一條現成的路：OS 啟動 task 時把 `FP` 設成 0，最外層的函式執行 `ret` 就會觸發 BAD_FRAME，OS 可以在那個 handler 裡處理「這個 task 做完了」。
 - **全域區多大**：compiler 知道程式用了幾個全域變數，要有辦法告訴 OS，OS 才能設 `GB` 並留空間。
 - **stack 和 heap 多大**：由 OS 決定，compiler 不管。
-- **UNIMPL handler 要做 `tailcall`、`tailcallc`**：compiler 會輸出這兩條 `[opt]` 指令，min 版 CPU 上要由 handler 用軟體搬 frame。搬的方法照規格檔：新參數蓋掉舊參數區、更新 argc、SP 退回 frame header 之後。
+- **UNIMPL handler 要做 `tailcall`、`tailcallc`**：compiler 會輸出這兩條 `[opt]` 指令，min 版 CPU 上要由 handler 用軟體搬 frame。搬的方法照規格檔（v0.2.4 的 `tailcall`，2026-12-11 提案）：先讀出 saved FP、saved ENV、return PC，再由低往高把新參數搬到 frame 的底（`FP − 4 × 舊 argc`）開始的位置，`FP` 移到「底 + 4 × 新 argc」並寫回 header 和新的 argc，`SP` = `FP` + 16。
 
 ## 例子
 

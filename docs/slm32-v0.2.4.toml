@@ -76,7 +76,10 @@ version = "0.2.4"
 #     fxlt / fxle / fxgt / fxge 和 fxeq 一樣返回 T / NIL；
 #     rshr / rsar 和 rshl 一樣，shift 取低 5 bits。
 #   - Raw memory：位元組順序為 little-endian。
-#   以上修改由 Claude 依 2026-12-09 與 Brian Duan 的討論起草，是提案，
+#   - tailcall（2026-12-11 補上）：frame 的底不變，FP 跟著 frame header
+#     移到「底 + 4 * 新 argc」；saved FP、saved ENV、return PC 的值不變。
+#     原文「FP 保持不變」和「argc 可以不同」互相矛盾。
+#   以上修改由 Claude 依 2026-12-09、2026-12-11 與 Brian Duan 的討論起草，是提案，
 #   尚未經全組同意。
 #
 # v0.2.3（2026-12-08）
@@ -1108,16 +1111,22 @@ opt      = true
 #
 # stack top 為新的 argc 個 argument（由右至左 push）。
 #
-# 1. 將新 argument 覆寫至 current frame 的 argument 區
-# 2. 更新 frame 中的 argc 為 %b
-# 3. SP 回退至 frame header 之後
-# 4. PC = %a
+# v0.2.4（2026-12-11，提案）：frame 的底 B = FP - 4 * 舊 argc 保持不變。
 #
-# FP / saved FP / saved ENV / return PC 保持不變，
-# 因此不消耗 stack 深度。
+# 1. 先讀出 saved FP、saved ENV、return PC
+#    （新 argument 較多時，搬移會蓋到舊的 frame header）
+# 2. 由低位址往高位址，把新的 %b 個 argument 搬到 B 開始的 argument 區
+# 3. FP = B + 4 * %b；在新的 FP 寫回 saved FP、saved ENV、return PC，
+#    argc 寫成 %b
+# 4. SP = FP + 16（local 與 temporaries 丟棄）
+# 5. PC = %a
+#
+# saved FP、saved ENV、return PC 的值不變，ENV 也不變，
+# 所以 ret 回到原本的呼叫者，SP 退回 B，不消耗 stack 深度。
 #
 # 新 argc 可與原 argc 不同，argument 區隨之伸縮，
-# frame header 與其上內容整體位移。
+# frame header 整體位移，FP 跟著移動。
+# （v0.2.3 以前寫「FP 保持不變」，和 argc 可以不同互相矛盾，v0.2.4 改成上面的寫法。）
 #
 # 實作為一個 memory copy 迴圈，共用主 adder，約增加 2 個 FSM state。
 # SLM32-min 可列為 UNIMPL，由軟體 handler 完成搬移。
