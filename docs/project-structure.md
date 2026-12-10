@@ -139,7 +139,7 @@ testbench 裡的檔案路徑（`$dumpfile`、`$fopen` 寫 `.ppm`、`$readmemh`�
 - [ ] `$readmemh` 的相對路徑：Icarus 從 repo 根目錄算；Quartus 從哪裡算（`quartus/` 還是原始檔所在的資料夾）官方文件沒寫清楚，第一次合成有初始內容的記憶體時實測。`main_ram` 要讀的是 `build/hex/main.hex`。
 - [ ] Platform Designer 產生的 SDRAM 模擬模型 Icarus 能不能編：產生的模型有時是 SystemVerilog，或需要 Intel 的 `altera_mf` 模擬庫。第一次產生 SDRAM IP 時先跑 `just sim` 確認；編不過就改用手寫替身，或只在 Linux 上用 Quartus 附的 Questa 跑用到 SDRAM 的 testbench。
 - [x] `rtl/` 的子資料夾照新分工重分成 `top/`、`cpu/`、`display/`、`sdram/`、`io/`（2026-12-08）。
-- [x] assembler、SLM32 模擬器、Lisp compiler、OS 和各個程式的原始碼放哪個資料夾：`tools/`、`sw/`；產生的 `.hex` 和組合語言不進版控，放 `build/`；CPU 指令測試程式放 `sw/tests/cpu/`（2026-12-09，Brian 的提案，見「軟體的目錄」）。
+- [x] assembler、SLM32 模擬器、Lisp compiler、OS 和各個程式的原始碼放哪個資料夾：`tools/`、`sw/`；產生的 `.hex` 和組合語言不進版控，放 `build/`；CPU 指令測試程式放 `sw/tests/cpu/`（2026-12-09，Brian 的提案，見「軟體的目錄」）。其中模擬器的位置（`tools/` 的 Cargo workspace 裡的 `emu/`、`isa/`，測試放 `tests/`）2026-12-11 全組接受，其他還是提案。
 - [ ] `justfile` 加組譯的指令，`just sim`、`just build` 先跑 assembler。等 assembler 的指令列參數定了再加，因為 recipe 要照它寫。`just clean` 也要一起刪 `build/`。
 - [ ] 開發環境：在 Linux 的 Quartus 機器上要能編 assembler（裝 nix，或至少裝 Rust）；有人在 Windows 上跑 Quartus 的話要另外處理。
 - [ ] 組合語言檔用 `.asm`（[assembler.md](assembler.md) 的例子這樣寫）；Lisp 原始檔的副檔名還沒定。

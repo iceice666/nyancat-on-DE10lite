@@ -6,6 +6,8 @@ Nov 21, 2026 建立 · Dec 8, 2026 改版 · [Brian Duan](https://github.com/ice
 
 **狀態（2026-12-08）**：新的功能清單還沒經過助教核准，要問助教的事列在最後的「待確認事項」。文中寫「還沒定」或 `[?]` 的地方都還沒決定，不要當成定案的規格來實作。標「提案」的地方是 Brian 在 12/8 選的做法，還沒經過全組同意，全組同意後才算定案。
 
+**變更紀錄（v19，2026-12-11）**：全組同意正式採用 SLM32 模擬器，由組員 1 負責，當作 CPU 的行為對照：同一支程式在 CPU 上跑出來的結果要和模擬器一樣；兩邊和規格檔不一致時，仍以規格檔為準。[emulator.md](emulator.md) 裡模擬器已經實作的做法都已接受，包括 16 色調色盤、像素順序和 frame buffer 初始內容全部是 0（組員 2 照這個做）；還沒實作的（編碼從規格檔讀、設定檔、`SW` 的固定值、開關和按鈕的腳本檔、assembler 的對照表、SDRAM 的資料檔）仍是提案。見「工具」和「待確認事項」。
+
 **變更紀錄（v18，2026-12-09）**：AI 使用的規則再放寬一點：assembler、模擬器、Lisp compiler 和 OS 本體裡的機械性改動（不改行為的結構調整、照抄 spec 已經定好的表）可以用 AI 做，負責人自己寫的是核心邏輯。紀錄表只記 AI 產生的內容。Verilog 和 testbench 不變。見「哪些軟體可以用 AI 寫」和 [ai-policy.md](ai-policy.md) 使用規則 5、9。
 
 **變更紀錄（v17，2026-12-09）**：彩虹貓改成跑在 OS 上，不再是 reset 後直接執行的裸機程式。核心多一項 N5「OS v1」（提案）：只有一個 task，開機後啟動彩虹貓，vblank 中斷時讀按鈕、更新七段，程式出錯時在七段顯示 `CAUSE`。排程器、切換 task、GC 留在 X1。所以 vblank 中斷從延伸變成核心要用的東西，組員 4 在中斷裡執行的 I/O 程式也提早到 12/22 前。中斷上板出問題時，彩虹貓可以不開中斷直接跑，退回裸機版本。OS v1 碰到 UNIMPL 當成錯誤，模擬指令的 handler 12/22 之後再寫。見「功能清單」和「OS」。
@@ -31,7 +33,7 @@ Nov 21, 2026 建立 · Dec 8, 2026 改版 · [Brian Duan](https://github.com/ice
 - [介面關係圖與接線表](interfaces.md)：每一條線的名稱、寬度、方向
 - [SLM32 v0.2.4](slm32-v0.2.4.toml)：指令集的正式定義
 - [Assembler 設計](assembler.md)：組合語言的寫法、指示詞、怎麼產生 `.hex`（提案）
-- [SLM32 模擬器設計](emulator.md)：模擬到多細、和 CPU 怎麼比對、畫面和按鈕怎麼進出（提案）
+- [SLM32 模擬器設計](emulator.md)：模擬到多細、和 CPU 怎麼比對、畫面和按鈕怎麼進出（已實作的部分已接受，其他是提案）
 - [Lisp compiler 設計](lisp-compiler.md)：接受哪些寫法、各自變成哪些指令、最佳化的規定（提案）
 - [AI 使用政策](ai-policy.md)：AI 可以用在哪裡、怎麼記錄
 - [專案結構與工具流程](project-structure.md)：目錄和指令
@@ -247,12 +249,12 @@ OS v1 還沒定的事，見「待確認事項」：trap 的進出（組員 1）�
 | 工具 | 負責 | 說明 |
 | --- | --- | --- |
 | assembler | 組員 1 | 用 Rust 重寫（提案）：執行時讀 SLM32 的規格檔當指令表，把多個組合語言檔一次組成一份 Quartus 和 Icarus 都能讀的 `.hex`。舊的 [turing-complete-assembler](https://github.com/iceice666/turing-complete-assembler) 讀過之後只沿用「掃兩遍」的做法，程式幾乎都要重寫。另外輸出一份給模擬器讀的對照表。設計見 [assembler.md](assembler.md) |
-| SLM32 模擬器（提案） | 組員 1 | 在電腦上跑的普通程式，不是 Verilog。讀 assembler 產生的同一份 `.hex`，一條一條執行指令，把 frame buffer 存成圖檔。不管時脈和 TOS cache，只管每條指令做完的結果。用 Rust 寫，分三版做。設計見 [emulator.md](emulator.md) |
+| SLM32 模擬器 | 組員 1 | 在電腦上跑的普通程式，不是 Verilog。讀 assembler 產生的同一份 `.hex`，一條一條執行指令，把 frame buffer 存成圖檔。不管時脈和 TOS cache，只管每條指令做完的結果。用 Rust 寫，分三版做。2026-12-11 全組同意正式採用，當作 CPU 的行為對照。設計和實作進度見 [emulator.md](emulator.md) |
 | Lisp compiler | 組員 1 | 12/22 前要能用，之後所有人新寫的程式都靠它（提案）。用 Rust 寫；先建 AST，再跑幾個 pass 做最佳化（算術用 egg，tail call 另一個 pass），最佳化不能改變程式會不會觸發 trap；每一種 Lisp 寫法對應一段固定的堆疊機指令；輸出組合語言，再交給 assembler。設計見 [lisp-compiler.md](lisp-compiler.md) |
 | GIF 轉 `.hex` 工具 | 還沒定 | 沿用舊版的工具，改成產生程式要用的圖塊資料。提案是輸出組合語言檔（label、`.word`、`.equ`），和程式一起交給 assembler，見 [assembler.md](assembler.md) |
 | Bad Apple 壓縮工具（X2） | 組員 3 | 把影片轉成放進 SDRAM 的資料 |
 
-模擬器有兩個用途（提案）：
+模擬器有兩個用途（2026-12-11 全組接受）：
 
 - 寫程式的人只要有 assembler 和模擬器就能開始，不用等 CPU。
 - 當 CPU 的對照組：同一支程式在模擬器和 CPU 上各跑一次，結果不一樣就是其中一邊有 bug。
@@ -496,7 +498,7 @@ CPU 的指令分兩批做（提案，2026-12-09）：
 
 第二批做好之前，這些指令觸發 UNIMPL。規格檔 v0.2.4 規定沒實作的 opcode 一律 UNIMPL，所以分批不用多寫任何硬體。分批的理由：第二批是 FSM 裡步驟最多的指令（要比 heap 上限、要讀 header、出錯時不能留下任何效果），但彩虹貓用不到；先做第一批，寫程式的人和整合就不用等它們。N1 的驗收條件不變，12/22 還是 min profile 全部做完。代價是 12/15 到 12/22 這一週同時有第二批指令和整合上板兩件事，第二批落後時會擠到彩虹貓上板。
 
-CPU 完成之前，寫程式的人用電腦上的 SLM32 模擬器開發和測試（提案，見「工具」）。
+CPU 完成之前，寫程式的人用電腦上的 SLM32 模擬器開發和測試（2026-12-11 全組接受，見「工具」）。
 
 還要回答的事：
 
@@ -552,7 +554,7 @@ Brian 的提案，要全組同意（每一題的理由見 [interfaces.md](interf
 - [ ] `KEY0` 是硬體 reset
 - [ ] `in`、`out` 當成 UNIMPL
 - [ ] 每個七段一個暫存器
-- [ ] 一組固定的 16 色調色盤
+- [x] 一組固定的 16 色調色盤：用模擬器的色表，見 [emulator.md](emulator.md) 的「畫面」（2026-12-11 全組接受）
 - [ ] vblank 脈波和「已接受中斷」同一拍來時，待處理位元留著
 - [ ] SDRAM 一次 load 讀 32 位元
 - [ ] CPU 多一條「已停機」的線到 `io_periph`，點亮一顆固定的 LED（[interfaces.md](interfaces.md) 的 P16）
@@ -561,11 +563,12 @@ Brian 的提案，要全組同意（每一題的理由見 [interfaces.md](interf
 
 - [ ] 主記憶體、`clk_gen`、reset 產生交給組員 3（見「分工」）
 - [ ] 12/15 檢查點、12/22 完成核心；CPU 的指令分兩批，12/15 第一批、12/22 第二批（見「時程與里程碑」）
-- [ ] 寫一個電腦上跑的 SLM32 模擬器，由組員 1 負責（見「工具」）
+- [x] 寫一個電腦上跑的 SLM32 模擬器，由組員 1 負責，當作 CPU 的行為對照；和規格檔不一致時以規格檔為準（見「工具」，2026-12-11 全組同意）
 - [ ] 12/22 之後所有人新寫的程式都用 Lisp；彩虹貓和在 trap 裡執行的程式用組合語言；Lisp compiler 12/22 前要能用（見「功能清單」下面的說明）
 - [ ] Lisp compiler 的設計（見 [lisp-compiler.md](lisp-compiler.md)）：先建 AST 再跑 pass，最佳化不改變 trap 行為，用 Rust 寫
 - [ ] assembler 的設計（見 [assembler.md](assembler.md)）：用 Rust 寫，預設開發環境加 Rust；GIF 工具改成輸出組合語言檔；label 用程式的名字當前綴；SLM32 規格檔 v0.2.3 把 `pushi` 改標 `S16`
-- [ ] 模擬器的設計（見 [emulator.md](emulator.md)）：`[opt]` 的指令預設由模擬器自己做，另有開關；vblank 用指令數換算；畫面只存圖檔；開關和按鈕用腳本檔；比硬體嚴格的檢查；`out` 當除錯輸出；用 Rust 寫；assembler 多輸出一份對照表
+- [x] 模擬器已經實作的設計（見 [emulator.md](emulator.md)，2026-12-11 全組接受）：`[opt]` 的指令預設由模擬器自己做，另有開關；vblank 用指令數換算；畫面只存圖檔；比硬體嚴格的檢查；`out` 當除錯輸出；用 Rust 寫
+- [ ] 模擬器還沒實作的設計（見 [emulator.md](emulator.md)）：編碼從規格檔讀；設定檔；開關和按鈕用腳本檔；assembler 多輸出一份對照表；SDRAM 的內容從檔案讀
 - [ ] 核心加入 OS v1（N5）：只有一個 task，開機、vblank 中斷時讀按鈕和更新七段、出錯時顯示 `CAUSE`，UNIMPL 也當成錯誤，模擬指令的 handler 12/22 之後再寫；組員 4 在中斷裡執行的 I/O 程式從 X1 提早到 12/22 前（見「功能清單」和「OS」）
 - [ ] 效能提升的 bonus：把一條軟體模擬的指令改成硬體做
 - [ ] 降低資源的 bonus：不排專門的工作，只訂「改小之前先打 tag、留報告」的規則
