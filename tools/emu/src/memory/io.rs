@@ -2,16 +2,13 @@ use crate::memory::BusDevice;
 
 #[derive(Default, Debug)]
 pub struct Io {
-    switch: u8,
-    led: u8,
-    hex1: u8,
-    hex2: u8,
-    hex3: u8,
-    hex4: u8,
-    hex5: u8,
-    hex6: u8,
+    switch: u16,
+    led: u16,
+    hex: [u8; 6],
     current_task: u8,
-    rendering_task: u8,
+    display_task: u8,
+    swap_mark: [bool; 4],
+    key: u8,
 }
 
 impl BusDevice for Io {
@@ -19,11 +16,45 @@ impl BusDevice for Io {
         Default::default()
     }
     fn read(&mut self, addr: u32) -> Result<Option<u32>, crate::error::EmuError> {
-        todo!()
+        let result = match addr {
+            0 => self.switch as u32,
+            1 => 0b11u32,
+            18 => self.swap_mark[self.current_task as usize] as u32,
+            2 | 4..=9 | 16 | 17 => {
+                return Err(crate::error::EmuError::ReadWriteOnlyIo {
+                    addr: addr * 4 + 0xFF00,
+                });
+            }
+            _ => {
+                return Err(crate::error::EmuError::AddrOutOfBound {
+                    addr: addr * 4 + 0xFF00,
+                });
+            }
+        };
+
+        Ok(Some(result))
     }
 
     fn write(&mut self, addr: u32, value: u32) -> Result<(), crate::error::EmuError> {
-        todo!()
+        match addr {
+            2 => self.led = value as u16 & 0x3FF,
+            4..=9 => self.hex[addr as usize - 4] = value as u8,
+            16 => self.current_task = value as u8 & 0b11,
+            17 => self.display_task = value as u8 & 0b11,
+            18 => self.swap_mark[self.current_task as usize] = true,
+            0 | 1 => {
+                return Err(crate::error::EmuError::WriteReadOnlyIo {
+                    addr: addr * 4 + 0xFF00,
+                });
+            }
+            _ => {
+                return Err(crate::error::EmuError::AddrOutOfBound {
+                    addr: addr * 4 + 0xFF00,
+                });
+            }
+        }
+
+        Ok(())
     }
 
     fn peek(&self, addr: u32) -> Result<Option<u32>, crate::error::EmuError> {
