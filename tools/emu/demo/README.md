@@ -39,9 +39,9 @@ ffmpeg -framerate 12 -i frame_%04d.ppm -vf "scale=640:480:flags=neighbor" parkou
 | `cat.hex` | `0x00000128` | 32 |
 | `parkour.hex` | `0x00000240` | 64 |
 
-## 這些圖靠的暫定做法
+## 這些圖靠的像素順序和調色盤
 
-下面兩件事還沒定（[emulator.md](../../../docs/emulator.md) 的「要決定的事」），demo 跟著模擬器目前的暫定做法：
+下面兩件事照 [emulator.md](../../../docs/emulator.md) 的「畫面」（模擬器的做法，2026-12-10）。[interfaces.md](../../../docs/interfaces.md) 寫著它們由組員 2 決定，組員 2 決定的不一樣時，demo 要跟著改：
 
 - 像素順序：一個字最左邊的像素在最高 4 bit。`stripes.hex` 一個字的 8 個像素同色，不受影響；`cat.hex` 和 `parkour.hex` 換了順序的話，每 8 個像素會左右鏡像，要用腳本重新產生。
 - 調色盤：模擬器暫定的 16 色。顏色編號寫在每支腳本的開頭。
