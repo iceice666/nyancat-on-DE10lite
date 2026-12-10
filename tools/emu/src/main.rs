@@ -5,6 +5,7 @@ use std::io::Write;
 use std::{fs::File, io::BufWriter, process::ExitCode};
 
 use clap::Parser;
+use clap::error::ErrorKind;
 use emu::{asm_parser, error::EmuError};
 use isa::{Cause, DecodeError, Instruction as I};
 use machine::{Control, Machine};
@@ -45,11 +46,11 @@ fn main_loop(
         };
 
         // Write trace result, if requested
-        if let Some(writer) = trace_writer {
-            if let Err(e) = output::write_trace_line(writer, machine, pc, raw) {
-                eprintln!("{e}");
-                return Ok(ExitCode::from(64));
-            }
+        if let Some(writer) = trace_writer
+            && let Err(e) = output::write_trace_line(writer, machine, pc, raw)
+        {
+            eprintln!("{e}");
+            return Ok(ExitCode::from(64));
         }
 
         // Handle instruction result
@@ -81,17 +82,29 @@ struct Cli {
 }
 
 fn main() -> ExitCode {
-    let Ok(cli) = Cli::try_parse() else {
-        return ExitCode::from(64);
+    let cli = match Cli::try_parse() {
+        Ok(v) => v,
+        Err(err) => {
+            err.print().unwrap();
+            match err.kind() {
+                ErrorKind::DisplayVersion
+                | ErrorKind::DisplayHelp
+                | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => return ExitCode::SUCCESS,
+                _ => {
+                    return ExitCode::from(64);
+                }
+            }
+        }
     };
 
     let mut trace_writer = match cli.trace {
-        Some(trace_file_path) => {
-            let Ok(file) = File::create(trace_file_path) else {
+        Some(trace_file_path) => match File::create(trace_file_path) {
+            Ok(file) => Some(BufWriter::new(file)),
+            Err(err) => {
+                eprintln!("{err}");
                 return ExitCode::from(64);
-            };
-            Some(BufWriter::new(file))
-        }
+            }
+        },
         None => None,
     };
 
