@@ -108,7 +108,7 @@ impl Mem {
 
         Ok(())
     }
-    pub fn peek_u32(&self, addr: u32, value: u32) -> Result<u32, EmuError> {
+    pub fn peek_u32(&self, addr: u32) -> Result<u32, EmuError> {
         let (kind, index) = self.bus_qualifier(addr)?;
         let bus_ctx = BusContext {
             current_task: self.io.current_task(),
