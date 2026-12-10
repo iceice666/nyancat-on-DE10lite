@@ -306,6 +306,7 @@ frame buffer 視窗在 `0x0010_0000` – `0x0010_257F`，對 CPU 只能寫。下
 | 讀 reset 後還沒設定過的系統暫存器：`hp`、`hl`、`env`、`epc`、`cause`、`gb` | 規格檔寫「內容未定義」，讀到什麼值沒有保證 |
 | 用到沒對齊的位址：`PC`、`SP`、`FP`、`GB` 不是 4 的倍數，`HP` 不是 8 的倍數，`pushptr` 的位址不是 8 的倍數 | 規格檔沒寫，要問組員 1 和組員 3 |
 | `pushptr` 的 tag 不是 cons、object、closure | 規格檔只寫「必須」，沒寫違反時怎麼辦。照 `result = %b \| %a`，硬體會照樣 push |
+| `trap` 的 cause、`pushspecial` 的值、`alloc` / `allocv` 的 otype 不在規格檔列出的表裡 | 規格檔沒寫。照算式，`trap` 跳到 `TVEC + 4 × %a`，`pushspecial` push 一個沒有意義的 special，`alloc` 把那個值寫進 header |
 | `FP` = 0（沒有 frame）時執行用到目前 frame 的指令：`enter`、`ldarg`、`starg`、`ldlocal`、`stlocal`、`argc`、`argref`、`tailcall`、`tailcallc` | 規格檔 v0.2.4 寫「行為未定義」。硬體會拿 `FP` = 0 算位址，讀寫到位址 0 附近的 trap 進入點表 |
 
 「沒有初始化」的判斷方法：模擬器替主記憶體的每個字多記一個記號，`.hex` 裡有的字和寫過的字才算有內容。assembler 只輸出到最後一個用到的位址，就是為了讓這種錯誤看得出來。
@@ -369,6 +370,17 @@ assembler 也應該擋這種寫法，兩邊不衝突：assembler 擋寫錯的組
 - 測試：`trap_load_32_misaligned_fb`、`trap_store_32_misaligned_sdram`、`trap_load_32_misaligned_unmapped`。
 
 這和上面「沒有 frame」排在 BOUNDS 前面不衝突：那裡是因為沒有 frame 就沒有 argc 可以讀，BOUNDS 根本判斷不了；這裡是對齊不需要匯流排就判斷得出來。兩個都是照「CPU 實際上先能判斷什麼」來排。
+
+名字欄位的值不在表裡（2026-12-10，Brian 決定）。`trap` 的 cause、`pushspecial` 的值、`alloc` 和 `allocv` 的 otype 是用名字寫的欄位（`fields.cause`、`fields.special`、`fields.otype`），規格檔只列了有名字的值，沒寫其他值怎麼辦。模擬器把它當成比硬體嚴格的檢查，停在那條指令，狀態碼 2。
+
+- 不在表裡的值：cause 是 1–9、16（vblank）、128（user）以外的值，**包括 0 和保留給之後外部中斷的 17–127**；special 是 4–255；otype 是 0 和 8–255。
+- 檢查在解碼時做，指令還沒有任何效果，所以 stack 和暫存器都是做之前的樣子。`alloc` 這類指令的其他檢查（例如 `HP` 有沒有設定過）都排在它後面。
+- 理由：assembler 對這三個欄位只收名字，組不出這些值，所以它們只會來自手寫的機器碼，或程式跳進資料區把資料當成指令執行。和 `pushptr` 的 tag 不對一樣，這幾乎一定是程式寫錯，在那條指令就停下來比較好查。
+- `trap 0`：照算式它會跳到 reset 的進入點，但不是 reset：`in_trap` 變成 1、IE 和其他暫存器都不變，開機程式在 trap 裡執行，再出任何錯就 double fault。OS 要重新開機時，在 trap handler 裡用 `wrreg epc` 寫 0 再 `iret`（會清掉 `in_trap`），不在 trap 裡時用 `jmp 0x0000`，都不需要 `trap 0`。之後 OS 決定要用 `trap 0` 的話，把 0 從這個檢查拿掉就好。
+- 17–127：程式用 `trap` 主動觸發保留給外部中斷的編號，等於在假裝外部中斷。之後真的加了新的外部中斷，再把那個編號從檢查拿掉。
+- 代價：CPU 不檢查，照算式執行，所以這種程式在板子上會照樣跑，和模擬器不一樣。
+
+沒選的做法：照算式執行，和 CPU 完全一樣，但寫錯的程式會跳到奇怪的進入點或 push 出沒有意義的值，很晚才看得出來；觸發 INVALID trap，和保留的 sysreg 一致，但要改規格檔、CPU 要跟著做，要全組同意。
 
 規格檔裡有定義的錯誤不在這張表裡，例如型別錯誤、raw memory 指令（`load_32`、`store_abs` 這類）的位址沒對齊、heap 滿。那些照規格檔觸發 trap，和 CPU 一樣。
 
@@ -455,6 +467,9 @@ stack  0x00000018
 | `PC`、`SP`、`FP`、`GB` 不是 4 的倍數，`HP` 不是 8 的倍數 | `misaligned sp 0x00010002` | 那個暫存器的值，名字換成 `pc`、`fp`、`gb`、`hp` |
 | `pushptr` 的位址不是 8 的倍數 | `misaligned pushptr 0x...` | 指令裡的位址 |
 | `pushptr` 的 tag 不是 cons、object、closure | `bad pushptr tag 0x00000005` | 指令裡的 tag 欄位（3 位元），例子是 `code` |
+| `trap` 的 cause 不在 cause 表裡（包括 0） | `unknown cause 0x0000000a` | 指令裡的 cause 欄位 |
+| `pushspecial` 的值不在 special 表裡 | `unknown special 0x00000004` | 指令裡的 special 欄位 |
+| `alloc`、`allocv` 的 otype 不在 otype 表裡 | `unknown otype 0x00000000` | 指令裡的 otype 欄位 |
 | `FP` = 0 時執行用到目前 frame 的指令 | `no frame 0x00000000` | `FP`（一定是 0，和其他原因一樣印值） |
 
 例子：`jmp_star` 跳到 `0x46`，取指令時被抓到。
@@ -594,6 +609,7 @@ sp     0x00010000
 - [x] 圖檔的格式和大小：P6 的 PPM、160 × 120、檔名 `frame_NNNN.ppm` 存在工作目錄（2026-12-10，見「畫面」）。頂層 testbench 輸出的 `.ppm` 要和組員 2 確認是不是同一種，不是的話比對前要先轉
 - [x] 模擬器的像素順序和調色盤：最左邊的像素在最高 4 bit，暫用的 16 色表，寫死在模擬器裡（2026-12-10，見「畫面」）。組員 2 決定的不一樣就跟著改
 - [x] 對齊和匯流排檢查的順序：ALIGNMENT 排在前面（2026-12-10，見「比硬體嚴格的檢查」）
+- [x] `trap` 的 cause、`pushspecial` 的值、`alloc` / `allocv` 的 otype 不在表裡：比硬體嚴格的檢查，`trap 0` 也擋（2026-12-10，見「比硬體嚴格的檢查」）
 - [ ] 切換「顯示中的 task」時，螢幕上的畫面也會變，那時要不要也存一張圖
 - [x] frame buffer 的初始內容：全部是 0，也就是調色盤的第 0 號，和板子一樣（2026-12-10，見「frame buffer 的位址」）
 - [ ] 主記憶體大小的預設值。位址區留了 1 MB，實際大約 100 KB，要等 fitter report
