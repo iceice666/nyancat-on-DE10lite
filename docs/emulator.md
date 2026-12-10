@@ -91,6 +91,14 @@ reset 後的狀態照規格檔和 spec 的提案：`PC` = 0、`SP` = `0x0001_000
 - 運算元不是 FIXNUM 又除以 0 時，先 TYPE_ERROR，再 DIV_ZERO：和 `fxadd` 這些先檢查型別一致。
 - 其他照規格檔：`fxdiv` 往 0 截斷（−7 ÷ 2 = −3），`fxmod` 的正負號跟被除數（−7 mod 2 = −1、7 mod −2 = 1），除以 0 觸發 DIV_ZERO，乘積超出範圍觸發 OVERFLOW，運算元不是 FIXNUM 觸發 TYPE_ERROR。trap 都是 precise：兩個運算元都還在 stack 上。
 
+`load_8`、`load_16`、`store_8`、`store_16`（2026-12-11，Brian 決定）：照規格檔的建議，以字為單位做。
+
+- 讀：讀出 `addr & !3` 那個字，右移 `8 × (addr & 3)` 位，取低 8 或 16 位（小端）。寫：讀出那個字，換掉那幾個 byte，整個字寫回去（read-modify-write），寫成功後才 pop。16 位元的 `addr` 是奇數時，在讀之前觸發 ALIGNMENT。
+- 匯流排的錯誤（沒初始化、unmapped、讀 frame buffer、讀只能寫的 I/O）報的是字的位址 `addr & !3`，不是指令給的位址。例如 `load_8 0x1001` 讀到沒寫過的字，報 `uninitialized read 0x00001000`。
+- `store_8`、`store_16` 寫進從沒寫過的字時，read-modify-write 的「讀」就報 `uninitialized read`。要逐 byte 寫一塊新的記憶體，先用 `store_32` 把那幾個字寫過。
+- 理由：開了 `--min` 時這四條交給 UNIMPL handler，handler 只能用 `load_32`、`store_32` 讀寫整個字，報的錯也是字的位址、也會讀到沒初始化的字。模擬器自己做時和 handler 一樣，同一支程式開不開 `--min`，錯誤都相同；匯流排也本來就只有字的讀寫。
+- 沒選的做法：報指令給的位址（比較好對照程式，但和 handler 不同）；沒初始化的字當成 0（逐 byte 寫新陣列方便，但會藏住讀到沒寫過的 byte，也和 handler 不同）；主記憶體每個 byte 記一個「有沒有寫過」（最精確，但要改存法，也還是和 handler 不同）。
+
 - 好處：寫程式的人不用等 handler 寫好就能用乘法和除法；寫 handler 的人打開開關，就能在模擬器上測它。
 - 代價：每條 `[opt]` 指令有兩條路要測。
 
