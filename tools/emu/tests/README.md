@@ -73,6 +73,8 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `stack_dup_drop_pick` | `pick n` 從頂端往下數、`pick 0` 等於 `dup`、`drop`、`dup` | 1 2 3 → `pick 2` → 1 2 3 1 → `drop` → 1 2 3 → `pick 0` → 1 2 3 3 → `pick 3` → 1 2 3 3 1 → `dup` → 1 2 3 3 1 1。頂端是第 0 格；`pick` 少算一格的話會拿到 2 |
 | `rdreg_sp` | `SP` 指下一個空格；`rdreg sp` push 執行前的 `SP` | push 一個值後 `SP` = `0x00010004`，`rdreg sp` push 的就是它 |
 | `wrreg_status` | `wrreg status` 只寫 IE；in_trap 唯讀，保留的位元寫入忽略 | 寫 `0xffff` 後讀回 `0x1`；再寫 `0xfffe` 後讀回 `0x0`。IE = 1 只有幾條指令，vblank 預設每 84,000 條才來一次，不會進中斷 |
+| `wrreg_sp` | `wrreg sp` 先 pop 再寫（規格檔：pop stack top，寫入 special register），`SP` 剛好等於寫進去的值 | 寫 `0x00010008` 後 `pushi 7`：`0x38` 寫到 `0x00010008`，`SP` = `0x0001000c`，stack 是 `0x00010008 0x8 0x38`（前兩格是組出位址時留下的）。先寫再 pop 的話 `SP` 少 4，最後是 `0x00010008`、stack 只有兩格 |
+| `wrreg_fp` | `wrreg fp` 寫進 `FP` 並 pop | `fp` = `0x00002000`、stack 是空的。沒有指令用到 `FP`，所以那裡沒有 frame 也沒關係 |
 | `store_load_abs` | `store_abs`、`load_abs` | 寫到 `0x1000` 再讀回來是 `0x38`。`0x1000` 不在 `.hex` 裡，所以也測「寫過的字算有內容」，不會被「讀沒初始化的記憶體」擋下來 |
 | `trap_load_abs_misaligned` | `load_abs` 的位址不是 4 的倍數觸發 ALIGNMENT（規格檔定義的 trap，不是狀態碼 2）；fault 是 precise | `load_abs 0x0002`：讀的範圍在 `.hex` 裡，避開「讀沒初始化的記憶體」。`CAUSE` = 7、`EPC` = `0x48`、停在 `0x1c`；沒有 push，stack 只有之前的 `0x08` |
 | `trap_store_abs_misaligned` | `store_abs` 的位址不是 4 的倍數觸發 ALIGNMENT；fault 是 precise | `store_abs 0x1001`：`CAUSE` = 7、`EPC` = `0x48`、停在 `0x1c`；沒有 pop，`0x38` 還在 stack 上 |
@@ -137,6 +139,8 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `error_unset_epc` | 指令自己讀到沒設定過的暫存器 | 沒進過 trap 就 `iret`，要讀 `EPC` |
 | `error_unset_gb` | 讀全域變數時 `GB` 沒設定過 | `ldglobal 0` 的位址是 `GB + 0`，要讀 `GB` |
 | `error_misaligned_gb` | `GB` 不是 4 的倍數 | `wrreg gb` 設成 2 時不停，用到它的 `ldglobal`（`0x08`）才停；`gb` 印 `0x00000002` |
+| `error_misaligned_sp` | `SP` 不是 4 的倍數 | `wrreg sp` 設成 `0x00010006` 時不停，用到它的 `pushi`（`0x18`）才停：`misaligned sp 0x00010006`。沒檢查的話字編號丟掉低 2 bit，`0x38` 會悄悄寫進 `0x00010004`。stack 照「`0x00010000` 印到 `SP − 4`」只印 `0x00010000` 那一格 |
+| `error_misaligned_fp` | `FP` 不是 4 的倍數 | `wrreg fp` 設成 `0x2002` 時不停，用到它的 `ldarg 0`（`0x08`）才停：`misaligned fp 0x00002002`。`FP` 不是 0，所以不是 `no frame`；沒檢查的話會去讀 argc（`FP + 12`），變成 `uninitialized read` |
 | `error_misaligned_pushptr` | `pushptr` 的位址不是 8 的倍數 | `pushptr cons 0x0004`，原因的值是指令裡的位址 4 |
 | `error_pushptr_tag` | `pushptr` 的 tag 不是 cons、object、closure | `pushptr code 0x0008`：位址有對齊，只會碰到 tag 的檢查。原因是 `bad pushptr tag 0x00000005`（tag 欄位），停在 `pushptr` 自己的位址 `0x04`，stack 只有之前的 `0x08` |
 | `error_unknown_cause` | `trap` 的 cause 不在 cause 表裡（1–9、16、128） | `trap 0x0a`：`unknown cause 0x0000000a`，停在 `0x04`。沒有進 trap：`epc`、`cause` 沒設定、`status` 是 0 |
