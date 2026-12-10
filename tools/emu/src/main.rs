@@ -37,7 +37,11 @@ fn main_loop(
             Ok(inst) => machine.execute(inst)?,
             Err(DecodeError::Unimpl { .. }) => machine.trap(Cause::Unimpl, false)?,
             Err(DecodeError::ReservedSysreg { .. }) => machine.trap(Cause::Invalid, false)?,
-            Err(err) => return Err(err.into()),
+            Err(DecodeError::UnknownField { field, value }) => match field {
+                isa::FieldKind::Cause => return Err(EmuError::UnknownCause { value }),
+                isa::FieldKind::Special => return Err(EmuError::UnknownSpecial { value }),
+                isa::FieldKind::Otype => return Err(EmuError::UnknownOtype { value }),
+            },
         };
 
         // Write trace result, if requested

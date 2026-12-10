@@ -53,8 +53,6 @@ pub enum EmuError {
     /// The value is the otype field.
     #[error("unknown otype {value:#010x}")]
     UnknownOtype { value: u8 },
-    #[error("Invalid instruction {0}")]
-    InstructionDecode(#[from] isa::DecodeError),
 }
 
 /// What was misaligned: `pc`, `sp`, `fp`, `gb` must be multiples of 4,
