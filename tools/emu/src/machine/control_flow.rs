@@ -84,8 +84,48 @@ impl Machine {
 
         Ok(Control::Jumped)
     }
-    pub(super) fn op_tailcall(&mut self, _target: u16, _argc: u8) -> ExecResult {
-        todo!()
+    pub(super) fn op_tailcall(&mut self, target: u16, argc: u8) -> ExecResult {
+        let old_sp = self.reg.read(isa::Sysreg::Sp)?;
+        if !old_sp.is_multiple_of(4) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Sp,
+                value: old_sp,
+            });
+        }
+        let old_fp = self.reg.read(isa::Sysreg::Fp)?;
+        if old_fp == 0 {
+            return Err(EmuError::NoFrame { fp: old_fp });
+        }
+        if !old_fp.is_multiple_of(4) {
+            return Err(EmuError::MisalignedRegisterValue {
+                what: emu::error::Misaligned::Fp,
+                value: old_fp,
+            });
+        }
+        //////////////////////////////////////////////////////////////////////
+
+        let argc = argc as u32;
+
+        let old_argc = self.mem.read_u32(old_fp + 12)?;
+        let base = old_fp - 4 * old_argc;
+
+        let new_arg_src = old_sp - 4 * argc;
+        let new_fp = base + 4 * argc;
+        let new_sp = new_fp + 16;
+
+        let old_metadata = self.mem.read_words(old_fp, 3)?;
+        let new_args = self.mem.read_words(new_arg_src, argc as usize)?;
+        self.mem.write_words(base, &new_args)?;
+        self.mem.write_words(new_fp, &old_metadata)?;
+        self.mem.write_u32(new_fp + 12, argc)?;
+
+        //////////////////////////////////////////////////////////////////////
+
+        self.reg.write(isa::Sysreg::Sp, new_sp);
+        self.reg.write(isa::Sysreg::Fp, new_fp);
+        self.pc = target as u32;
+
+        Ok(Control::Jumped)
     }
     pub(super) fn op_tailcallc(&mut self, _argc: u8) -> ExecResult {
         todo!()
