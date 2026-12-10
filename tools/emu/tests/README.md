@@ -259,6 +259,31 @@ stdout 要是空的，原因印到 stderr，judge 不比對 stderr。
 | `error_tailcall_no_frame` | `FP` = 0 時 tailcall | `no frame 0x00000000`，停在 `0x04` |
 | `min_tailcall_unimpl` | `--min` 時觸發 UNIMPL，在檢查 frame 之前 | `FP` = 0 也不報 `no frame`：`CAUSE` = 9、`EPC` = `0x48`、停在 `0x24` |
 
+### heap 指令
+
+規則見 emulator.md 的「heap 指令」。程式開頭用 `wrreg hp`、`wrreg hl` 設 `HP` = `0x2000`、`HL` = `0x2100`（有的測試另外設 `HL`），最後的狀態也比 `hp`、`hl`，所以測得到 `HP` 有沒有照大小前進。trap 的測試用 trap 進入點表，trap 都是 precise：stack 和 `HP` 沒改。
+
+| 測試 | 測什麼 | 答案的重點 |
+| --- | --- | --- |
+| `heap_cons_car_cdr` | `cons`、`car`、`cdr` | 結果 `0x2001`（tag 001）、`HP` = `0x2008`；car `0x08`、cdr `0x10` |
+| `heap_rplac` | `rplaca`、`rplacd` 改兩格，pair 留在 stack 上 | 讀回 `0x28`、`0x30` |
+| `trap_heap_full_cons` | 剛好用到 `HL` 不算超過，多一個 cons 就 HEAP_FULL | `HL` = `0x2008`：第一個成功，第二個 `CAUSE` = 5、停在 `0x14`，`HP` 還是 `0x2008`，3、4 還在 stack 上 |
+| `trap_car_nil` | NIL 不是 cons | TYPE_ERROR，停在 `0x04` |
+| `heap_alloc` | 大小取到 8 的倍數、header 的格式、`objlen`、`objtype` | `alloc 1, 2` 佔 16 byte → `HP` = `0x2010`；`alloc 1, 3` 佔 16 → `0x2020`；header `0x01000002`、`0x01000003` |
+| `heap_objset_objref` | `objset` 後 `objref` 讀回，object 留在 stack 上 | 第 1 格 `0x48`、第 0 格 `0x38` |
+| `heap_allocv` | `allocv` 從 stack 拿長度 | 長度 3、type 2 → `objlen` `0x18`、`objtype` `0x10` |
+| `trap_objref_bounds` | index 等於長度 | BOUNDS，停在 `0x10` |
+| `trap_objref_negative` | 負的 index（提案） | BOUNDS |
+| `trap_objref_index_type` | index 不是 FIXNUM（提案） | TYPE_ERROR |
+| `trap_objref_not_object` | 對 cons 做 `objref`，object 的 tag 最先檢查 | TYPE_ERROR |
+| `trap_allocv_negative`、`trap_allocv_type` | `allocv` 的長度是 −1、NIL | BOUNDS、TYPE_ERROR，`HP` 還是 `0x2000` |
+| `trap_allocv_too_long` | 長度 65,536 放不進 16 位元（提案） | BOUNDS |
+| `trap_heap_full_alloc` | `alloc` 剛好用到 `HL` 可以，再配置 8 byte 就 HEAP_FULL | `HL` = `0x2010`；`alloc 1, 0` 也佔 8 byte |
+| `error_objref_uninit` | payload 不初始化 | 讀 `0x2004` → `uninitialized read 0x00002004`，狀態碼 2 |
+| `error_misaligned_hp` | `HP` 不是 8 的倍數，用到時才停 | `HP` = `0x2004`，`cons` 時 `misaligned hp 0x00002004`，狀態碼 2 |
+
+標「提案」的三個測試，全組決定不一樣的話要改。
+
 ## 還沒有的測試
 
 下面這些要等格式或功能先定，emulator.md 的「怎麼測」列了完整的清單：
