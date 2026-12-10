@@ -9,11 +9,15 @@ pub struct Io {
     display_task: u8,
     swap_mark: [bool; 4],
     key: u8,
+    handle_vblank: bool,
 }
 
 impl Io {
     pub(super) fn swap_mark(&self) -> [bool; 4] {
         self.swap_mark
+    }
+    pub(super) fn reset_swap_mark(&mut self) {
+        self.swap_mark = [false, false, false, false];
     }
     pub(super) fn display_task(&self) -> u8 {
         self.display_task
@@ -21,8 +25,14 @@ impl Io {
     pub(super) fn current_task(&self) -> u8 {
         self.current_task
     }
-    pub(super) fn reset_swap_mark(&mut self) {
-        self.swap_mark = [false, false, false, false];
+    pub(super) fn handle_vblank(&self) -> bool {
+        self.handle_vblank
+    }
+    pub(super) fn register_vblank(&mut self) {
+        self.handle_vblank = true;
+    }
+    pub(super) fn reset_handle_vblank(&mut self) {
+        self.handle_vblank = false;
     }
 }
 

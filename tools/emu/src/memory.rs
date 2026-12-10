@@ -69,7 +69,19 @@ impl Mem {
         }
     }
 
+    pub fn handle_vblank(&self) -> bool {
+        self.io.handle_vblank()
+    }
+
+    pub fn reset_vblank(&mut self) {
+        self.io.reset_handle_vblank();
+    }
+
     pub fn trigger_vblank(&mut self) -> Option<Box<[u32; 2400]>> {
+        // Register vblank event
+        self.io.register_vblank();
+
+        // Swap framebuffer
         let display_task = self.io.display_task();
         let swap_mark = self.io.swap_mark();
 
