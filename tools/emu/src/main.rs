@@ -42,33 +42,20 @@ fn main_loop(machine: &mut Machine, program: Vec<u32>) -> Result<ExitCode, EmuEr
             });
         }
         let raw = machine.mem.read_u32(machine.pc)?;
-        match I::decode(raw) {
-            Ok(inst) => match machine.execute(inst)? {
-                Control::Next => machine.pc += 4,
-                Control::Jumped => {}
-                Control::Halt => return Ok(ExitCode::SUCCESS),
-                Control::DoubleFault => return Ok(ExitCode::FAILURE),
-            },
-            Err(DecodeError::Unimpl { .. }) => {
-                let ctrl = machine.trap(Cause::Unimpl, false)?;
-                match ctrl {
-                    Control::Next => machine.pc += 4,
-                    Control::Jumped => {}
-                    Control::Halt => return Ok(ExitCode::SUCCESS),
-                    Control::DoubleFault => return Ok(ExitCode::FAILURE),
-                }
-            }
-            Err(DecodeError::ReservedSysreg { .. }) => {
-                let ctrl = machine.trap(Cause::Invalid, false)?;
-                match ctrl {
-                    Control::Next => machine.pc += 4,
-                    Control::Jumped => {}
-                    Control::Halt => return Ok(ExitCode::SUCCESS),
-                    Control::DoubleFault => return Ok(ExitCode::FAILURE),
-                }
-            }
+        let control = match I::decode(raw) {
+            Ok(inst) => machine.execute(inst)?,
+            Err(DecodeError::Unimpl { .. }) => machine.trap(Cause::Unimpl, false)?,
+            Err(DecodeError::ReservedSysreg { .. }) => machine.trap(Cause::Invalid, false)?,
             Err(err) => return Err(err.into()),
-        }
+        };
+
+        match control {
+            Control::Next => machine.pc += 4,
+            Control::Jumped => {}
+            Control::Halt => return Ok(ExitCode::SUCCESS),
+            Control::DoubleFault => return Ok(ExitCode::FAILURE),
+        };
+
         machine.vblank_counter += 1;
         if machine.vblank_counter >= 84000
             && let Some(frame) = machine.trigger_vblank()
