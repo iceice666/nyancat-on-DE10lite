@@ -1,0 +1,11 @@
+// error_store_8_frame_buffer: store_8 寫 frame buffer 的 0x00100001。read-modify-write 要先讀那個字，
+// frame buffer 只能寫，所以報 read frame buffer，位址是字的位址 0x00100000。停在 store_8 的位址 0x18。狀態碼 2。
+// 每行：機器碼  // 位址  指令  說明
+11000010  // 00000000  pushraw 0x0010
+11000010  // 00000004  pushraw 0x0010
+26000000  // 00000008  rshl
+11000001  // 0000000c  pushraw 0x0001
+23000000  // 00000010  ror                  ; 0x00100001
+110000ab  // 00000014  pushraw 0x00ab
+53000000  // 00000018  store_8              ; 要先讀 -> read frame buffer
+01000000  // 0000001c  halt                 ; 不會執行到

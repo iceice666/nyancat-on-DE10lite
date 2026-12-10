@@ -126,7 +126,7 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 
 ### 比硬體嚴格的檢查（狀態碼 2）
 
-原因的寫法照 emulator.md 的「終端機的輸出和狀態碼」。出錯時印出的是那條指令做之前的狀態，指令要 pop 的值還在 stack 上（emulator.md 的「比硬體嚴格的檢查」，2026-12-10 定）。讀一個字時報字的位址還是 byte 的位址還沒定，所以這些測試都不讀只寫過一部分的字。
+原因的寫法照 emulator.md 的「終端機的輸出和狀態碼」。出錯時印出的是那條指令做之前的狀態，指令要 pop 的值還在 stack 上（emulator.md 的「比硬體嚴格的檢查」，2026-12-10 定）。`load_8` 這類以 byte 讀寫的指令出錯時，報的是字的位址（emulator.md 的「`[opt]` 的指令」，2026-12-11 定）。
 
 位址解碼的測試照 interfaces.md 的位址表，用完整的範圍比：不在主記憶體、I/O、frame buffer 視窗、SDRAM 四個區域裡的位址都是 `unmapped address`。超過 64 KB 的位址用 `pushraw`、`rshl`、`ror` 拼出來，再交給 `load_32` 或 `store_32`。
 
@@ -232,6 +232,21 @@ stdout 要是空的，原因印到 stderr，judge 不比對 stderr。
 
 `trap_fxdiv_type_before_zero` 和 `trap_fxdiv_min_overflow` 測的是提案，全組決定不一樣的話要改。
 
+### byte / halfword 讀寫（`load_8`、`load_16`、`store_8`、`store_16`，`[opt]`）
+
+規則見 emulator.md 的「`[opt]` 的指令」：以字為單位讀寫，小端（位址 `a + k` 是 bit `8k+7 : 8k`）；寫是 read-modify-write；匯流排的錯誤報字的位址。前四個先用 `store_32` 把 `0x44332211` 寫到 `0x1000`。
+
+| 測試 | 測什麼 | 答案的重點 |
+| --- | --- | --- |
+| `load_8_bytes` | 一個字的 4 個 byte、小端、前面補 0 | 讀 `0x1000`–`0x1003` 得 `0x11 0x22 0x33 0x44`；大端的話順序相反 |
+| `load_16_halves` | 低半和高半 | `load_16 0x1000` → `0x2211`、`load_16 0x1002` → `0x4433` |
+| `store_8_one_byte` | 只改一個 byte、只寫值的低 8 位 | `store_8 0x1002` 寫 `0x01ab` → 字變成 `0x44ab2211`。寫錯位置會是 `0x4433ab11` 或 `0xab332211` |
+| `store_16_half` | 只改半個字、只寫值的低 16 位 | `store_16 0x1002` 寫 `0x0001beef` → `0xbeef2211` |
+| `trap_load_16_misaligned`、`trap_store_16_misaligned` | 16 位元的位址是奇數觸發 ALIGNMENT，在讀之前 | `CAUSE` = 7、停在 `0x1c`；那裡沒寫過，但不會報 `uninitialized read`；沒有 pop |
+| `error_load_8_uninit` | 讀到沒寫過的字，報字的位址 | `load_8 0x1001` → `uninitialized read 0x00001000`，不是 `0x1001` |
+| `error_store_8_uninit` | 寫進沒寫過的字：read-modify-write 的「讀」報錯 | `store_8 0x2001` → `uninitialized read 0x00002000`，位址和值還在 stack 上 |
+| `error_store_8_frame_buffer` | 寫 frame buffer 也要先讀 | `store_8 0x00100001` → `read frame buffer 0x00100000` |
+
 ## 還沒有的測試
 
 下面這些要等格式或功能先定，emulator.md 的「怎麼測」列了完整的清單：
@@ -241,7 +256,6 @@ stdout 要是空的，原因印到 stderr，judge 不比對 stderr。
 - 「比硬體嚴格的檢查」的其他情況：
   - I/O 範圍內沒列在表上的位址（例如 `0xFF0C`）：要等組員 4 決定。
   - 讀 `SW`：指令列參數的名字還沒定。
-  - 只寫過一部分的字，要等「報字的位址還是 byte 的位址」定了。
   - 超過主記憶體大小的位址：主記憶體大小的預設值還沒定。
   - `SP`、`FP`、`HP` 沒對齊：`SP` 比 `0x00010000` 低時 stack 怎麼印還沒定；`FP`、`HP` 要用到 frame 或配置記憶體的指令，比較複雜，之後再寫。
   - `ldenv`、`stenv`、`makeclosure` 的 environment 檢查：要先在 heap 上配置 object。

@@ -1,0 +1,7 @@
+// error_store_8_uninit: store_8 寫進沒寫過的字 0x2000。read-modify-write 的「讀」報 uninitialized read，
+// 位址是字的位址 0x2000（emulator.md，2026-12-11）。停在 store_8 的位址 0x08，位址和值都還在 stack 上。狀態碼 2。
+// 每行：機器碼  // 位址  指令  說明
+11002001  // 00000000  pushraw 0x2001
+110000ab  // 00000004  pushraw 0x00ab
+53000000  // 00000008  store_8              ; 字沒寫過
+01000000  // 0000000c  halt                 ; 不會執行到
