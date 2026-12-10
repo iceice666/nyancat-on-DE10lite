@@ -203,6 +203,18 @@ stdout 要是空的，原因印到 stderr，judge 不比對 stderr。
 
 沒有 `--min` 時 `out` 照常印出值，由 `countdown_out` 測。
 
+### vblank 中斷
+
+規則見 emulator.md 的「時間和 vblank」和規格檔的「外部中斷」。這些測試依賴預設的時間：第 84,000 條指令做完後 vblank 待處理。程式都用 trap 進入點表，停在第 16 號進入點 `0x40` 就是進了中斷。空轉用 `jmp` 跳回自己。
+
+| 測試 | 測什麼 | 答案的重點 |
+| --- | --- | --- |
+| `vblank_interrupt` | IE = 1、`in_trap` = 0 時接受中斷 | `CAUSE` = `0x10`、`EPC` = 還沒執行的 `0x4c`（不是加 4）、停在 `0x40`，`status` = `0x3` |
+| `vblank_ie_off` | IE = 0 時不接受，`--max-steps 100000` | 跑到 `step limit at 0x00000044`，`CAUSE`、`EPC` 沒設定 |
+| `vblank_pending_in_trap` | `in_trap` = 1 時保持待處理，`iret` 後在返回位置的指令執行前接受 | handler 倒數約 12 萬條指令後 `iret` 到 `0x48`；`0x48` 的 `halt` 沒執行就進中斷：`CAUSE` = `0x10`（不是 trap 留下的 1）、`EPC` = `0x48`、停在 `0x40` |
+| `vblank_entry_not_a_step` | 進入中斷不算一步，`--max-steps 84001` | 84,000 條後進中斷，`0x40` 的 `halt` 是第 84,001 步，照 `halt` 結束。算一步的話會是 `step limit at 0x00000040` |
+| `vblank_step_limit_first` | step limit 和中斷同一輪成立時 step limit 先，`--max-steps 84000` | `step limit at 0x0000004c`，沒進中斷：`CAUSE` 沒設定、`status` = `0x1` |
+
 ## 還沒有的測試
 
 下面這些要等格式或功能先定，emulator.md 的「怎麼測」列了完整的清單：
