@@ -215,6 +215,23 @@ stdout 要是空的，原因印到 stderr，judge 不比對 stderr。
 | `vblank_entry_not_a_step` | 進入中斷不算一步，`--max-steps 84001` | 84,000 條後進中斷，`0x40` 的 `halt` 是第 84,001 步，照 `halt` 結束。算一步的話會是 `step limit at 0x00000040` |
 | `vblank_step_limit_first` | step limit 和中斷同一輪成立時 step limit 先，`--max-steps 84000` | `step limit at 0x0000004c`，沒進中斷：`CAUSE` 沒設定、`status` = `0x1` |
 
+### FIXNUM 乘除（`fxmul`、`fxdiv`、`fxmod`，`[opt]`）
+
+沒有 `--min` 時模擬器自己做。規則見規格檔的 FIXNUM ALU 和 emulator.md 的「`[opt]` 的指令」。FIXNUM n 是 `n << 3`；負數用 `pushi` 的 signed 立即值。trap 的測試用 trap 進入點表，兩個運算元都還在 stack 上（precise）。
+
+| 測試 | 測什麼 | 答案的重點 |
+| --- | --- | --- |
+| `fx_mul` | 乘法，含負數和範圍的邊界 | 6 × 7 → `0x150`、−6 × 7 → `0xfffffeb0`、−2¹⁴ × 2¹⁴ = −2²⁸ 是 FIXNUM 最小值，不是 OVERFLOW → `0x80000000`。取值時沒保留正負號的話負數會錯 |
+| `fx_div` | 往 0 截斷 | 7 ÷ 2 = 3、−7 ÷ 2 = −3（`0xffffffe8`，不是 −4）、7 ÷ −2 = −3、−8 ÷ −2 = 4 |
+| `fx_mod` | 正負號跟著被除數 | 7 mod 2 = 1、−7 mod 2 = −1（`0xfffffff8`）、7 mod −2 = 1（跟著除數的話是 −1）、−8 mod 3 = −2 |
+| `trap_fxmul_overflow` | 乘積超出 29 位元 signed | 2¹⁴ × 2¹⁴ = 2²⁸ > 2²⁸ − 1：`CAUSE` = 2、`EPC` = `0x4c`、停在 `0x08` |
+| `trap_fxdiv_zero`、`trap_fxmod_zero` | 除以 0 | `CAUSE` = 3、`EPC` = `0x4c`、停在 `0x0c` |
+| `trap_fxmul_type` | 運算元不是 FIXNUM | NIL × 1：`CAUSE` = 1、停在 `0x04` |
+| `trap_fxdiv_type_before_zero` | 不是 FIXNUM 又除以 0 時先 TYPE_ERROR（emulator.md，提案） | NIL ÷ 0：`CAUSE` = 1，不是 3 |
+| `trap_fxdiv_min_overflow` | MIN ÷ −1 觸發 OVERFLOW（規格檔沒寫，emulator.md，提案） | −2²⁸ 用 raw 指令組出 `0x80000000`，÷ −1：`CAUSE` = 2、`EPC` = `0x54`、停在 `0x08` |
+
+`trap_fxdiv_type_before_zero` 和 `trap_fxdiv_min_overflow` 測的是提案，全組決定不一樣的話要改。
+
 ## 還沒有的測試
 
 下面這些要等格式或功能先定，emulator.md 的「怎麼測」列了完整的清單：
