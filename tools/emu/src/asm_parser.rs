@@ -1,12 +1,7 @@
-use std::env;
 use std::fs;
 use std::process::ExitCode;
 
-pub fn parse() -> Result<Vec<u32>, ExitCode> {
-    let Some(path) = env::args().nth(1) else {
-        eprintln!("usage: <prog> <file.hex>");
-        return Err(ExitCode::from(64));
-    };
+pub fn parse(path: String) -> Result<Vec<u32>, ExitCode> {
     let Ok(content) = fs::read_to_string(path) else {
         eprintln!("unable read file");
         return Err(ExitCode::from(64));
