@@ -123,6 +123,28 @@ reset 後的狀態照規格檔和 spec 的提案：`PC` = 0、`SP` = `0x0001_000
 4. `allocv` 的長度大於 65,535：BOUNDS。header 的長度只有 16 位元，放不下；規格檔只寫了「非負 FIXNUM」。
 5. `HP` + 大小超過 32 位元：當成 HEAP_FULL。實際上不會發生，但計算時不能讓它繞回小的位址。
 
+## closure 和 environment 的指令
+
+`makeenv`、`ldenv`、`stenv`、`makeclosure`、`closureenv`、`closurecode`、`callc`、`tailcallc` 照規格檔做，配置的規則和「heap 指令」一樣（先檢查，空間夠了才寫，HEAP_FULL 是 precise）。重點：
+
+- **environment** 是 otype 5 的一般 object，有 header。`makeenv n` 佔 `4 × (1 + n)` byte 再取到 8 的倍數，和 `alloc 5, n` 一樣，只是 payload 從 stack 填好。
+- **closure** 和 cons 一樣沒有 header，佔 8 byte：`+0` 是 code 的位址（raw），`+4` 是 environment（NIL 或 environment）。結果是 `HP | 011`。`closurecode` 回傳 raw 的位址，`closureenv` 回傳 tagged 的值。
+- `ldenv`、`stenv`、`makeclosure` 硬體只檢查 tag，模擬器另外檢查 otype 和格數，見「比硬體嚴格的檢查」。
+- `callc` 建立的 frame 和 `call` 一樣，存進 frame 的是**呼叫前**的 `ENV`，所以和 `call` 一樣算讀 `ENV`。之後 `ENV` = closure 的 environment，`PC` = closure 的 code。`ret` 從 frame 拿回呼叫前的 `ENV`。
+- `tailcallc` 和 `tailcall` 一樣搬參數；frame 裡的 saved ENV 不變（還是原本呼叫者的），只有 `ENV` 暫存器換成 closure 的 environment。`tailcallc` 是 `[opt]`，`--min` 時觸發 UNIMPL。
+
+規格檔沒寫清楚的地方（2026-12-11，Brian 決定；第 4、5 點會影響硬體，要寫進規格檔的話要全組同意）：
+
+1. **`makeenv` 的順序**：`capture0` 在 stack 最深處，放進 `payload[0]`；最上面的放進最後一格。和 `lisp-compiler.md` 的寫法一致：先 push `n` 再 push `m`，`makeenv 2` 之後 `n` 是 `ldenv 0`。
+2. **`makeenv 0` 合法**：配置長度 0 的 environment，佔 8 byte，和 `alloc 5, 0` 一樣。
+3. **`makeclosure` 的 code 位址**是指令裡的 16 位元立即值，所以 closure 的本體要放在前 64KB。這是編碼的限制，不用改；位址沒對齊的話，在跳過去取指令時才被抓到，和 `jmp` 一樣。
+4. **檢查的順序**：先檢查運算元，再檢查 `HP`、空間或 frame。
+   - `ldenv`、`stenv`：`ENV` 沒設定過 → `ENV` 的 tag 不是 object（TYPE_ERROR，`ENV` 是 NIL 也算）→ 不是 environment（`env not environment`）→ 格數超出長度（`env slot out of range`）。
+   - `makeclosure`：environment 不是 NIL 也不是 object（TYPE_ERROR）→ 是別種 object（`closure env not environment`）→ `HP` → HEAP_FULL。型別錯的話不會先觸發 HEAP_FULL，也就不會白白跑一次 GC。
+   - `callc`：closure 的 tag（TYPE_ERROR，closure 和參數都還在 stack 上）→ 建立 frame。
+   - `tailcallc`：`--min` 時 UNIMPL → closure 的 tag（TYPE_ERROR）→ `FP` = 0（`no frame`）→ 搬參數。
+5. **`callc`、`tailcallc` 的 closure 先拿掉再建 frame**：pop 掉 closure 之後，stack 頂端是第 0 個參數，之後和 `call`、`tailcall` 完全一樣。所以新的 `FP` 是 pop 之後的 `SP`。
+
 ## 時間和 vblank
 
 板子上每 420,000 個時脈（800 × 525）來一次 vblank。模擬器沒有時脈，只會數做了幾條指令，所以要換算。
