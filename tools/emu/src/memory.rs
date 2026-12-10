@@ -15,7 +15,7 @@ pub trait BusDevice {
     where
         Self: Sized;
     fn read(&mut self, addr: u32) -> Result<Option<u32>, EmuError>;
-    fn write(&mut self, addr: u32) -> Result<&mut Option<u32>, EmuError>;
+    fn write(&mut self, addr: u32, value: u32) -> Result<(), EmuError>;
     fn peek(&self, addr: u32) -> Result<Option<u32>, EmuError>;
 }
 
@@ -86,8 +86,7 @@ impl Mem {
     pub fn write_u32(&mut self, addr: u32, value: u32) -> Result<(), EmuError> {
         let (device, index) = self.bus_selector(addr)?;
 
-        let cell = device.write(index)?;
-        *cell = Some(value);
+        device.write(index, value)?;
 
         Ok(())
     }

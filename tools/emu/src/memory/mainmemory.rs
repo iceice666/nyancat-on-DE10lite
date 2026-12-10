@@ -18,9 +18,10 @@ impl BusDevice for Mainmemory {
         Ok(cell)
     }
 
-    fn write(&mut self, addr: u32) -> Result<&mut Option<u32>, crate::error::EmuError> {
+    fn write(&mut self, addr: u32, value: u32) -> Result<(), crate::error::EmuError> {
         let cell = unsafe { (*self.0).get_unchecked_mut(addr as usize) };
-        Ok(cell)
+        *cell = Some(value);
+        Ok(())
     }
 
     fn peek(&self, addr: u32) -> Result<Option<u32>, crate::error::EmuError> {

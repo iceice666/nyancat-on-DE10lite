@@ -17,7 +17,7 @@ impl BusDevice for Sdram {
         })
     }
 
-    fn write(&mut self, addr: u32) -> Result<&mut Option<u32>, crate::error::EmuError> {
+    fn write(&mut self, addr: u32, value: u32) -> Result<(), crate::error::EmuError> {
         Err(crate::error::EmuError::WriteSdram {
             addr: (addr << 2) + 0x0400_0000,
         })

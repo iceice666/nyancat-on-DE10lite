@@ -22,7 +22,7 @@ impl BusDevice for Io {
         todo!()
     }
 
-    fn write(&mut self, addr: u32) -> Result<&mut Option<u32>, crate::error::EmuError> {
+    fn write(&mut self, addr: u32, value: u32) -> Result<(), crate::error::EmuError> {
         todo!()
     }
 
