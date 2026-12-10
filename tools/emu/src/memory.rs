@@ -10,21 +10,25 @@ use sdram::Sdram;
 
 use crate::error::EmuError;
 
+#[derive(Copy, Clone, Debug)]
+pub struct BusContext {
+    current_task: u8,
+}
+
 pub trait BusDevice {
     fn init() -> Self
     where
         Self: Sized;
-    fn read(&mut self, addr: u32) -> Result<Option<u32>, EmuError>;
-    fn write(&mut self, addr: u32, value: u32) -> Result<(), EmuError>;
-    fn peek(&self, addr: u32) -> Result<Option<u32>, EmuError>;
+    fn read(&mut self, addr: u32, ctx: BusContext) -> Result<Option<u32>, EmuError>;
+    fn write(&mut self, addr: u32, ctx: BusContext, value: u32) -> Result<(), EmuError>;
+    fn peek(&self, addr: u32, ctx: BusContext) -> Result<Option<u32>, EmuError>;
 }
 
-enum BusKind {
+pub(crate) enum BusKind {
     Sdram,
     Framebuffer,
     Io,
     Mainmemory,
-    Unmapped,
 }
 
 pub struct Mem {
@@ -34,29 +38,35 @@ pub struct Mem {
     sdram: Sdram,
 }
 impl Mem {
-    pub(crate) fn bus_selector(
-        &mut self,
-        addr: u32,
-    ) -> Result<(&mut dyn BusDevice, u32), EmuError> {
-        let (kind, index) = if (0x0000_FF00..=0x0000_FFFF).contains(&addr) {
-            (BusKind::Io, (addr - 0xFF00) / 4)
+    pub(crate) fn bus_qualifier(&self, addr: u32) -> Result<(BusKind, u32), EmuError> {
+        if (0x0000_FF00..=0x0000_FFFF).contains(&addr) {
+            Ok((BusKind::Io, (addr - 0xFF00) / 4))
         } else if (addr >> 2) < mainmemory::MAIN_MEMORY_CELLS as u32 {
-            (BusKind::Mainmemory, addr >> 2)
+            Ok((BusKind::Mainmemory, addr >> 2))
         } else if (0x0010_0000..=0x0010_257F).contains(&addr) {
-            (BusKind::Framebuffer, (addr - 0x0010_0000) >> 2)
+            Ok((BusKind::Framebuffer, (addr - 0x0010_0000) >> 2))
         } else if (0x0400_0000..=0x07FF_FFFF).contains(&addr) {
-            (BusKind::Sdram, (addr - 0x0400_0000) >> 2)
+            Ok((BusKind::Sdram, (addr - 0x0400_0000) >> 2))
         } else {
-            (BusKind::Unmapped, 114514)
-        };
-        let device = match kind {
+            Err(EmuError::AddrOutOfBound { addr })
+        }
+    }
+
+    pub(crate) fn borrow_device(&self, kind: BusKind) -> &dyn BusDevice {
+        match kind {
+            BusKind::Sdram => (&self.sdram) as &dyn BusDevice,
+            BusKind::Framebuffer => (&self.framebuffer) as &dyn BusDevice,
+            BusKind::Io => (&self.io) as &dyn BusDevice,
+            BusKind::Mainmemory => (&self.mainmemory) as &dyn BusDevice,
+        }
+    }
+    pub(crate) fn borrow_device_mut(&mut self, kind: BusKind) -> &mut dyn BusDevice {
+        match kind {
             BusKind::Sdram => (&mut self.sdram) as &mut dyn BusDevice,
             BusKind::Framebuffer => (&mut self.framebuffer) as &mut dyn BusDevice,
             BusKind::Io => (&mut self.io) as &mut dyn BusDevice,
             BusKind::Mainmemory => (&mut self.mainmemory) as &mut dyn BusDevice,
-            BusKind::Unmapped => return Err(EmuError::AddrOutOfBound { addr }),
-        };
-        Ok((device, index))
+        }
     }
 }
 
@@ -75,20 +85,40 @@ impl Mem {
     }
 
     pub fn read_u32(&mut self, addr: u32) -> Result<u32, EmuError> {
-        let (device, index) = self.bus_selector(addr)?;
+        let (kind, index) = self.bus_qualifier(addr)?;
+        let bus_ctx = BusContext {
+            current_task: self.io.current_task(),
+        };
+        let device = self.borrow_device_mut(kind);
 
-        match device.read(index)? {
+        match device.read(index, bus_ctx)? {
             Some(v) => Ok(v),
             None => Err(EmuError::ReadUninitializedMemory { addr }),
         }
     }
 
     pub fn write_u32(&mut self, addr: u32, value: u32) -> Result<(), EmuError> {
-        let (device, index) = self.bus_selector(addr)?;
+        let (kind, index) = self.bus_qualifier(addr)?;
+        let bus_ctx = BusContext {
+            current_task: self.io.current_task(),
+        };
+        let device = self.borrow_device_mut(kind);
 
-        device.write(index, value)?;
+        device.write(index, bus_ctx, value)?;
 
         Ok(())
+    }
+    pub fn peek_u32(&self, addr: u32, value: u32) -> Result<u32, EmuError> {
+        let (kind, index) = self.bus_qualifier(addr)?;
+        let bus_ctx = BusContext {
+            current_task: self.io.current_task(),
+        };
+        let device = self.borrow_device(kind);
+
+        match device.peek(index, bus_ctx)? {
+            Some(v) => Ok(v),
+            None => Err(EmuError::ReadUninitializedMemory { addr }),
+        }
     }
 }
 impl Default for Mem {

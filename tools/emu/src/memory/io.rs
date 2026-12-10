@@ -1,4 +1,4 @@
-use crate::memory::BusDevice;
+use crate::memory::{BusContext, BusDevice};
 
 #[derive(Default, Debug)]
 pub struct Io {
@@ -11,11 +11,17 @@ pub struct Io {
     key: u8,
 }
 
+impl Io {
+    pub fn current_task(&self) -> u8 {
+        self.current_task
+    }
+}
+
 impl BusDevice for Io {
     fn init() -> Self {
         Default::default()
     }
-    fn read(&mut self, addr: u32) -> Result<Option<u32>, crate::error::EmuError> {
+    fn read(&mut self, addr: u32, _ctx: BusContext) -> Result<Option<u32>, crate::error::EmuError> {
         let result = match addr {
             0 => self.switch as u32,
             1 => 0b11u32,
@@ -35,7 +41,12 @@ impl BusDevice for Io {
         Ok(Some(result))
     }
 
-    fn write(&mut self, addr: u32, value: u32) -> Result<(), crate::error::EmuError> {
+    fn write(
+        &mut self,
+        addr: u32,
+        _ctx: BusContext,
+        value: u32,
+    ) -> Result<(), crate::error::EmuError> {
         match addr {
             2 => self.led = value as u16 & 0x3FF,
             4..=9 => self.hex[addr as usize - 4] = value as u8,
@@ -57,7 +68,7 @@ impl BusDevice for Io {
         Ok(())
     }
 
-    fn peek(&self, addr: u32) -> Result<Option<u32>, crate::error::EmuError> {
+    fn peek(&self, addr: u32, _ctx: BusContext) -> Result<Option<u32>, crate::error::EmuError> {
         todo!()
     }
 }
