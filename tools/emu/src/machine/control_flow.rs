@@ -43,10 +43,9 @@ impl Machine {
         let fp = self.reg.read(isa::Sysreg::Fp)?;
         let env = self.reg.read(isa::Sysreg::Env)?;
 
-        self.mem.write_u32(sp, fp)?;
-        self.mem.write_u32(sp + 4, env)?;
-        self.mem.write_u32(sp + 8, pc + 4)?;
-        self.mem.write_u32(sp + 12, argc as u32)?;
+        let metadata = [fp, env, pc + 4, argc as u32];
+
+        self.mem.write_words(sp, &metadata)?;
 
         self.reg.write(isa::Sysreg::Fp, sp);
         self.reg.write(isa::Sysreg::Sp, sp + 16);
@@ -70,10 +69,9 @@ impl Machine {
         }
 
         let result = self.stack_nth(1)?;
-        let old_fp = self.mem.read_u32(fp)?;
-        let old_env = self.mem.read_u32(fp + 4)?;
-        let return_pc = self.mem.read_u32(fp + 8)?;
-        let argc = self.mem.read_u32(fp + 12)?;
+        let [old_fp, old_env, return_pc, argc] = *self.mem.read_words(fp, 4)? else {
+            unreachable!()
+        };
 
         let new_sp = fp - 4 * argc;
 

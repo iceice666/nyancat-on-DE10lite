@@ -113,6 +113,14 @@ impl Mem {
         (0..bytes.len()).try_for_each(|i| self.write_u32(addr + 4 * i as u32, bytes[i]))
     }
 
+    pub fn read_words(&mut self, addr: u32, count: usize) -> Result<Box<[u32]>, EmuError> {
+        let v = (0..count as u32)
+            .map(|i| self.read_u32(addr + 4 * i))
+            .collect::<Result<Vec<u32>, EmuError>>()?;
+
+        Ok(v.into_boxed_slice())
+    }
+
     pub fn read_u32(&mut self, addr: u32) -> Result<u32, EmuError> {
         let (kind, index) = self.bus_qualifier(addr)?;
         let bus_ctx = BusContext {
