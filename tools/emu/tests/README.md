@@ -64,6 +64,11 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `store_load_abs` | `store_abs`、`load_abs` | 寫到 `0x1000` 再讀回來是 `0x38`。`0x1000` 不在 `.hex` 裡，所以也測「寫過的字算有內容」，不會被「讀沒初始化的記憶體」擋下來 |
 | `trap_load_abs_misaligned` | `load_abs` 的位址不是 4 的倍數觸發 ALIGNMENT（規格檔定義的 trap，不是狀態碼 2）；fault 是 precise | `load_abs 0x0002`：讀的範圍在 `.hex` 裡，避開「讀沒初始化的記憶體」。`CAUSE` = 7、`EPC` = `0x48`、停在 `0x1c`；沒有 push，stack 只有之前的 `0x08` |
 | `trap_store_abs_misaligned` | `store_abs` 的位址不是 4 的倍數觸發 ALIGNMENT；fault 是 precise | `store_abs 0x1001`：`CAUSE` = 7、`EPC` = `0x48`、停在 `0x1c`；沒有 pop，`0x38` 還在 stack 上 |
+| `trap_load_32_misaligned` | `load_32` 的位址不是 4 的倍數觸發 ALIGNMENT；fault 是 precise | 位址 `0x0002`：`0x0000` 這個字有內容，沒檢查對齊的話會讀到它而不 trap。`CAUSE` = 7、`EPC` = `0x48`、停在 `0x1c`；位址 `0x00000002` 還在 stack 上，沒被換成讀到的值 |
+| `trap_store_32_misaligned` | `store_32` 的位址不是 4 的倍數觸發 ALIGNMENT；fault 是 precise | 位址 `0x1001`、值 `0x2a`：`CAUSE` = 7、`EPC` = `0x4c`、停在 `0x1c`；兩個都還在 stack 上 |
+| `trap_load_32_misaligned_fb` | 對齊檢查排在匯流排之前：位址在 frame buffer 視窗裡但沒對齊，是 ALIGNMENT 而不是 `read frame buffer`（狀態碼 2） | `0x00100003`（低 2 bit 是 3）：`EPC` = `0x58`、停在 `0x1c`，狀態碼 0；位址還在 stack 上 |
+| `trap_store_32_misaligned_sdram` | 同上：位址在 SDRAM 裡但沒對齊，是 ALIGNMENT 而不是 `write sdram` | `0x04000002`：`EPC` = `0x5c`、停在 `0x1c`；位址和值 `0x2a` 還在 stack 上 |
+| `trap_load_32_misaligned_unmapped` | 同上：位址不在任何區域裡又沒對齊，是 ALIGNMENT 而不是 `unmapped address` | `0x00200002`：`EPC` = `0x58`、停在 `0x1c`；位址還在 stack 上 |
 | `countdown_out` | 迴圈、`fxeq`、`brnil`、`out` | 印出 `0x18`、`0x10`、`0x08`；不相等得 NIL，跳回去；相等得 T，往下執行到 `halt` |
 | `branch_nil_cond` | `brnil`、`brtrue` 只把 NIL 當成假，FIXNUM 0 是真；跳不跳都 pop 條件 | NIL 是 `(0 << 3) \| 0b110` = `0x06`。`brnil` 拿到 0 不跳、`brtrue` 拿到 0 跳、`brtrue` 拿到 NIL 不跳，停在 `0x1c`，stack 是空的。停在 `0x10`、`0x20`、`0x24` 各代表一種錯 |
 | `jmp_star` | `jmp_star` pop 一個 raw 位址，`PC` = 那個位址 | `pushraw 0x10` 再 `jmp_star`，跳過 `0x0c` 的 `halt`，停在 `0x10`；位址被 pop 掉，stack 只剩之前的 `0x08` |
