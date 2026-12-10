@@ -35,6 +35,19 @@ impl Mem {
             Ok(())
         }
     }
+
+    pub fn read_u32(&mut self, addr: u32) -> Result<u32, EmuError> {
+        Ok(u32::from_le_bytes([
+            self.read(addr)?,
+            self.read(addr + 1)?,
+            self.read(addr + 2)?,
+            self.read(addr + 3)?,
+        ]))
+    }
+
+    pub fn write_u32(&mut self, addr: u32, value: u32) -> Result<(), EmuError> {
+        self.load(addr, &value.to_le_bytes())
+    }
 }
 impl Default for Mem {
     fn default() -> Self {

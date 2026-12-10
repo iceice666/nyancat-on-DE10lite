@@ -46,22 +46,9 @@ impl Machine {
         Ok((reg >> 1) & 1 == 1)
     }
 
-    pub(crate) fn read_u32(&self, addr: u32) -> Result<u32, EmuError> {
-        Ok(u32::from_le_bytes([
-            self.mem.read(addr)?,
-            self.mem.read(addr + 1)?,
-            self.mem.read(addr + 2)?,
-            self.mem.read(addr + 3)?,
-        ]))
-    }
-
-    fn write_u32(&mut self, addr: u32, value: u32) -> Result<(), EmuError> {
-        self.mem.load(addr, &value.to_le_bytes())
-    }
-
     fn push_stack(&mut self, value: u32) -> Result<(), EmuError> {
         let sp = self.reg.read(Sysreg::Sp)?;
-        self.write_u32(sp, value)?;
+        self.mem.write_u32(sp, value)?;
         self.reg.write(Sysreg::Sp, sp + 4);
 
         Ok(())
@@ -69,7 +56,7 @@ impl Machine {
 
     fn pop_stack(&mut self) -> Result<u32, EmuError> {
         let sp = self.reg.read(Sysreg::Sp)?;
-        let result = self.read_u32(sp - 4)?;
+        let result = self.mem.read_u32(sp - 4)?;
         self.reg.write(Sysreg::Sp, sp - 4);
 
         Ok(result)
@@ -77,12 +64,12 @@ impl Machine {
 
     fn stack_nth(&mut self, nth: u32) -> Result<u32, EmuError> {
         let sp = self.reg.read(Sysreg::Sp)?;
-        let result = self.read_u32(sp - 4 * nth)?;
+        let result = self.mem.read_u32(sp - 4 * nth)?;
         Ok(result)
     }
     fn stack_nth_write(&mut self, nth: u32, value: u32) -> Result<(), EmuError> {
         let sp = self.reg.read(Sysreg::Sp)?;
-        self.write_u32(sp - 4 * nth, value)?;
+        self.mem.write_u32(sp - 4 * nth, value)?;
         Ok(())
     }
 
@@ -130,7 +117,7 @@ impl Machine {
             print!(" (empty)");
         } else {
             while sp_bottom < sp_top {
-                let value = self.read_u32(sp_bottom)?;
+                let value = self.mem.read_u32(sp_bottom)?;
                 print!(" {value:#010x}");
                 sp_bottom += 4;
             }

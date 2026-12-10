@@ -56,10 +56,10 @@ impl Machine {
         }
 
         let result = self.stack_nth(1)?;
-        let old_fp = self.read_u32(fp)?;
-        let old_env = self.read_u32(fp + 4)?;
-        let return_pc = self.read_u32(fp + 8)?;
-        let argc = self.read_u32(fp + 12)?;
+        let old_fp = self.mem.read_u32(fp)?;
+        let old_env = self.mem.read_u32(fp + 4)?;
+        let return_pc = self.mem.read_u32(fp + 8)?;
+        let argc = self.mem.read_u32(fp + 12)?;
 
         let new_sp = fp - 4 * argc;
 
