@@ -26,6 +26,12 @@ pub(crate) fn print_halt(pc: u32) {
     println!("halt at {:#010x}", pc);
 }
 
+/// The first line of the final state when `--max-steps` is reached.
+/// `pc` is the next instruction, which was not run.
+pub(crate) fn print_step_limit(pc: u32) {
+    println!("step limit at {:#010x}", pc);
+}
+
 /// The first line of the final state on a double fault.
 pub(crate) fn print_double_fault(pc: u32) {
     println!("double fault at {:#010x}", pc);
