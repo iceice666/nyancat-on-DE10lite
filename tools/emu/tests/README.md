@@ -284,6 +284,39 @@ stdout 要是空的，原因印到 stderr，judge 不比對 stderr。
 
 標「提案」的三個測試，全組決定不一樣的話要改。
 
+### closure 和 environment
+
+規則見 emulator.md 的「closure 和 environment 的指令」。`HP`、`HL` 的設定和 heap 那組一樣；用到 `call`、`callc` 的測試開頭先把 `ENV` 設成 NIL。
+
+| 測試 | 測什麼 | 答案的重點 |
+| --- | --- | --- |
+| `env_makeenv_ldenv` | `makeenv` 的順序（最深的放第 0 格）、header、`ldenv` | `ldenv 0` → `0x08`、`ldenv 1` → `0x10`；header `0x05000002`、`HP` = `0x2010` |
+| `env_stenv` | `stenv` 寫入、value 被拿掉 | 讀回 `0x38` |
+| `env_makeenv_zero` | `makeenv 0` 合法 | 佔 8 byte；`objlen` 0、`objtype` 5（`0x28`） |
+| `trap_heap_full_makeenv` | 空間不夠 | HEAP_FULL，capture 還在 stack 上，`HP` 沒動 |
+| `trap_ldenv_nil` | `ENV` 是 NIL | TYPE_ERROR |
+| `error_ldenv_unset_env` | `ENV` 沒設定過 | `unset register env` |
+| `error_ldenv_not_environment` | `ENV` 是 vector，硬體不擋 | `env not environment 0x00002002` |
+| `error_ldenv_slot_range`、`error_stenv_slot_range` | 格數超出長度 | `env slot out of range 0x00000001`；`stenv` 的 value 還在 stack 上 |
+| `closure_make` | closure 的兩格、tag 011 | `0x2003`；`closurecode` 回傳 raw 的 `0x40`、`closureenv` 回傳 NIL |
+| `closure_with_env` | closure 裡放 environment | closure `0x200b`，`closureenv` 讀回的 environment 第 0 格是 `0x18` |
+| `trap_makeclosure_type` | environment 是 FIXNUM | TYPE_ERROR |
+| `trap_makeclosure_type_before_heap_full` | 型別錯又沒空間（提案） | TYPE_ERROR，不是 HEAP_FULL |
+| `trap_heap_full_makeclosure` | 空間不夠 | HEAP_FULL，NIL 還在 stack 上 |
+| `error_makeclosure_not_environment` | environment 是 vector | `closure env not environment 0x00002002` |
+| `trap_closureenv_type`、`trap_closurecode_type` | 拿到 NIL、一般 object | TYPE_ERROR |
+| `callc_frame` | `callc` 拿掉 closure 再建 frame，停在本體裡看 frame | `FP` = `0x00010004`，header `0 0x06 0x2c 1`，`ENV` = `0x2002`，`PC` = `0x30` |
+| `callc_two_args` | 兩個參數時新的 `FP` 是拿掉 closure 後的 `SP`，和參數個數無關 | `FP` = `0x00010008`，header `0 0x06 0x30 2`；本體 `ldarg 0` → `0x10`、`ldarg 1` → `0x08` |
+| `callc_ret` | 本體用 `ldarg`、`ldenv`，`ret` 拿回呼叫前的 `ENV` | 結果 15（`0x78`），`ENV` 回到 NIL |
+| `trap_callc_type` | 拿到的不是 closure | TYPE_ERROR，參數和那個值都還在 stack 上，沒有建 frame |
+| `error_callc_unset_env` | `callc` 也算讀 `ENV` | `unset register env` |
+| `tailcallc_ret` | `call` 進 f，f 用 `tailcallc` 換成 g | g 的結果 106（`0x350`），回到 main 的 `0x20`，`ENV` 回到 NIL |
+| `trap_tailcallc_type` | 沒有 frame 又不是 closure（提案的順序） | TYPE_ERROR，不是 `no frame` |
+| `error_tailcallc_no_frame` | closure 對，但 `FP` = 0 | `no frame 0x00000000` |
+| `min_tailcallc_unimpl` | `--min` 時 UNIMPL 最先 | `CAUSE` = 9，不檢查 closure 和 frame |
+
+標「提案」的兩個測試測的是檢查的順序，全組決定不一樣的話要改。
+
 ## 還沒有的測試
 
 下面這些要等格式或功能先定，emulator.md 的「怎麼測」列了完整的清單：

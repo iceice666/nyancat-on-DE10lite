@@ -1,0 +1,25 @@
+// tailcallc_ret: main call f(5)；f 算 x + 1 = 6，makeenv 1（capture 100）、makeclosure g，tailcallc 1。
+// g = ldarg 0 + ldenv 0 = 6 + 100 = 106（0x350）。g 的 ret 照 header 回到 main 的 0x20，
+// ENV 回到 frame 裡存的 NIL（tailcallc 不改 saved ENV），FP = 0、SP = 0x00010004。開頭用 wrreg 設 HP = 0x2000、HL = 0x2100。
+// 每行：機器碼  // 位址  指令  說明
+12000000  // 00000000  pushnil              ; 0x06
+05400000  // 00000004  wrreg env            ; ENV = NIL
+11002000  // 00000008  pushraw 0x2000
+05200000  // 0000000c  wrreg hp             ; HP = 0x2000
+11002100  // 00000010  pushraw 0x2100
+05300000  // 00000014  wrreg hl             ; HL = 0x2100
+10000005  // 00000018  pushi 5              ; arg 0
+44010024  // 0000001c  call 0x0024, 1
+01000000  // 00000020  halt                 ; ret 回到這裡
+71000000  // 00000024  ldarg 0              ; f: x
+10000001  // 00000028  pushi 1              ; 0x8
+80000000  // 0000002c  fxadd
+10000064  // 00000030  pushi 100            ; capture
+77010000  // 00000034  makeenv 1            ; 0x2002
+78000044  // 00000038  makeclosure 0x0044   ; g = 0x200b
+48010000  // 0000003c  tailcallc 1          ; g(x + 1)
+01000000  // 00000040  halt                 ; 不會執行到
+71000000  // 00000044  ldarg 0              ; g: y
+75000000  // 00000048  ldenv 0              ; 100
+80000000  // 0000004c  fxadd
+46000000  // 00000050  ret                  ; 回到 main 的 0x20

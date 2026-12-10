@@ -1,0 +1,12 @@
+error at 0x00000020: env slot out of range 0x00000001
+sp     0x00010004
+fp     0x00000000
+hp     0x00002008
+hl     0x00002100
+env    0x00002002
+tvec   0x00000000
+epc    -
+cause  -
+gb     -
+status 0x00000000
+stack  0x00000048

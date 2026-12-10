@@ -1,0 +1,12 @@
+error at 0x00000024: no frame 0x00000000
+sp     0x00010008
+fp     0x00000000
+hp     0x00002008
+hl     0x00002100
+env    0x00000006
+tvec   0x00000000
+epc    -
+cause  -
+gb     -
+status 0x00000000
+stack  0x00000008 0x00002003

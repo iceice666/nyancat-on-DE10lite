@@ -1,0 +1,4 @@
+// error_ldenv_unset_env: 沒設定過 ENV 就 ldenv，停在 ldenv：unset register env，狀態碼 2。
+// 每行：機器碼  // 位址  指令  說明
+75000000  // 00000000  ldenv 0              ; ENV 沒設定過
+01000000  // 00000004  halt                 ; 不會執行到

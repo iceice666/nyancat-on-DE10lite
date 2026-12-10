@@ -1,0 +1,14 @@
+// closure_make: pushnil、makeclosure 0x0040：closure 佔 8 byte，[0x2000] = 0x40（raw）、[0x2004] = NIL，
+// 結果 0x2000 | 011 = 0x2003，HP = 0x2008。closurecode → 0x40（raw，不是 FIXNUM），closureenv → 0x06。開頭用 wrreg 設 HP = 0x2000、HL = 0x2100。
+// 每行：機器碼  // 位址  指令  說明
+11002000  // 00000000  pushraw 0x2000
+05200000  // 00000004  wrreg hp             ; HP = 0x2000
+11002100  // 00000008  pushraw 0x2100
+05300000  // 0000000c  wrreg hl             ; HL = 0x2100
+12000000  // 00000010  pushnil              ; 0x06
+78000040  // 00000014  makeclosure 0x0040   ; 0x2003
+14000000  // 00000018  dup
+7a000000  // 0000001c  closurecode
+17000000  // 00000020  over
+79000000  // 00000024  closureenv
+01000000  // 00000028  halt

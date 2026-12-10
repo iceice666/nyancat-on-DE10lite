@@ -1,0 +1,14 @@
+// error_tailcallc_no_frame: closure 是對的，但 FP = 0（沒有 frame），停在 tailcallc：no frame 0x00000000。
+// 參數和 closure 都還在 stack 上。開頭用 wrreg 設 HP = 0x2000、HL = 0x2100。
+// 每行：機器碼  // 位址  指令  說明
+12000000  // 00000000  pushnil              ; 0x06
+05400000  // 00000004  wrreg env            ; ENV = NIL
+11002000  // 00000008  pushraw 0x2000
+05200000  // 0000000c  wrreg hp             ; HP = 0x2000
+11002100  // 00000010  pushraw 0x2100
+05300000  // 00000014  wrreg hl             ; HL = 0x2100
+10000001  // 00000018  pushi 1              ; arg 0
+12000000  // 0000001c  pushnil              ; 0x06
+78000100  // 00000020  makeclosure 0x0100   ; 0x2003
+48010000  // 00000024  tailcallc 1          ; 沒有 frame
+01000000  // 00000028  halt                 ; 不會執行到

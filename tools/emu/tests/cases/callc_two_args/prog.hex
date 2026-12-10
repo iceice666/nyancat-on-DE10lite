@@ -1,0 +1,21 @@
+// callc_two_args: 兩個參數的 callc。push arg 1（1）、arg 0（2），再做 closure，callc 2。
+// 拿掉 closure 後 SP = 0x0001000c − 4 = 0x00010008，就是新的 FP（和參數個數無關）。
+// frame：舊 FP 0、呼叫前的 ENV 0x06、返回位址 0x30、argc 2；SP = 0x00010018。
+// 本體 ldarg 0 → 0x10、ldarg 1 → 0x08，停在 0x3c。stack 由下往上：arg 1、arg 0、header、兩個 ldarg 的結果。開頭用 wrreg 設 HP = 0x2000、HL = 0x2100。
+// 每行：機器碼  // 位址  指令  說明
+12000000  // 00000000  pushnil              ; 0x06
+05400000  // 00000004  wrreg env            ; ENV = NIL
+11002000  // 00000008  pushraw 0x2000
+05200000  // 0000000c  wrreg hp             ; HP = 0x2000
+11002100  // 00000010  pushraw 0x2100
+05300000  // 00000014  wrreg hl             ; HL = 0x2100
+10000001  // 00000018  pushi 1              ; arg 1
+10000002  // 0000001c  pushi 2              ; arg 0
+10000003  // 00000020  pushi 3              ; capture
+77010000  // 00000024  makeenv 1            ; 0x2002
+78000034  // 00000028  makeclosure 0x0034   ; 0x200b
+45020000  // 0000002c  callc 2
+01000000  // 00000030  halt                 ; 不會執行到
+71000000  // 00000034  ldarg 0              ; 本體：arg 0
+71010000  // 00000038  ldarg 1              ; arg 1
+01000000  // 0000003c  halt                 ; 停在這裡

@@ -1,0 +1,11 @@
+// error_callc_unset_env: 沒設定 ENV 就 callc。callc 和 call 一樣把呼叫前的 ENV 存進 frame，算讀 ENV，
+// 停在 callc：unset register env，closure 還在 stack 上。開頭用 wrreg 設 HP = 0x2000、HL = 0x2100。
+// 每行：機器碼  // 位址  指令  說明
+11002000  // 00000000  pushraw 0x2000
+05200000  // 00000004  wrreg hp             ; HP = 0x2000
+11002100  // 00000008  pushraw 0x2100
+05300000  // 0000000c  wrreg hl             ; HL = 0x2100
+12000000  // 00000010  pushnil              ; 0x06
+78000040  // 00000014  makeclosure 0x0040   ; 0x2003
+45000000  // 00000018  callc 0              ; ENV 沒設定過
+01000000  // 0000001c  halt                 ; 不會執行到
