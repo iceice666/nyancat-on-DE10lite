@@ -82,13 +82,64 @@ impl Machine {
         Ok(Control::Next)
     }
     pub(super) fn op_fxmul(&mut self) -> ExecResult {
-        todo!()
+        let b = self.stack_nth(1)?;
+        let a = self.stack_nth(2)?;
+        if a & 0b111 != 0 || b & 0b111 != 0 {
+            return self.trap(Cause::TypeError, false);
+        }
+        let a = a as i32 as i64 >> 3;
+        let b = b as i32 as i64 >> 3;
+        let r = a * b;
+        let overflow = !(-(1 << 28)..=(1 << 28) - 1).contains(&r);
+
+        if overflow {
+            self.trap(Cause::Overflow, false)
+        } else {
+            let _ = self.pop_stack()?;
+            let _ = self.pop_stack()?;
+            self.push_stack((r as u32) << 3)?;
+            Ok(Control::Next)
+        }
     }
     pub(super) fn op_fxdiv(&mut self) -> ExecResult {
-        todo!()
+        let b = self.stack_nth(1)?;
+        let a = self.stack_nth(2)?;
+        if a & 0b111 != 0 || b & 0b111 != 0 {
+            return self.trap(Cause::TypeError, false);
+        }
+        let a = a as i32 >> 3;
+        let b = b as i32 >> 3;
+        if b == 0 {
+            return self.trap(Cause::DivZero, false);
+        }
+        if a <= -(1 << 28) && b == -1 {
+            return self.trap(Cause::Overflow, false);
+        }
+        let r = a / b;
+
+        let _ = self.pop_stack()?;
+        let _ = self.pop_stack()?;
+        self.push_stack((r as u32) << 3)?;
+        Ok(Control::Next)
     }
     pub(super) fn op_fxmod(&mut self) -> ExecResult {
-        todo!()
+        let b = self.stack_nth(1)?;
+        let a = self.stack_nth(2)?;
+        if a & 0b111 != 0 || b & 0b111 != 0 {
+            return self.trap(Cause::TypeError, false);
+        }
+        let a = a as i32 >> 3;
+        let b = b as i32 >> 3;
+        if b == 0 {
+            return self.trap(Cause::DivZero, false);
+        }
+
+        let r = a % b;
+
+        let _ = self.pop_stack()?;
+        let _ = self.pop_stack()?;
+        self.push_stack((r as u32) << 3)?;
+        Ok(Control::Next)
     }
     pub(super) fn op_fxneg(&mut self) -> ExecResult {
         let a = self.stack_nth(1)? as i32;
