@@ -1,0 +1,8 @@
+// io_read_key: 讀 KEY（0xFF04）。沒有腳本檔時 KEY1 是沒按（emulator.md），沒按是 1；
+// KEY0 是 reset，程式永遠讀到 1（interfaces.md）。其他 bit 沒有定義，所以用 rand 0x3 只留 bit 1–0，
+// 答案是 0x3。
+// 每行：機器碼  // 位址  指令  說明
+5600ff04  // 00000000  load_abs 0xff04      ; KEY
+11000003  // 00000004  pushraw 0x0003
+22000000  // 00000008  rand                 ; 只留 bit 1–0
+01000000  // 0000000c  halt

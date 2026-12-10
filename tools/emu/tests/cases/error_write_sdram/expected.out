@@ -1,0 +1,12 @@
+error at 0x00000010: write sdram 0x04000000
+sp     0x00010008
+fp     0x00000000
+hp     -
+hl     -
+env    -
+tvec   0x00000000
+epc    -
+cause  -
+gb     -
+status 0x00000000
+stack  0x04000000 0x0000002a

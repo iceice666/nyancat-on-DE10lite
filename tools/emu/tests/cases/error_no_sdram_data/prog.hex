@@ -1,0 +1,10 @@
+// error_no_sdram_data: 沒有給 SDRAM 的資料檔時，load_32 讀 SDRAM 的最後一個字 0x07FFFFFC。
+// 這也測 SDRAM 範圍的結尾還算 SDRAM，不是 unmapped。停在 load_32 的位址 0x14。狀態碼 2。
+// 每行：機器碼  // 位址  指令  說明
+110007ff  // 00000000  pushraw 0x07ff
+11000010  // 00000004  pushraw 0x0010
+26000000  // 00000008  rshl                 ; 0x07ff0000
+1100fffc  // 0000000c  pushraw 0xfffc
+23000000  // 00000010  ror                  ; 0x07fffffc
+52000000  // 00000014  load_32              ; 讀 0x07fffffc
+01000000  // 00000018  halt                 ; 不會執行到

@@ -1,0 +1,9 @@
+// error_unmapped_address: store_32 寫 0x00200000，在主記憶體（到 0x000FFFFF）、
+// frame buffer 視窗和 SDRAM 之間的空隙。報 unmapped address，停在 store_32 的位址 0x10。狀態碼 2。
+// 每行：機器碼  // 位址  指令  說明
+11000020  // 00000000  pushraw 0x0020
+11000010  // 00000004  pushraw 0x0010
+26000000  // 00000008  rshl                 ; 0x00200000
+1100002a  // 0000000c  pushraw 0x002a
+55000000  // 00000010  store_32             ; 寫 0x00200000
+01000000  // 00000014  halt                 ; 不會執行到

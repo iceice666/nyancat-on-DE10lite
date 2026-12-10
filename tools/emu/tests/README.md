@@ -106,7 +106,9 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 
 ### 比硬體嚴格的檢查（狀態碼 2）
 
-原因的寫法照 emulator.md 的「終端機的輸出和狀態碼」。這些測試都挑了出錯前沒有改過任何狀態的指令，所以答案不受兩件還沒定的事影響：讀一個字時報字的位址還是 byte 的位址，以及出錯時印出的狀態是指令做之前的，還是做到一半的。
+原因的寫法照 emulator.md 的「終端機的輸出和狀態碼」。出錯時印出的是那條指令做之前的狀態，指令要 pop 的值還在 stack 上（emulator.md 的「比硬體嚴格的檢查」，2026-12-10 定）。讀一個字時報字的位址還是 byte 的位址還沒定，所以這些測試都不讀只寫過一部分的字。
+
+位址解碼的測試照 interfaces.md 的位址表，用完整的範圍比：不在主記憶體、I/O、frame buffer 視窗、SDRAM 四個區域裡的位址都是 `unmapped address`。超過 64 KB 的位址用 `pushraw`、`rshl`、`ror` 拼出來，再交給 `load_32` 或 `store_32`。
 
 | 測試 | 測什麼 | 答案的重點 |
 | --- | --- | --- |
@@ -122,6 +124,22 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `error_ldarg_no_frame` | `FP` = 0（沒有 frame）時用到 frame | 沒 `call` 過就 `ldarg 0`。原因是 `no frame 0x00000000`（值是 `FP`），停在 `ldarg` 自己的位址 `0x04`，stack 只有之前的 `0x08`。這個檢查排在 BOUNDS 前面 |
 | `error_ldlocal_no_frame` | `FP` = 0 時 `ldlocal` | 和 `error_ldarg_no_frame` 一樣：原因是 `no frame 0x00000000`，停在 `0x04`，stack 只有之前的 `0x08` |
 | `error_read_write_only_io` | 讀只能寫的 I/O 暫存器 | `load_abs 0xff08` 讀 `LEDR`（interfaces.md 的 I/O 表，位址是提案） |
+| `error_write_read_only_io` | 寫只能讀的 I/O 暫存器 | `store_abs 0xff00` 寫 `SW`，停在 `0x04`，要寫的 `0x5` 還在 stack 上。和上一個一樣假設要停下來；emulator.md 寫這件事由組員 4 決定 |
+| `error_read_frame_buffer` | 讀 frame buffer 視窗 | `load_32` 讀 `0x00100000`，停在 `0x0c`，位址還在 stack 上 |
+| `error_fb_past_window` | 視窗結尾的下一個字不算 frame buffer | `store_32` 寫 `0x00102580`：硬體只看 bit 20 會接受，模擬器報 `unmapped address`。停在 `0x18`，位址和值還在 stack 上 |
+| `error_write_sdram` | 寫 SDRAM | `store_32` 寫 `0x04000000`（SDRAM 的開頭），停在 `0x10`，位址和值還在 stack 上 |
+| `error_no_sdram_data` | 沒有 SDRAM 資料檔時讀 SDRAM | `load_32` 讀 `0x07fffffc`（SDRAM 的最後一個字），所以也測範圍的結尾還算 SDRAM。停在 `0x14` |
+| `error_unmapped_past_sdram` | SDRAM 結尾的下一個位址 | `load_32` 讀 `0x08000000`，`unmapped address`，停在 `0x0c` |
+| `error_unmapped_address` | frame buffer 和 SDRAM 之間的空隙 | `store_32` 寫 `0x00200000`：超過主記憶體的 1 MB 位址區，也不在其他區域，`unmapped address`。不管主記憶體之後設成多大，答案都不變 |
+
+### 位址解碼和 I/O（狀態碼 0）
+
+| 測試 | 測什麼 | 答案的重點 |
+| --- | --- | --- |
+| `load_store_32` | `store_32`、`load_32` 讀寫主記憶體；`store_32` 的值在 stack 頂端 | 寫 `0xbeef` 到 `0x1000` 再讀回來。順序反了會寫到位址 `0xbeef` |
+| `bus_fb_store_window` | frame buffer 視窗的第一個字和最後一個字都可以寫；`0xFF40` 可以寫 | 先把目前 task 設成 0，再 `store_32` 寫 `0x00100000` 和 `0x0010257c`，停在 `0x38`，stack 是空的。這幾條指令遠不到一張畫面，不會存圖檔 |
+| `io_read_key` | 讀 `KEY`：沒有腳本檔時 `KEY1` 沒按，讀到 1；`KEY0` 永遠是 1 | `rand 0x3` 只留有定義的 bit 1–0，答案是 `0x3` |
+| `io_swap_flag` | 寫「請交換」（`0xFF48`）之後讀回來，bit 0 是 1 | 寫偶數 `0x1234`：如果 `0xFF48` 被當成一般記憶體，`rand 0x1` 會得到 0。記號到 vblank 才清掉，這幾條指令遠不到一張畫面 |
 
 ### 參數或檔案有問題（狀態碼 64）
 
@@ -139,7 +157,8 @@ stdout 要是空的，原因印到 stderr，judge 不比對 stderr。
 - 模擬器怎麼找到規格檔和設定檔還沒定。如果是用參數給，judge 要改成每個測試都加上那些參數。
 - `wrreg sp` 換過 stack 之後，最後的狀態怎麼印 stack 還沒定。現在的答案都假設 stack 底是 `0x00010000`。
 - 「比硬體嚴格的檢查」的其他情況：
-  - 出錯前會先 pop 的指令（例如 `load_32`、`store_abs`），要等「出錯時印出的狀態是做之前的，還是做到一半的」定了才能寫答案。讀 frame buffer、寫 SDRAM、沒有 SDRAM 資料檔、寫只能讀的 I/O 暫存器，都要用到這類指令。
+  - I/O 範圍內沒列在表上的位址（例如 `0xFF0C`）：要等組員 4 決定。
+  - 讀 `SW`：指令列參數的名字還沒定。
   - 只寫過一部分的字，要等「報字的位址還是 byte 的位址」定了。
   - 超過主記憶體大小的位址：主記憶體大小的預設值還沒定。
   - `SP`、`FP`、`HP` 沒對齊：`SP` 比 `0x00010000` 低時 stack 怎麼印還沒定；`FP`、`HP` 要用到 frame 或配置記憶體的指令，比較複雜，之後再寫。
