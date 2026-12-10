@@ -30,6 +30,8 @@ pub(crate) struct Machine {
     pub mem: Mem,
     pub reg: SysRegState,
     pub pc: u32,
+
+    pub vblank_counter: u32,
 }
 
 impl Machine {
@@ -38,7 +40,13 @@ impl Machine {
             mem: Mem::default(),
             reg: SysRegState::default(),
             pc: 0,
+            vblank_counter: 0,
         }
+    }
+
+    pub fn trigger_vblank(&mut self) -> Option<Box<[u32; 2400]>> {
+        self.vblank_counter = 0;
+        self.mem.trigger_vblank()
     }
 
     fn in_trap(&mut self) -> Result<bool, EmuError> {

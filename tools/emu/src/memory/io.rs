@@ -12,8 +12,17 @@ pub struct Io {
 }
 
 impl Io {
-    pub fn current_task(&self) -> u8 {
+    pub(super) fn swap_mark(&self) -> [bool; 4] {
+        self.swap_mark
+    }
+    pub(super) fn display_task(&self) -> u8 {
+        self.display_task
+    }
+    pub(super) fn current_task(&self) -> u8 {
         self.current_task
+    }
+    pub(super) fn reset_swap_mark(&mut self) {
+        self.swap_mark = [false, false, false, false];
     }
 }
 

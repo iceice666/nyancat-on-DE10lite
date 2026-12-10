@@ -7,13 +7,24 @@ pub struct Framebuffer {
 }
 
 impl Framebuffer {
-    fn calculate_side_index(&self, current_task: u8) -> (u8, u8) {
-        let side = self.task_side[current_task as usize];
+    fn calculate_side_index(&self, current_task: usize) -> (u8, u8) {
+        let side = self.task_side[current_task];
 
-        let front = 2 * current_task + side as u8;
-        let back = 2 * current_task + 1 - side as u8;
+        let front = 2 * current_task as u8 + side as u8;
+        let back = 2 * current_task as u8 + 1 - side as u8;
 
         (front, back)
+    }
+
+    pub(super) fn swap_task(&mut self, index: usize) {
+        self.task_side[index] = !self.task_side[index];
+    }
+
+    pub(super) fn readback_buffer(&self, index: usize) -> Box<[u32; 2400]> {
+        let (front, _) = self.calculate_side_index(index);
+        let start = front as usize * 2400;
+        let buffer: Box<[u32]> = self.buffer[start..start + 2400].into();
+        buffer.try_into().unwrap()
     }
 }
 
@@ -37,7 +48,7 @@ impl BusDevice for Framebuffer {
         value: u32,
     ) -> Result<(), crate::error::EmuError> {
         let BusContext { current_task } = ctx;
-        let (_, back) = self.calculate_side_index(current_task);
+        let (_, back) = self.calculate_side_index(current_task as usize);
         let index = back as u32 * 2400 + addr;
 
         self.buffer[index as usize] = value;

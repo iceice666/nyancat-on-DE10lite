@@ -68,6 +68,23 @@ impl Mem {
             BusKind::Mainmemory => (&mut self.mainmemory) as &mut dyn BusDevice,
         }
     }
+
+    pub fn trigger_vblank(&mut self) -> Option<Box<[u32; 2400]>> {
+        let display_task = self.io.display_task();
+        let swap_mark = self.io.swap_mark();
+
+        let mut display_swapped = None;
+        (0..swap_mark.len()).for_each(|i| {
+            if swap_mark[i] {
+                self.framebuffer.swap_task(i);
+                if i as u8 == display_task {
+                    display_swapped = Some(i);
+                }
+            }
+        });
+        self.io.reset_swap_mark();
+        display_swapped.map(|index| self.framebuffer.readback_buffer(index))
+    }
 }
 
 impl Mem {
