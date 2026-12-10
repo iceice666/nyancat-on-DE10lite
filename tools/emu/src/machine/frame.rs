@@ -13,7 +13,7 @@ impl Machine {
         }
         for i in 0..n as u32 {
             let addr = i * 4 + 16 + fp;
-            self.write_u32(addr, 0b110)?;
+            self.mem.write_u32(addr, 0b110)?;
         }
 
         let sp = fp + 16 + 4 * n as u32;
@@ -27,13 +27,13 @@ impl Machine {
         if fp == 0 {
             return Err(emu::error::EmuError::NoFrame { fp });
         }
-        let argc = self.read_u32(fp + 12)?;
+        let argc = self.mem.read_u32(fp + 12)?;
         if argc <= n {
             return self.trap(Cause::Bounds, false);
         }
 
         let addr = fp - 4 * (1 + n);
-        let arg = self.read_u32(addr)?;
+        let arg = self.mem.read_u32(addr)?;
 
         self.push_stack(arg)?;
 
@@ -45,14 +45,14 @@ impl Machine {
         if fp == 0 {
             return Err(emu::error::EmuError::NoFrame { fp });
         }
-        let argc = self.read_u32(fp + 12)?;
+        let argc = self.mem.read_u32(fp + 12)?;
         if argc <= n {
             return self.trap(Cause::Bounds, false);
         }
 
         let value = self.pop_stack()?;
         let addr = fp - 4 * (1 + n);
-        self.write_u32(addr, value)?;
+        self.mem.write_u32(addr, value)?;
 
         Ok(Control::Next)
     }
@@ -63,7 +63,7 @@ impl Machine {
         }
 
         let addr = n as u32 * 4 + 16 + fp;
-        let value = self.read_u32(addr)?;
+        let value = self.mem.read_u32(addr)?;
 
         self.push_stack(value)?;
 
@@ -77,7 +77,7 @@ impl Machine {
         let value = self.stack_nth(1)?;
         let addr = n as u32 * 4 + 16 + fp;
         let _ = self.pop_stack()?;
-        self.write_u32(addr, value)?;
+        self.mem.write_u32(addr, value)?;
 
         Ok(Control::Next)
     }
@@ -108,7 +108,7 @@ impl Machine {
             });
         }
         let addr = gb + 4 * n as u32;
-        let value = self.read_u32(addr)?;
+        let value = self.mem.read_u32(addr)?;
         self.push_stack(value)?;
 
         Ok(Control::Next)
@@ -124,7 +124,7 @@ impl Machine {
         let addr = gb + 4 * n as u32;
         let value = self.stack_nth(1)?;
 
-        self.write_u32(addr, value)?;
+        self.mem.write_u32(addr, value)?;
         let _ = self.pop_stack()?;
 
         Ok(Control::Next)
@@ -134,7 +134,7 @@ impl Machine {
         if fp == 0 {
             return Err(emu::error::EmuError::NoFrame { fp });
         }
-        let argc = self.read_u32(fp + 12)? << 3;
+        let argc = self.mem.read_u32(fp + 12)? << 3;
         self.push_stack(argc)?;
 
         Ok(Control::Next)
@@ -150,13 +150,13 @@ impl Machine {
             return self.trap(Cause::TypeError, false);
         }
         let n = index >> 3;
-        let argc = self.read_u32(fp + 12)?;
+        let argc = self.mem.read_u32(fp + 12)?;
         if argc <= n {
             return self.trap(Cause::Bounds, false);
         }
         let _ = self.pop_stack()?;
         let addr = fp - 4 * (1 + n);
-        let value = self.read_u32(addr)?;
+        let value = self.mem.read_u32(addr)?;
         self.push_stack(value)?;
         Ok(Control::Next)
     }

@@ -35,10 +35,10 @@ impl Machine {
         let fp = self.reg.read(isa::Sysreg::Fp)?;
         let env = self.reg.read(isa::Sysreg::Env)?;
 
-        self.write_u32(sp, fp)?;
-        self.write_u32(sp + 4, env)?;
-        self.write_u32(sp + 8, pc + 4)?;
-        self.write_u32(sp + 12, argc as u32)?;
+        self.mem.write_u32(sp, fp)?;
+        self.mem.write_u32(sp + 4, env)?;
+        self.mem.write_u32(sp + 8, pc + 4)?;
+        self.mem.write_u32(sp + 12, argc as u32)?;
 
         self.reg.write(isa::Sysreg::Fp, sp);
         self.reg.write(isa::Sysreg::Sp, sp + 16);

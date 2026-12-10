@@ -16,7 +16,7 @@ fn main_loop(machine: &mut Machine, program: Vec<u8>) -> Result<ExitCode, EmuErr
                 value: machine.pc,
             });
         }
-        let raw = machine.read_u32(machine.pc)?;
+        let raw = machine.mem.read_u32(machine.pc)?;
         match I::decode(raw) {
             Ok(inst) => match machine.execute(inst)? {
                 Control::Next => machine.pc += 4,

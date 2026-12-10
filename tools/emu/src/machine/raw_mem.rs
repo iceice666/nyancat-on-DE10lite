@@ -25,7 +25,7 @@ impl Machine {
             return self.trap(isa::Cause::Alignment, false);
         }
 
-        let value = self.read_u32(addr as u32)?;
+        let value = self.mem.read_u32(addr as u32)?;
         self.push_stack(value)?;
         Ok(super::Control::Next)
     }
@@ -35,7 +35,7 @@ impl Machine {
         }
 
         let value = self.stack_nth(1)?;
-        self.write_u32(addr as u32, value)?;
+        self.mem.write_u32(addr as u32, value)?;
         let _ = self.pop_stack()?;
         Ok(super::Control::Next)
     }
