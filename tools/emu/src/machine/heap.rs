@@ -45,9 +45,7 @@ impl Machine {
 
         let heap_addr = heap_addr & !7;
 
-        let [value, _] = *self.mem.read_words(heap_addr, 2)? else {
-            unreachable!()
-        };
+        let value = self.mem.read_u32(heap_addr)?;
 
         self.stack_nth_write(1, value)?;
 
@@ -61,9 +59,7 @@ impl Machine {
 
         let heap_addr = heap_addr & !7;
 
-        let [_, value] = *self.mem.read_words(heap_addr, 2)? else {
-            unreachable!()
-        };
+        let value = self.mem.read_u32(heap_addr + 4)?;
 
         self.stack_nth_write(1, value)?;
 
