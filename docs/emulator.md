@@ -85,6 +85,12 @@ reset 後的狀態照規格檔和 spec 的提案：`PC` = 0、`SP` = `0x0001_000
 - `in` 不管開關，一律觸發 UNIMPL。`out` 照開關：沒開時印在終端機，打開時觸發 UNIMPL。
 - 現在只能「全部打開」。效能提升的 bonus 把某一條做進硬體以後，再改成能指定哪幾條。
 
+`fxmul`、`fxdiv`、`fxmod` 規格檔沒寫清楚的兩點（2026-12-10，提案）：
+
+- `fxdiv` 的 MIN ÷ −1：FIXNUM 最小值 −2²⁸ 除以 −1 得 2²⁸，超出 29 位元 signed 的範圍。規格檔只對 `fxmul`、`fxneg` 寫了 OVERFLOW，`fxdiv` 沒提。模擬器觸發 OVERFLOW，和其他 FIXNUM 運算一致。要寫進規格檔的話，要全組同意。
+- 運算元不是 FIXNUM 又除以 0 時，先 TYPE_ERROR，再 DIV_ZERO：和 `fxadd` 這些先檢查型別一致。
+- 其他照規格檔：`fxdiv` 往 0 截斷（−7 ÷ 2 = −3），`fxmod` 的正負號跟被除數（−7 mod 2 = −1、7 mod −2 = 1），除以 0 觸發 DIV_ZERO，乘積超出範圍觸發 OVERFLOW，運算元不是 FIXNUM 觸發 TYPE_ERROR。trap 都是 precise：兩個運算元都還在 stack 上。
+
 - 好處：寫程式的人不用等 handler 寫好就能用乘法和除法；寫 handler 的人打開開關，就能在模擬器上測它。
 - 代價：每條 `[opt]` 指令有兩條路要測。
 
