@@ -6,10 +6,10 @@
 
 `judge.rs` 對 `cases/` 裡的每個測試執行一次模擬器，把結果和答案比：
 
-1. 執行 `emu [args 裡的參數] prog.hex`，工作目錄是那個測試的資料夾。
-2. stdout 要和 `expected.out` 一個字都不差，狀態碼要等於 `expected.code`。輸出的格式見 [emulator.md](../../../docs/emulator.md) 的「終端機的輸出和狀態碼」。
+1. 執行 `emu [args 裡的參數] prog.hex`，工作目錄是那個測試的資料夾。有 `expected.trace` 的測試多加 `--trace <暫存檔>`：`emu [args 裡的參數] --trace <暫存檔> prog.hex`。暫存檔放在系統的暫存目錄，比完就刪掉，不會留在 repo 裡。
+2. stdout 要和 `expected.out` 一個字都不差，狀態碼要等於 `expected.code`。輸出的格式見 [emulator.md](../../../docs/emulator.md) 的「終端機的輸出和狀態碼」。有 `expected.trace` 的話，紀錄檔也要和它一個字都不差，格式見 emulator.md 的「和 CPU 比對」。
 3. 一個測試跑超過 10 秒就停掉，算失敗。這只是防止模擬器卡在無窮迴圈。
-4. 全部跑完才報告。失敗的測試印出狀態碼、第一行不一樣的地方、兩份完整的 stdout 和 stderr。
+4. 全部跑完才報告。失敗的測試印出狀態碼、第一行不一樣的地方、兩份完整的 stdout（或紀錄）和 stderr。
 
 stderr 不比對，模擬器可以在那裡印任何東西。
 
@@ -32,8 +32,20 @@ JUDGE_CASE=trap cargo test -p emu --test judge           # 只跑資料夾名稱
 | `expected.out` | 照規格檔手算的 stdout |
 | `expected.code` | 預期的狀態碼 |
 | `args` | （可以沒有）多給模擬器的參數，用空白隔開 |
+| `expected.trace` | （可以沒有）照規格檔手算的每條指令的紀錄，一行四欄：`PC`、機器碼、`SP`、TOS |
 
 judge 把有 `expected.code` 的資料夾都當成一個測試。
+
+## 有 `expected.trace` 的測試
+
+這些紀錄也是 CPU 的 testbench 要對的答案：testbench 照同樣的格式印，和 `expected.trace` 比到第一行不一樣的地方，就是 CPU 做錯的那條指令。每一行是那條指令做完之後的狀態；stack 是空的時候 TOS 印 `--------`。
+
+| 測試 | 紀錄測什麼 |
+| --- | --- |
+| `halt_only` | 只有一行：`halt` 也要印，stack 是空的 |
+| `call_ret` | `wrreg env` pop 掉 NIL 後 stack 變空；`call` 之後 `SP` = `0x00010014`、TOS 是 frame 的 argc（raw 的 1，在 `FP + 12`）；`ret` 之後 `PC` 回到 `0x10`，`SP` 退到 `FP − 4 × argc` 再 push 結果 `0x30` |
+| `trap_load_abs_misaligned` | trap 的那條照樣印，`SP`、TOS 沒變（precise）；下一行的 `PC` 是第 7 號進入點 `0x1c` |
+| `trap_unimpl_reserved` | 保留的 opcode 也印一行，機器碼照原樣印 `2c000000`；下一行的 `PC` 是第 9 號進入點 `0x24` |
 
 assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的最高 8 位元（opcode）都用一支一次性的腳本對過規格檔的編碼（當時是 `slm32-v0.2.4.txt`，之後改成 TOML 格式的 [slm32-v0.2.4.toml](../../../docs/slm32-v0.2.4.toml)，編碼沒有變）；運算元和答案是照規格檔手算的，沒有拿任何模擬器的輸出當答案。
 
