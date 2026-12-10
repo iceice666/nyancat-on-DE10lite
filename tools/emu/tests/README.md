@@ -178,6 +178,17 @@ stdout 要是空的，原因印到 stderr，judge 不比對 stderr。
 | `input_bad_hex` | `.hex` 裡有一行 `nothex`，不是十六進位數字 |
 | `input_missing_file` | 資料夾裡沒有 `prog.hex`，judge 照樣把路徑傳給模擬器 |
 
+### 指令數上限（`--max-steps`，寫在 `args`）
+
+規則見 emulator.md 的「終端機的輸出和狀態碼」：取一個字並處理完算一步，包括觸發 trap 的那一條；一條指令要開始前已經滿 N 步就停，印 `step limit at` 加上現在的 `PC`，狀態碼 3。
+
+| 測試 | 測什麼 | 答案的重點 |
+| --- | --- | --- |
+| `step_limit_loop` | `jmp` 跳回自己的無窮迴圈，`--max-steps 5` | `step limit at 0x00000004`，狀態碼 3，stack 只有 `0x08`。`expected.trace` 剛好 5 行：第 6 步沒有執行，不寫紀錄 |
+| `step_limit_halt_last` | 第 2 步剛好是 `halt`，`--max-steps 2` | 照 `halt` 結束：`halt at 0x00000004`，狀態碼 0，不算到了上限 |
+| `step_limit_zero` | `--max-steps 0` | 一條都不執行：`step limit at 0x00000000`，reset 後的狀態，狀態碼 3 |
+| `step_limit_counts_trap` | 觸發 trap 的那一條也算一步，`--max-steps 2` | 第 2 步是保留的 opcode，觸發 UNIMPL 跳到 `0x24`；第 3 步不執行：`step limit at 0x00000024`，`CAUSE` = 9、`EPC` = `0x44`、`status` = `0x2`。沒算 trap 的話會執行 `0x24` 的 `halt` |
+
 ## 還沒有的測試
 
 下面這些要等格式或功能先定，emulator.md 的「怎麼測」列了完整的清單：
@@ -192,7 +203,7 @@ stdout 要是空的，原因印到 stderr，judge 不比對 stderr。
   - `SP`、`FP`、`HP` 沒對齊：`SP` 比 `0x00010000` 低時 stack 怎麼印還沒定；`FP`、`HP` 要用到 frame 或配置記憶體的指令，比較複雜，之後再寫。
   - `ldenv`、`stenv`、`makeclosure` 的 environment 檢查：要先在 heap 上配置 object。
 - 參數或檔案有問題：程式大到放不進主記憶體（主記憶體大小還沒定）、不認得的參數（參數還沒定）。
-- 指令數上限：參數的名字還沒定。
+- judge 對每個測試預設加 `--max-steps`：要等模擬器支援這個參數，否則每個測試都會變成參數錯誤（狀態碼 64）。
 - `[opt]` 指令的開關、腳本檔：第二版才有。
 - 畫面存成圖檔、vblank 中斷：圖檔的格式和設定檔還沒定。
 - LED、七段：印出來的那一行格式還沒定。
