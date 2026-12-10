@@ -247,6 +247,18 @@ stdout 要是空的，原因印到 stderr，judge 不比對 stderr。
 | `error_store_8_uninit` | 寫進沒寫過的字：read-modify-write 的「讀」報錯 | `store_8 0x2001` → `uninitialized read 0x00002000`，位址和值還在 stack 上 |
 | `error_store_8_frame_buffer` | 寫 frame buffer 也要先讀 | `store_8 0x00100001` → `read frame buffer 0x00100000` |
 
+### `tailcall`（`[opt]`，規格檔 v0.2.4 的提案，2026-12-11）
+
+規則見規格檔的 `tailcall`：frame 的底 B = `FP − 4 × 舊 argc` 不變；先讀出 saved FP、saved ENV、return PC，再由低往高把新參數搬到 B；`FP` = B + 4 × 新 argc，header 寫在那裡；`SP` = `FP` + 16。這個規則還沒經過全組同意，決定不一樣的話這幾個測試要改。程式開頭都用 `pushnil`、`wrreg env` 設好 `ENV`，`call` 才存得到它。
+
+| 測試 | 測什麼 | 答案的重點 |
+| --- | --- | --- |
+| `tailcall_same_argc` | argc 不變；`ret` 回到原本的呼叫者 | f(5) tail call g(6)，g 回傳 16 → `0x80`；回到 main 的 `0x10`，`SP` = `0x00010004`、`ENV` = NIL |
+| `tailcall_grow` | argc 1 → 3，新參數蓋到舊 header；local 和暫存值丟掉 | B = `0x00010004`，新 `FP` = `0x00010010`、`SP` = `0x00010020`；g 算 500 − 20 − 3 = 477（參數順序錯就不同）；回到 `0x14`，stack 是標記 `0x38` 和 `0xee8`。`expected.trace` 的 tailcall 那行 TOS 是新 header 的 argc 3 |
+| `tailcall_shrink` | argc 3 → 1 | f(1, 2, 3) 算 6，tail call g(6) 得 106；B = `0x00010004`、新 `FP` = `0x00010008`；stack 是 `0x38 0x350` |
+| `error_tailcall_no_frame` | `FP` = 0 時 tailcall | `no frame 0x00000000`，停在 `0x04` |
+| `min_tailcall_unimpl` | `--min` 時觸發 UNIMPL，在檢查 frame 之前 | `FP` = 0 也不報 `no frame`：`CAUSE` = 9、`EPC` = `0x48`、停在 `0x24` |
+
 ## 還沒有的測試
 
 下面這些要等格式或功能先定，emulator.md 的「怎麼測」列了完整的清單：
