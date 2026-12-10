@@ -41,6 +41,18 @@ pub enum EmuError {
     /// runs while `FP` is 0. The value is `FP`.
     #[error("no frame {fp:#010x}")]
     NoFrame { fp: u32 },
+    /// `trap`: the cause field is not in the spec's cause table (including 0).
+    /// The value is the cause field.
+    #[error("unknown cause {value:#010x}")]
+    UnknownCause { value: u8 },
+    /// `pushspecial`: the special field is not in the spec's special table.
+    /// The value is the special field.
+    #[error("unknown special {value:#010x}")]
+    UnknownSpecial { value: u8 },
+    /// `alloc` / `allocv`: the otype field is not in the spec's otype table.
+    /// The value is the otype field.
+    #[error("unknown otype {value:#010x}")]
+    UnknownOtype { value: u8 },
     #[error("Invalid instruction {0}")]
     InstructionDecode(#[from] isa::DecodeError),
 }
