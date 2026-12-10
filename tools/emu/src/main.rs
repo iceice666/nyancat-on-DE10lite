@@ -6,8 +6,8 @@ use emu::{asm_parser, error::EmuError};
 use isa::{Cause, DecodeError, Instruction as I};
 use machine::{Control, Machine};
 
-fn main_loop(machine: &mut Machine, program: Vec<u8>) -> Result<ExitCode, EmuError> {
-    machine.mem.load(0, &program)?;
+fn main_loop(machine: &mut Machine, program: Vec<u32>) -> Result<ExitCode, EmuError> {
+    machine.mem.write_words(0, &program)?;
 
     loop {
         if !machine.pc.is_multiple_of(4) {
@@ -49,7 +49,15 @@ fn main_loop(machine: &mut Machine, program: Vec<u8>) -> Result<ExitCode, EmuErr
 
 fn main() -> ExitCode {
     let mut machine = Machine::new();
-    let program = asm_parser::parse();
+    let program = match asm_parser::parse() {
+        Ok(v) => v,
+        Err(err) => return err,
+    };
+    if program.len() * 4 > 0xFF00 {
+        eprintln!("Program too big!");
+        return ExitCode::from(64);
+    }
+
     let emu_result = main_loop(&mut machine, program);
     if let Err(err) = emu_result {
         let pc = machine.pc;

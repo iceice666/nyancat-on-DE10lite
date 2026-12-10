@@ -1,52 +1,95 @@
+mod framebuffer;
+mod io;
+mod mainmemory;
+mod sdram;
+
+use framebuffer::Framebuffer;
+use io::Io;
+use mainmemory::Mainmemory;
+use sdram::Sdram;
+
 use crate::error::EmuError;
 
-pub const N: usize = 96 * 1024 / size_of::<u8>();
+pub trait BusDevice {
+    fn init() -> Self
+    where
+        Self: Sized;
+    fn read(&mut self, addr: u32) -> Result<Option<u32>, EmuError>;
+    fn write(&mut self, addr: u32) -> Result<&mut Option<u32>, EmuError>;
+    fn peek(&self, addr: u32) -> Result<Option<u32>, EmuError>;
+}
 
-pub struct Mem(Box<[Option<u8>; N]>);
+enum BusKind {
+    Sdram,
+    Framebuffer,
+    Io,
+    Mainmemory,
+    Unmapped,
+}
+
+pub struct Mem {
+    mainmemory: Mainmemory,
+    io: Io,
+    framebuffer: Framebuffer,
+    sdram: Sdram,
+}
+impl Mem {
+    pub(crate) fn bus_selector(
+        &mut self,
+        addr: u32,
+    ) -> Result<(&mut dyn BusDevice, u32), EmuError> {
+        let (kind, index) = if (0x0000_FF00..=0x0000_FFFF).contains(&addr) {
+            (BusKind::Io, (addr - 0xFF00) / 4)
+        } else if (addr >> 2) < mainmemory::MAIN_MEMORY_CELLS as u32 {
+            (BusKind::Mainmemory, addr >> 2)
+        } else if (0x0010_0000..=0x0010_257F).contains(&addr) {
+            (BusKind::Framebuffer, (addr - 0x0010_0000) >> 2)
+        } else if (0x0400_0000..=0x07FF_FFFF).contains(&addr) {
+            (BusKind::Sdram, (addr - 0x0400_0000) >> 2)
+        } else {
+            (BusKind::Unmapped, 114514)
+        };
+        let device = match kind {
+            BusKind::Sdram => (&mut self.sdram) as &mut dyn BusDevice,
+            BusKind::Framebuffer => (&mut self.framebuffer) as &mut dyn BusDevice,
+            BusKind::Io => (&mut self.io) as &mut dyn BusDevice,
+            BusKind::Mainmemory => (&mut self.mainmemory) as &mut dyn BusDevice,
+            BusKind::Unmapped => return Err(EmuError::AddrOutOfBound { addr }),
+        };
+        Ok((device, index))
+    }
+}
+
 impl Mem {
     pub fn new() -> Self {
-        Mem(vec![None; N].into_boxed_slice().try_into().unwrap())
-    }
-
-    pub fn read(&self, addr: u32) -> Result<u8, EmuError> {
-        match (*self.0).get(addr as usize) {
-            Some(&Some(v)) => Ok(v),
-            Some(&None) => Err(EmuError::ReadUninitializedMemory { addr }),
-            None => Err(EmuError::AddrOutOfBound { addr }),
+        Mem {
+            mainmemory: Mainmemory::init(),
+            io: Io::init(),
+            framebuffer: Framebuffer::init(),
+            sdram: Sdram::init(),
         }
     }
 
-    pub fn write(&mut self, addr: u32, value: u8) -> Result<(), EmuError> {
-        match (*self.0).get_mut(addr as usize) {
-            Some(v) => {
-                *v = Some(value);
-                Ok(())
-            }
-            None => Err(EmuError::AddrOutOfBound { addr }),
-        }
-    }
-
-    pub fn load(&mut self, addr: u32, bytes: &[u8]) -> Result<(), EmuError> {
-        if addr as usize >= N || addr as usize + bytes.len() > N {
-            Err(EmuError::AddrOutOfBound { addr })
-        } else {
-            let bytes: Vec<Option<u8>> = bytes.iter().map(|&i| Some(i)).collect();
-            (*self.0)[addr as usize..addr as usize + bytes.len()].copy_from_slice(bytes.as_slice());
-            Ok(())
-        }
+    pub fn write_words(&mut self, addr: u32, bytes: &[u32]) -> Result<(), EmuError> {
+        (0..bytes.len()).try_for_each(|i| self.write_u32(addr + 4 * i as u32, bytes[i]))
     }
 
     pub fn read_u32(&mut self, addr: u32) -> Result<u32, EmuError> {
-        Ok(u32::from_le_bytes([
-            self.read(addr)?,
-            self.read(addr + 1)?,
-            self.read(addr + 2)?,
-            self.read(addr + 3)?,
-        ]))
+        let (device, index) = self.bus_selector(addr)?;
+
+        match device.read(index)? {
+            Some(v) => Ok(v),
+            None => Err(EmuError::ReadUninitializedMemory { addr }),
+        }
     }
 
     pub fn write_u32(&mut self, addr: u32, value: u32) -> Result<(), EmuError> {
-        self.load(addr, &value.to_le_bytes())
+        let (device, index) = self.bus_selector(addr)?;
+
+        let cell = device.write(index)?;
+        *cell = Some(value);
+
+        Ok(())
     }
 }
 impl Default for Mem {

@@ -1,15 +1,33 @@
 use std::env;
 use std::fs;
+use std::process::ExitCode;
 
-pub fn parse() -> Vec<u8> {
-    let path = env::args().nth(1).expect("missing argument");
-    let content = fs::read_to_string(path).expect("unable to read given .hex file");
-    let prog = content
+pub fn parse() -> Result<Vec<u32>, ExitCode> {
+    let Some(path) = env::args().nth(1) else {
+        eprintln!("usage: <prog> <file.hex>");
+        return Err(ExitCode::from(64));
+    };
+    let Ok(content) = fs::read_to_string(path) else {
+        eprintln!("unable read file");
+        return Err(ExitCode::from(64));
+    };
+
+    let mut prog = Vec::new();
+
+    for line in content
         .lines()
         .filter(|&line| !line.trim().starts_with("//"))
-        .map(|line| line.split("//").next().unwrap().trim())
-        .map(|hex| u32::from_str_radix(hex, 16).unwrap())
-        .flat_map(|x| x.to_le_bytes());
+    {
+        let Some(hex) = line.split("//").next() else {
+            unreachable!()
+        };
+        let Ok(value) = u32::from_str_radix(hex.trim(), 16) else {
+            eprintln!("unable parse asm {line}");
+            return Err(ExitCode::from(64));
+        };
 
-    prog.collect()
+        prog.push(value);
+    }
+
+    Ok(prog)
 }
