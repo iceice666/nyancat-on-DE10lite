@@ -106,6 +106,23 @@ reset 後的狀態照規格檔和 spec 的提案：`PC` = 0、`SP` = `0x0001_000
 
 之後要加的：效能提升的 bonus 會把其中一條指令改成硬體做（提案）。那時 CPU 不再是純 min 版，開關要能指定「哪幾條」觸發 UNIMPL。
 
+## heap 指令
+
+`cons`、`car`、`cdr`、`rplaca`、`rplacd`、`alloc`、`allocv`、`objref`、`objset`、`objlen`、`objtype` 照規格檔做（`slm32-v0.2.4.toml` 的「CONS / Heap objects」和「Precise allocation fault」）。重點：
+
+- 配置從 `HP` 往上長：`cons` 佔 8 byte；`alloc`、`allocv` 佔 `4 × (1 + 長度)` byte 再往上取到 8 的倍數，所以 `HP` 永遠是 8 的倍數。`HP` + 大小 > `HL` 時觸發 HEAP_FULL，而且是 precise：`EPC` 是這條指令，stack、`SP`、`HP` 都沒改，GC 的 handler `iret` 回來後重新執行同一條。所以先檢查空間，夠了才寫記憶體、改 `HP`。
+- 結果的 tag：cons 是 `001`，object 是 `010`；位址是值 `& !7`。
+- object 的 header：bit 31–24 是 type，23–16 是 flags（`alloc` 時寫 0，硬體不讀也不改），15–0 是長度（字數）。`objtype`、`objlen` 回傳 FIXNUM，不含 flags。payload 不初始化，沒寫過就讀會報 `uninitialized read`。
+- 用到 `HP` 時才檢查它是不是 8 的倍數（`misaligned hp`），和 `SP`、`FP` 一樣。
+
+規格檔沒寫清楚的地方（2026-12-11，提案；第 1、2、4 點要寫進規格檔的話要全組同意）：
+
+1. `objref`、`objset` 的 index 不是 FIXNUM：TYPE_ERROR，和 `argref` 一樣。
+2. index 是負的 FIXNUM：BOUNDS。index 當有號數，只有 0 到長度 − 1 合法。
+3. 檢查的順序：object 的 tag → index 的 tag → 越界，和 `argref`、`fxadd` 一樣先檢查型別。
+4. `allocv` 的長度大於 65,535：BOUNDS。header 的長度只有 16 位元，放不下；規格檔只寫了「非負 FIXNUM」。
+5. `HP` + 大小超過 32 位元：當成 HEAP_FULL。實際上不會發生，但計算時不能讓它繞回小的位址。
+
 ## 時間和 vblank
 
 板子上每 420,000 個時脈（800 × 525）來一次 vblank。模擬器沒有時脈，只會數做了幾條指令，所以要換算。
