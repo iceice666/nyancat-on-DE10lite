@@ -60,7 +60,7 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 
 進入 trap 之後馬上停在那個進入點，最後的狀態就看得到 `CAUSE`、`EPC` 和 `status` 的 in_trap 位元，「停在哪個位址」也告訴你跳到了第幾號進入點（位址 ÷ 4）。程式從 `0x44` 開始。
 
-例外：`trap_wrreg_status_in_trap` 要在 trap 裡執行指令，所以第 1 號進入點（`0x04`）放 `jmp 0x004c`，跳到 `0x4c` 的 handler。`double_fault` 和 `double_fault_trap` 要在進入點再出一次錯，所以那個進入點放的是 `ret` 或 `trap`。`trap_iret` 要從 trap 回來，所以第 1 號進入點放 `iret`。
+例外：`trap_wrreg_status_in_trap` 要在 trap 裡執行指令，所以第 1 號進入點（`0x04`）放 `jmp 0x004c`，跳到 `0x4c` 的 handler。`double_fault` 和 `double_fault_trap` 要在進入點再出一次錯，所以那個進入點放的是 `ret` 或 `trap`。`trap_iret` 要從 trap 回來，所以第 1 號進入點放 `iret`。`trap_user` 要用到第 128 號進入點（`0x200`），所以進入點表佔滿 `0x000` – `0x3FC`（256 格都是 `halt`），程式從 `0x400` 開始。
 
 ## 每個測試在測什麼
 
@@ -116,6 +116,7 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `trap_codeaddr_type` | `codeaddr` 的值不是 CODE 觸發 TYPE_ERROR | FIXNUM 5（`0x28`）：`CAUSE` = 1、`EPC` = `0x48`、停在 `0x04` |
 | `trap_ptraddr_type` | `ptraddr` 的值不是 cons、object、closure 觸發 TYPE_ERROR | CODE `0x85`：CODE 也是位址但不是 pointer。`CAUSE` = 1、`EPC` = `0x48`、停在 `0x04` |
 | `trap_instruction` | `trap` 指令的 `EPC` 是下一條 | `trap 5`：`EPC` = `0x48`（硬體 fault 的話會是 `0x44`）、停在 `0x14` |
+| `trap_user` | cause 表裡的 `user`（128）照常 trap，不會被「名字欄位的值不在表裡」的檢查擋下來 | `trap 0x80`：`CAUSE` = `0x80`、`EPC` = `0x408`、停在第 128 號進入點 `0x200`，`status` = `0x2` |
 | `double_fault` | 在 trap 裡再出錯就停機 | UNIMPL 的進入點放 `ret`，`FP` = 0 再觸發 BAD_FRAME。`CAUSE` 是第二次的 8、`EPC` 保留第一次的 `0x44`；第一行是 `double fault at 0x00000024`，狀態碼 1 |
 | `double_fault_trap` | 在 trap 裡執行 `trap` 指令也算 double fault | 第 1 號進入點放 `trap bounds`。`CAUSE` 是第二次的 4、`EPC` 保留第一次的 `0x48`（不是第二個 `trap` 的下一條 `0x08`）；第一行是 `double fault at 0x00000004`，狀態碼 1 |
 | `trap_iret` | `iret` 回到 `EPC`、清掉 in_trap、IE 不變 | 先設 IE = 1，`trap type_error` 進去，第 1 號進入點的 `iret` 回到 `0x50`，`rdreg status` 得 `0x1`。再 `trap bounds` 是正常進入（不是 double fault）：`CAUSE` = 4、`EPC` = `0x58`、停在 `0x10`、`status` = `0x3` |
@@ -138,6 +139,12 @@ assembler 還沒寫好，所以 `prog.hex` 是手寫的機器碼。每個字的�
 | `error_misaligned_gb` | `GB` 不是 4 的倍數 | `wrreg gb` 設成 2 時不停，用到它的 `ldglobal`（`0x08`）才停；`gb` 印 `0x00000002` |
 | `error_misaligned_pushptr` | `pushptr` 的位址不是 8 的倍數 | `pushptr cons 0x0004`，原因的值是指令裡的位址 4 |
 | `error_pushptr_tag` | `pushptr` 的 tag 不是 cons、object、closure | `pushptr code 0x0008`：位址有對齊，只會碰到 tag 的檢查。原因是 `bad pushptr tag 0x00000005`（tag 欄位），停在 `pushptr` 自己的位址 `0x04`，stack 只有之前的 `0x08` |
+| `error_unknown_cause` | `trap` 的 cause 不在 cause 表裡（1–9、16、128） | `trap 0x0a`：`unknown cause 0x0000000a`，停在 `0x04`。沒有進 trap：`epc`、`cause` 沒設定、`status` 是 0 |
+| `error_trap_zero` | `trap 0` 也擋：0 不是 cause code，跳到 reset 的進入點也不是 reset | `unknown cause 0x00000000`，停在 `0x04` |
+| `error_unknown_cause_irq` | 保留給外部中斷的 17–127 不能用 `trap` 觸發 | `trap 0x11`：`unknown cause 0x00000011` |
+| `error_unknown_special` | `pushspecial` 的值不在 special 表裡（0–3） | `pushspecial 0x04`：`unknown special 0x00000004`，沒有 push，stack 只有之前的 `0x08` |
+| `error_unknown_otype_alloc` | `alloc` 的 otype 不在 otype 表裡（1–7）；這個檢查在解碼時，排在 `HP` 沒設定過的檢查前面 | `alloc 0, 2`：報 `unknown otype 0x00000000`，不是 `unset register hp` |
+| `error_unknown_otype_allocv` | `allocv` 的 otype 不在 otype 表裡 | `allocv 0x08`：`unknown otype 0x00000008`，長度 `0x10` 沒有被 pop |
 | `error_ldarg_no_frame` | `FP` = 0（沒有 frame）時用到 frame | 沒 `call` 過就 `ldarg 0`。原因是 `no frame 0x00000000`（值是 `FP`），停在 `ldarg` 自己的位址 `0x04`，stack 只有之前的 `0x08`。這個檢查排在 BOUNDS 前面 |
 | `error_ldlocal_no_frame` | `FP` = 0 時 `ldlocal` | 和 `error_ldarg_no_frame` 一樣：原因是 `no frame 0x00000000`，停在 `0x04`，stack 只有之前的 `0x08` |
 | `error_read_write_only_io` | 讀只能寫的 I/O 暫存器 | `load_abs 0xff08` 讀 `LEDR`（interfaces.md 的 I/O 表，位址是提案） |
