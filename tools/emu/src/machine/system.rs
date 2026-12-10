@@ -46,7 +46,7 @@ impl Machine {
     pub(super) fn op_out(&mut self) -> ExecResult {
         let value = self.pop_stack()?;
 
-        println!("out {value:#010x}");
+        crate::output::print_out(value);
 
         Ok(crate::machine::Control::Next)
     }

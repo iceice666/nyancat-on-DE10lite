@@ -7,9 +7,9 @@ impl Machine {
     }
 
     pub(super) fn op_halt(&mut self) -> ExecResult {
-        println!("halt at {:#010x}", self.pc);
+        crate::output::print_halt(self.pc);
 
-        self.print_register()?;
+        crate::output::print_final_state(self)?;
 
         Ok(Control::Halt)
     }

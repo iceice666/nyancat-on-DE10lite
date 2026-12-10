@@ -109,8 +109,8 @@ impl Machine {
         if self.in_trap()? {
             self.reg.write(Sysreg::Cause, cause.raw_value().into());
 
-            println!("double fault at {:#010x}", self.pc);
-            self.print_register()?;
+            crate::output::print_double_fault(self.pc);
+            crate::output::print_final_state(self)?;
             return Ok(Control::DoubleFault);
         }
 
@@ -123,40 +123,6 @@ impl Machine {
         self.reg.write(Sysreg::Status, status | 1u32 << 1);
 
         Ok(Control::Jumped)
-    }
-
-    pub(crate) fn print_register(&mut self) -> Result<(), EmuError> {
-        use Sysreg as S;
-        for r in [
-            S::Sp,
-            S::Fp,
-            S::Hp,
-            S::Hl,
-            S::Env,
-            S::Tvec,
-            S::Epc,
-            S::Cause,
-            S::Gb,
-            S::Status,
-        ] {
-            self.reg.print(r);
-        }
-
-        print!("stack ");
-        let mut sp_bottom = 0x0001_0000;
-        let sp_top = self.reg.read(S::Sp).unwrap();
-        if sp_bottom == sp_top {
-            print!(" (empty)");
-        } else {
-            while sp_bottom + 4 <= sp_top {
-                let value = self.mem.read_u32(sp_bottom)?;
-                print!(" {value:#010x}");
-                sp_bottom += 4;
-            }
-        }
-        println!();
-
-        Ok(())
     }
 
     pub(crate) fn execute(&mut self, inst: I) -> ExecResult {

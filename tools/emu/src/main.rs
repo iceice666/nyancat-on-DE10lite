@@ -6,7 +6,6 @@ use std::{fs::File, io::BufWriter, process::ExitCode};
 
 use clap::Parser;
 use emu::{asm_parser, error::EmuError};
-use isa::Sysreg;
 use isa::{Cause, DecodeError, Instruction as I};
 use machine::{Control, Machine};
 
@@ -43,18 +42,7 @@ fn main_loop(
 
         // Write trace result, if requested
         if let Some(writer) = trace_writer {
-            let sp = machine.reg.read(Sysreg::Sp).unwrap();
-            let tos = if sp == 0x00010000 {
-                "--------".to_string()
-            } else {
-                match machine.mem.peek_u32(sp - 4) {
-                    Ok(v) => format!("{v:08x}").to_string(),
-                    Err(_) => String::from("--------"),
-                }
-            };
-
-            let line = format!("{pc:08x} {raw:08x} {sp:08x} {tos}\n");
-            if let Err(e) = writer.write_all(&line.into_bytes()) {
+            if let Err(e) = output::write_trace_line(writer, machine, pc, raw) {
                 eprintln!("{e}");
                 return Ok(ExitCode::from(64));
             }
@@ -127,10 +115,8 @@ fn main() -> ExitCode {
     }
 
     if let Err(err) = emu_result {
-        let pc = machine.pc;
-        print!("error at {pc:#010x}: {err}");
-        println!();
-        let _ = machine.print_register();
+        output::print_error(machine.pc, &err);
+        let _ = output::print_final_state(&mut machine);
 
         ExitCode::from(2)
     } else {
