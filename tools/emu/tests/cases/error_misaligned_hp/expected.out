@@ -1,0 +1,12 @@
+error at 0x00000018: misaligned hp 0x00002004
+sp     0x00010008
+fp     0x00000000
+hp     0x00002004
+hl     0x00002100
+env    -
+tvec   0x00000000
+epc    -
+cause  -
+gb     -
+status 0x00000000
+stack  0x00000008 0x00000010

@@ -1,0 +1,28 @@
+// tailcall_grow: argc 從 1 變 3，新參數會蓋到舊的 frame header。0x00010000 放標記 7（0x38），不能被動到。
+// main push 7、1，call f：FP = 0x00010008，frame 的底 B = 0x00010004。f 用 enter 2 建兩個 local，再 push 99（暫存值），
+// 再由右到左 push 3、20、500，tailcall g, 3。
+// tailcall：先讀出 saved FP = 0、saved ENV = NIL、return PC = 0x14；把 3、20、500 搬到 0x00010004、0x00010008、0x0001000c
+// （後兩格是舊 header 的位置）；FP = B + 12 = 0x00010010，在那裡寫回 header 和 argc 3；SP = FP + 16 = 0x00010020，
+// local 和 99 都丟掉。g 算 500 - 20 - 3 = 477；參數順序錯的話結果不同。
+// ret 退回 B = 0x00010004 寫結果，回到 main 的 0x14：stack 是 0x38 0xee8，ENV = NIL。沒先讀 header 的話會跳到錯的地方。
+// expected.trace：tailcall 那行 SP = 0x00010020、TOS = 新 header 的 argc 3。
+// 每行：機器碼  // 位址  指令  說明
+12000000  // 00000000  pushnil              ; 0x06
+05400000  // 00000004  wrreg env            ; ENV = NIL，call 才存得到 ENV
+10000007  // 00000008  pushi 7              ; 0x38
+10000001  // 0000000c  pushi 1              ; 0x8
+44010018  // 00000010  call 0x0018, 1       ; FP = 0x00010008
+01000000  // 00000014  halt
+70020000  // 00000018  enter 2              ; f: 兩個 local（NIL），之後要被丟掉
+10000063  // 0000001c  pushi 99             ; 0x318
+10000003  // 00000020  pushi 3              ; 0x18
+10000014  // 00000024  pushi 20             ; 0xa0
+100001f4  // 00000028  pushi 500            ; 0xfa0
+47030034  // 0000002c  tailcall 0x0034, 3   ; g(500, 20, 3)，argc 1 -> 3
+01000000  // 00000030  halt                 ; 不會執行到
+71000000  // 00000034  ldarg 0              ; g: arg0 = 500
+71010000  // 00000038  ldarg 1
+81000000  // 0000003c  fxsub                ; 500 - 20
+71020000  // 00000040  ldarg 2
+81000000  // 00000044  fxsub                ; 480 - 3 = 477
+46000000  // 00000048  ret                  ; 回到 main 的 0x14

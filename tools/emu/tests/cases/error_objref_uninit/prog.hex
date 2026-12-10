@@ -1,0 +1,11 @@
+// error_objref_uninit: alloc 不初始化 payload。沒寫過就 objref 第 0 格，讀 0x2004 報 uninitialized read。
+// 停在 objref 的位址 0x18，object 和 index 還在 stack 上。狀態碼 2。開頭用 wrreg 設 HP = 0x2000、HL = 0x2100。
+// 每行：機器碼  // 位址  指令  說明
+11002000  // 00000000  pushraw 0x2000
+05200000  // 00000004  wrreg hp             ; HP = 0x2000
+11002100  // 00000008  pushraw 0x2100
+05300000  // 0000000c  wrreg hl             ; HL = 0x2100
+65010002  // 00000010  alloc 1, 2
+10000000  // 00000014  pushi 0              ; 0x0
+67000000  // 00000018  objref               ; payload 沒寫過
+01000000  // 0000001c  halt                 ; 不會執行到

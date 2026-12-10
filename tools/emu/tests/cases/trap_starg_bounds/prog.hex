@@ -1,0 +1,30 @@
+// trap_starg_bounds: starg %a >= argc 觸發 BOUNDS，檢查方式同 ldarg（規格檔 v0.2.4）。
+// call 0x0058, 1：FP = 0x00010004，frame 是舊 FP 0、ENV 0x06、返回位址 0x54、argc 1。
+// starg 1：1 >= 1 -> BOUNDS。CAUSE = 4、EPC = starg 自己的位址 0x5c、停在第 4 號進入點 0x10、in_trap = 1。
+// precise：starg 沒有 pop，要寫的值 0x48 還在 stack 頂端。
+// 每行：機器碼  // 位址  指令  說明
+40000044  // 00000000  jmp 0x0044           ; reset 的進入點，跳到程式開頭
+01000000  // 00000004  halt                 ; 第 1 號進入點（type_error）
+01000000  // 00000008  halt                 ; 第 2 號進入點（overflow）
+01000000  // 0000000c  halt                 ; 第 3 號進入點（div_zero）
+01000000  // 00000010  halt                 ; 第 4 號進入點（bounds）
+01000000  // 00000014  halt                 ; 第 5 號進入點（heap_full）
+01000000  // 00000018  halt                 ; 第 6 號進入點（invalid）
+01000000  // 0000001c  halt                 ; 第 7 號進入點（alignment）
+01000000  // 00000020  halt                 ; 第 8 號進入點（bad_frame）
+01000000  // 00000024  halt                 ; 第 9 號進入點（unimpl）
+01000000  // 00000028  halt                 ; 第 10 號進入點（reserved）
+01000000  // 0000002c  halt                 ; 第 11 號進入點（reserved）
+01000000  // 00000030  halt                 ; 第 12 號進入點（reserved）
+01000000  // 00000034  halt                 ; 第 13 號進入點（reserved）
+01000000  // 00000038  halt                 ; 第 14 號進入點（reserved）
+01000000  // 0000003c  halt                 ; 第 15 號進入點（reserved）
+01000000  // 00000040  halt                 ; 第 16 號進入點（vblank）
+12000000  // 00000044  pushnil              ; code:
+05400000  // 00000048  wrreg env
+10000005  // 0000004c  pushi 5              ; arg 0
+44010058  // 00000050  call 0x0058, 1
+01000000  // 00000054  halt                 ; 不會執行到
+10000009  // 00000058  pushi 9              ; 要寫的值 0x48
+72010000  // 0000005c  starg 1              ; 只有 1 個 arg -> BOUNDS
+46000000  // 00000060  ret                  ; 不會執行到

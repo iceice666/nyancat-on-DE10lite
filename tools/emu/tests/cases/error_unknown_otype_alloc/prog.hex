@@ -1,0 +1,6 @@
+// error_unknown_otype_alloc: alloc otype 0、長度 2。otype 表是 1–7（vector 到 record），0 不在表裡。HP 沒設定過，但 otype 的檢查在解碼時，排在前面，所以報的是 otype 不是 unset register hp。
+// 名字欄位的值不在規格檔的表裡，比硬體嚴格的檢查（emulator.md）。檢查在解碼時做，指令沒有任何效果：沒有進 trap（epc、cause 沒設定、status 是 0），stack 只有之前 push 的那個值。狀態碼 2。
+// 每行：機器碼  // 位址  指令  說明
+10000001  // 00000000  pushi 1
+65000002  // 00000004  alloc 0x00, 2        ; 不在表裡 -> 停下來
+01000000  // 00000008  halt                 ; 不會執行到

@@ -1,0 +1,15 @@
+// branch_nil_cond: brnil、brtrue 只把 NIL（0x00000006）當成假，FIXNUM 0 也是真；跳不跳都要 pop 條件（規格檔 v0.2.4）。
+// brnil 拿到 FIXNUM 0：不是 NIL，不跳。brtrue 拿到 FIXNUM 0：不是 NIL，跳到 0x14。
+// brtrue 拿到 NIL：不跳，往下停在 0x1c 的 halt。三次都 pop，所以最後 stack 是空的。
+// 停錯地方就看得出哪一步錯了：0x10 是 brtrue 拿到 0 沒跳，0x20 是 brtrue 拿到 NIL 卻跳了，0x24 是 brnil 把 0 當成 NIL。
+// 每行：機器碼  // 位址  指令  說明
+10000000  // 00000000  pushi 0              ; FIXNUM 0 = 0x00000000
+42000024  // 00000004  brnil 0x0024         ; 0 不是 NIL，不跳
+10000000  // 00000008  pushi 0
+43000014  // 0000000c  brtrue 0x0014        ; 0 不是 NIL，跳
+01000000  // 00000010  halt                 ; 錯：brtrue 拿到 0 沒跳
+12000000  // 00000014  pushspecial nil      ; NIL = 0x00000006
+43000020  // 00000018  brtrue 0x0020        ; NIL，不跳
+01000000  // 0000001c  halt                 ; 對的話停在這裡
+01000000  // 00000020  halt                 ; 錯：brtrue 拿到 NIL 卻跳了
+01000000  // 00000024  halt                 ; 錯：brnil 把 0 當成 NIL

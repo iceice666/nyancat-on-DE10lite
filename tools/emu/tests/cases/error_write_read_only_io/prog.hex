@@ -1,0 +1,7 @@
+// error_write_read_only_io: store_abs 寫只能讀的 SW（0xFF00）（比硬體嚴格的檢查）。
+// 和 error_read_write_only_io 一樣，假設這種情況要停下來；emulator.md 寫這件事由組員 4 決定。
+// 停在 store_abs 的位址 0x04，值還在 stack 上。狀態碼 2。
+// 每行：機器碼  // 位址  指令  說明
+11000005  // 00000000  pushraw 0x0005
+5700ff00  // 00000004  store_abs 0xff00     ; SW
+01000000  // 00000008  halt                 ; 不會執行到

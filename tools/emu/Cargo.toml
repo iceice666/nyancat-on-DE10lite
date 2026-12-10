@@ -1,0 +1,12 @@
+# SLM32 emulator. Design: docs/emulator.md
+# src/ is written by the owner. tests/ holds the tests and the judge.
+[package]
+name = "emu"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+clap = { version = "4", features = ["derive"] }
+isa = {path = "../isa"}
+thiserror = "2.0.21"

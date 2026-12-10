@@ -1,0 +1,8 @@
+// error_misaligned_fp: FP 不是 4 的倍數（比硬體嚴格的檢查，emulator.md）。wrreg 寫進去時不停，用到 FP 的 ldarg 才停，
+// 停在 ldarg 自己的位址 0x08，原因的值是 FP。FP 不是 0，所以不是 no frame；對齊的檢查排在讀 argc（FP + 12）之前，
+// 沒檢查的話會去讀 0x200e 附近沒寫過的記憶體，變成 uninitialized read。ldarg 沒有 push，stack 是空的。
+// 每行：機器碼  // 位址  指令  說明
+11002002  // 00000000  pushraw 0x2002
+05100000  // 00000004  wrreg fp             ; FP = 0x2002（這時不停）
+71000000  // 00000008  ldarg 0              ; 要用 FP -> 沒對齊，停下來
+01000000  // 0000000c  halt                 ; 不會執行到

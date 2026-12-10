@@ -1,0 +1,19 @@
+// global_ld_st: stglobal 寫、ldglobal 讀全域變數，位址是 GB + 4 * %a。
+// GB = 0x200，程式只到 0x2c，所以 0x200 之後沒有程式碼。
+// global 0 在 0x200、global 1 在 0x204、global 0x100 在 0x200 + 0x400 = 0x600。
+// 三格寫不同的值再倒過來讀：位移少乘 4，stglobal 1 會寫到沒對齊的 0x201；
+// %a 被截成 8 位元，0x100 會變成 0，蓋掉 global 0，ldglobal 0 讀到 0x38。
+// stglobal 每次 pop，所以三次寫完 stack 是空的；最後 stack 是三次 ldglobal 的 0x28 0x18 0x38。
+// 每行：機器碼  // 位址  指令  說明
+11000200  // 00000000  pushraw 0x0200
+05800000  // 00000004  wrreg gb             ; GB = 0x200
+10000003  // 00000008  pushi 3
+7c000000  // 0000000c  stglobal 0           ; [0x200] = 0x18
+10000005  // 00000010  pushi 5
+7c000001  // 00000014  stglobal 1           ; [0x204] = 0x28
+10000007  // 00000018  pushi 7
+7c000100  // 0000001c  stglobal 0x100       ; [0x600] = 0x38
+7b000001  // 00000020  ldglobal 1           ; 0x28
+7b000000  // 00000024  ldglobal 0           ; 0x18
+7b000100  // 00000028  ldglobal 0x100       ; 0x38
+01000000  // 0000002c  halt

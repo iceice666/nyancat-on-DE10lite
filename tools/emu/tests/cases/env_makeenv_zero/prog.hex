@@ -1,0 +1,13 @@
+// env_makeenv_zero: makeenv 0 合法（emulator.md），配置長度 0 的 environment，佔 8 byte：0x2002，HP = 0x2008。
+// objlen → 0，objtype → 5（0x28）。開頭用 wrreg 設 HP = 0x2000、HL = 0x2100。
+// 每行：機器碼  // 位址  指令  說明
+11002000  // 00000000  pushraw 0x2000
+05200000  // 00000004  wrreg hp             ; HP = 0x2000
+11002100  // 00000008  pushraw 0x2100
+05300000  // 0000000c  wrreg hl             ; HL = 0x2100
+77000000  // 00000010  makeenv 0            ; 0x2002
+14000000  // 00000014  dup
+69000000  // 00000018  objlen               ; 0
+17000000  // 0000001c  over
+6a000000  // 00000020  objtype              ; 5
+01000000  // 00000024  halt

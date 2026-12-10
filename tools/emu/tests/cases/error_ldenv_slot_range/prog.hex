@@ -1,0 +1,11 @@
+// error_ldenv_slot_range: 長度 1 的 environment，ldenv 1 超出長度，停在 ldenv：env slot out of range 0x00000001。開頭用 wrreg 設 HP = 0x2000、HL = 0x2100。
+// 每行：機器碼  // 位址  指令  說明
+11002000  // 00000000  pushraw 0x2000
+05200000  // 00000004  wrreg hp             ; HP = 0x2000
+11002100  // 00000008  pushraw 0x2100
+05300000  // 0000000c  wrreg hl             ; HL = 0x2100
+10000001  // 00000010  pushi 1              ; 0x8
+77010000  // 00000014  makeenv 1            ; 0x2002
+05400000  // 00000018  wrreg env            ; ENV = 0x2002
+75010000  // 0000001c  ldenv 1              ; 只有第 0 格
+01000000  // 00000020  halt                 ; 不會執行到

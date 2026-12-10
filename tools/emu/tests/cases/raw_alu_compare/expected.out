@@ -1,0 +1,12 @@
+halt at 0x00000058
+sp     0x00010018
+fp     0x00000000
+hp     -
+hl     -
+env    -
+tvec   0x00000000
+epc    -
+cause  -
+gb     -
+status 0x00000000
+stack  0x0000000e 0x00000006 0x00000006 0x0000000e 0x0000000e 0x00000006

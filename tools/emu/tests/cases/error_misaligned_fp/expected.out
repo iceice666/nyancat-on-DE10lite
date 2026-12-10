@@ -1,0 +1,12 @@
+error at 0x00000008: misaligned fp 0x00002002
+sp     0x00010000
+fp     0x00002002
+hp     -
+hl     -
+env    -
+tvec   0x00000000
+epc    -
+cause  -
+gb     -
+status 0x00000000
+stack  (empty)

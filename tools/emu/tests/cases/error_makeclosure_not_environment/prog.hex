@@ -1,0 +1,10 @@
+// error_makeclosure_not_environment: environment 是 vector（tag 是 object，硬體不擋）。模擬器檢查 otype，
+// 停在 makeclosure：closure env not environment 0x00002002，vector 還在 stack 上，HP 還是 0x2008。開頭用 wrreg 設 HP = 0x2000、HL = 0x2100。
+// 每行：機器碼  // 位址  指令  說明
+11002000  // 00000000  pushraw 0x2000
+05200000  // 00000004  wrreg hp             ; HP = 0x2000
+11002100  // 00000008  pushraw 0x2100
+05300000  // 0000000c  wrreg hl             ; HL = 0x2100
+65010000  // 00000010  alloc 1, 0           ; vector 0x2002
+78000040  // 00000014  makeclosure 0x0040   ; 不是 environment
+01000000  // 00000018  halt                 ; 不會執行到

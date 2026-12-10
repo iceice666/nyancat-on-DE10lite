@@ -28,12 +28,23 @@
         (pkgs.python3.withPackages (ps: [
           ps.pillow # read GIF frames for the GIF -> .hex tool
         ]))
+        # Rust for the SLM32 assembler (docs/assembler.md). Everyone who writes SLM32 programs builds it once.
+        pkgs.cargo
+        pkgs.rustc
       ];
     in
     {
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
-          packages = simPackages pkgs;
+          packages = simPackages pkgs ++ [
+            # Rust editor tooling for the tools in tools/ (assembler, emulator, ...).
+            pkgs.rust-analyzer
+            pkgs.rustfmt
+            pkgs.clippy
+          ];
+
+          # nixpkgs' rustc ships without rust-src; rust-analyzer needs it to resolve `std`.
+          RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
 
           shellHook = ''
             echo "iverilog: $(iverilog -V 2>&1 | head -n 1)"
@@ -42,13 +53,12 @@
 
         # Optional shell for playground/spade/ (`nix develop .#spade`).
         # Try designs in Spade first, then translate them to Verilog by hand. See playground/spade/README.md.
-        # swim downloads the Spade compiler pinned in swim.lock and builds it with cargo,
-        # and creates its own Python venv with cocotb (first run needs network, about 2 minutes).
+        # swim downloads the Spade compiler pinned in swim.lock and builds it with cargo
+        # (cargo and rustc come from simPackages), and creates its own Python venv with cocotb
+        # (first run needs network, about 2 minutes).
         spade = pkgs.mkShell {
           packages = simPackages pkgs ++ [
             pkgs.swim # Spade build tool: `swim build`, `swim test`
-            pkgs.cargo # swim builds the Spade compiler from source
-            pkgs.rustc
             pkgs.gnumake
             # cocotb's makefiles call `gmake` on macOS; nixpkgs only installs it as `make`.
             (pkgs.writeShellScriptBin "gmake" ''exec ${pkgs.gnumake}/bin/make "$@"'')

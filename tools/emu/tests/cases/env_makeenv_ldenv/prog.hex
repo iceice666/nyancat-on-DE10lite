@@ -1,0 +1,18 @@
+// env_makeenv_ldenv: pushi 1、pushi 2、makeenv 2：capture0（最深的 1）放進第 0 格，2 放進第 1 格。
+// environment 是 otype 5、長度 2 的 object：佔 16 byte，結果 0x2002，HP = 0x2010，header 0x05000002。
+// dup、wrreg env 把它設成 ENV，ldenv 0 → 0x08、ldenv 1 → 0x10；最後 load_32 讀 header。開頭用 wrreg 設 HP = 0x2000、HL = 0x2100。
+// 每行：機器碼  // 位址  指令  說明
+11002000  // 00000000  pushraw 0x2000
+05200000  // 00000004  wrreg hp             ; HP = 0x2000
+11002100  // 00000008  pushraw 0x2100
+05300000  // 0000000c  wrreg hl             ; HL = 0x2100
+10000001  // 00000010  pushi 1              ; 0x8
+10000002  // 00000014  pushi 2              ; 0x10
+77020000  // 00000018  makeenv 2            ; 0x2002
+14000000  // 0000001c  dup
+05400000  // 00000020  wrreg env            ; ENV = 0x2002
+75000000  // 00000024  ldenv 0              ; 1
+75010000  // 00000028  ldenv 1              ; 2
+11002000  // 0000002c  pushraw 0x2000
+52000000  // 00000030  load_32              ; header
+01000000  // 00000034  halt

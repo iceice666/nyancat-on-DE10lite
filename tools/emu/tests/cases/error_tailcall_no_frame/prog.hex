@@ -1,0 +1,6 @@
+// error_tailcall_no_frame: FP = 0（沒有 call 過）時 tailcall，用到目前的 frame（比硬體嚴格的檢查，emulator.md）。
+// 原因是 no frame 0x00000000，停在 tailcall 自己的位址 0x04，stack 只有之前的 0x08。狀態碼 2。
+// 每行：機器碼  // 位址  指令  說明
+10000001  // 00000000  pushi 1              ; 0x8
+47010010  // 00000004  tailcall 0x0010, 1   ; FP = 0 -> no frame
+01000000  // 00000008  halt                 ; 不會執行到

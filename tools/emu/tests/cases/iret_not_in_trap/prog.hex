@@ -1,0 +1,9 @@
+// iret_not_in_trap: iret 不檢查 in_trap。in_trap = 0 時執行，效果就是 PC = EPC，不算出錯（規格檔 v0.2.4）。
+// 用 wrreg epc 把 EPC 設成 0x10，再 iret：跳過 0x0c 的 halt，停在 0x10 的 halt。
+// 沒進過 trap，所以 CAUSE 沒設定過，印 -；STATUS 還是 0。
+// 每行：機器碼  // 位址  指令  說明
+11000010  // 00000000  pushraw 0x0010
+05600000  // 00000004  wrreg epc            ; EPC = 0x10
+03000000  // 00000008  iret                 ; PC = 0x10
+01000000  // 0000000c  halt                 ; 不會執行到
+01000000  // 00000010  halt

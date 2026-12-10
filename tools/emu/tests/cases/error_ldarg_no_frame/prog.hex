@@ -1,0 +1,8 @@
+// error_ldarg_no_frame: FP = 0（沒有 frame）時執行 ldarg（比硬體嚴格的檢查，emulator.md）。
+// 規格檔 v0.2.4 說 FP = 0 時 ldarg 的行為未定義。reset 後 FP = 0，這裡沒有 call 過，所以沒有 frame。
+// 停在 ldarg 自己的位址 0x04，原因的值是 FP。沒有 push 任何東西，stack 上只有之前的 0x08。狀態碼 2。
+// 沒有 frame 的檢查排在 BOUNDS 前面，所以不會去讀位址 12 當成 argc。
+// 每行：機器碼  // 位址  指令  說明
+10000001  // 00000000  pushi 1
+71000000  // 00000004  ldarg 0              ; FP = 0，沒有 frame
+01000000  // 00000008  halt                 ; 不會執行到

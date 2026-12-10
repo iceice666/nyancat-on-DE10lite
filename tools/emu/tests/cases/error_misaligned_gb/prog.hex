@@ -1,0 +1,8 @@
+// error_misaligned_gb: GB 不是 4 的倍數（比硬體嚴格的檢查）。
+// wrreg gb 把 GB 設成 2，這時還沒用到它。ldglobal 用到 GB 時才停下來，停在 ldglobal 的位址 0x08。
+// wrreg 已經把 2 pop 掉，stack 是空的；GB 印 2。狀態碼 2。
+// 每行：機器碼  // 位址  指令  說明
+11000002  // 00000000  pushraw 0x0002
+05800000  // 00000004  wrreg gb             ; GB = 2
+7b000000  // 00000008  ldglobal 0           ; 用到 GB
+01000000  // 0000000c  halt                 ; 不會執行到

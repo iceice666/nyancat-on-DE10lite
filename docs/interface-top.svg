@@ -1,215 +1,114 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1010" width="1400" height="1010" role="img" aria-label="圖 1　頂層接線：核心路徑（C1–C5）" font-size="13" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">
-<title>圖 1　頂層接線：核心路徑（C1–C5）</title>
-<defs><marker id="m-pix" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2F2F2D"/></marker><marker id="m-mem" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#D9730D"/></marker><marker id="m-tbd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#D93025"/></marker></defs>
-<rect x="0" y="0" width="1400" height="1010" fill="#FFFFFF"/>
-<text x="24" y="30" font-size="15" font-weight="600" fill="#1A1A19">圖 1　頂層接線：核心路徑（C1–C5）</text>
-<text x="24" y="52" font-size="11.5" fill="#5F5E5A">框線顏色代表負責人；線上寫訊號名稱和寬度。renderer_core 內部見圖 2，E1、E2 見圖 3。</text>
-<rect x="24" y="68" width="12" height="12" rx="2" fill="#FCEAF4" stroke="#D6489A" stroke-width="1.5"/>
-<text x="42" y="78" font-size="11.5" fill="#5F5E5A">平台</text>
-<rect x="85.0" y="68" width="12" height="12" rx="2" fill="#FFF4CC" stroke="#C99A00" stroke-width="1.5"/>
-<text x="103.0" y="78" font-size="11.5" fill="#5F5E5A">組員 1</text>
-<rect x="159.8" y="68" width="12" height="12" rx="2" fill="#E2F5E8" stroke="#2E9E57" stroke-width="1.5"/>
-<text x="177.8" y="78" font-size="11.5" fill="#5F5E5A">組員 2</text>
-<rect x="234.60000000000002" y="68" width="12" height="12" rx="2" fill="#E2EFFB" stroke="#2B7BC9" stroke-width="1.5"/>
-<text x="252.60000000000002" y="78" font-size="11.5" fill="#5F5E5A">組員 3</text>
-<rect x="309.40000000000003" y="68" width="12" height="12" rx="2" fill="#FFFFFF" stroke="#8C8B85" stroke-width="1.5" stroke-dasharray="3 2"/>
-<text x="327.40000000000003" y="78" font-size="11.5" fill="#5F5E5A">Intel IP、板上硬體</text>
-<rect x="460.1" y="68" width="12" height="12" rx="2" fill="#FFFFFF" stroke="#D6489A" stroke-width="1.5" stroke-dasharray="3 2"/>
-<text x="478.1" y="78" font-size="11.5" fill="#5F5E5A">平台的頂層邏輯（沒有獨立模組）</text>
-<rect x="670.6" y="68" width="12" height="12" rx="2" fill="#FAFAF8" stroke="#C2C1B6" stroke-width="1.5" stroke-dasharray="3 2"/>
-<text x="688.6" y="78" font-size="11.5" fill="#5F5E5A">畫在別張圖</text>
-<path d="M24 96 L52 96" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<text x="60" y="100" font-size="11.5" fill="#5F5E5A">clk_pix 域的線</text>
-<path d="M173.7 96 L201.7 96" stroke="#D9730D" stroke-width="1.5" marker-end="url(#m-mem)"/>
-<text x="209.7" y="100" font-size="11.5" fill="#5F5E5A">clk_mem 域的線</text>
-<circle cx="331.4" cy="96" r="8.5" fill="#6B4FBB"/>
-<text x="331.4" y="99.8" font-size="10.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
-<text x="345.4" y="100" font-size="11.5" fill="#5F5E5A">2 級正反器</text>
-<circle cx="429.2" cy="96" r="8.5" fill="#6B4FBB"/>
-<text x="429.2" y="99.8" font-size="10.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">2</text>
-<text x="443.2" y="100" font-size="11.5" fill="#5F5E5A">toggle + 2 級正反器</text>
-<circle cx="589.0999999999999" cy="96" r="8.5" fill="#6B4FBB"/>
-<text x="589.0999999999999" y="99.8" font-size="10.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">3</text>
-<text x="603.0999999999999" y="100" font-size="11.5" fill="#5F5E5A">握手</text>
-<circle cx="650.0999999999999" cy="96" r="8.5" fill="#6B4FBB"/>
-<text x="650.0999999999999" y="99.8" font-size="10.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">4</text>
-<text x="664.0999999999999" y="100" font-size="11.5" fill="#5F5E5A">雙時脈 M9K</text>
-<text x="742.1999999999999" y="100" font-size="11.5" fill="#5F5E5A">← 圓圈標在跨時脈域的線上；紅字 [?] 是寬度還沒定</text>
-<text x="24" y="140" font-size="12" font-weight="600" fill="#1A1A19">時脈與 reset</text>
-<path d="M24 262 H1376" stroke="#C2C1B6" stroke-width="1" stroke-dasharray="6 4"/>
-<text x="24" y="286" font-size="12" font-weight="600" fill="#1A1A19">資料路徑（全部在 clk_pix 域）</text>
-<rect x="24" y="160" width="100" height="44" rx="4" fill="#FFFFFF" stroke="#8C8B85" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="32" y="179" font-weight="600" fill="#1A1A19" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">CLOCK_50</text>
-<text x="32" y="196" font-size="11.5" fill="#5F5E5A">板上 50 MHz</text>
-<rect x="200" y="150" width="150" height="66" rx="4" fill="#FCEAF4" stroke="#D6489A" stroke-width="1.5"/>
-<text x="208" y="169" font-weight="600" fill="#A8236F" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">clk_gen</text>
-<text x="208" y="186" font-size="11.5" fill="#5F5E5A">包 Intel PLL IP</text>
-<rect x="790" y="160" width="100" height="44" rx="4" fill="#FFFFFF" stroke="#8C8B85" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="798" y="179" font-weight="600" fill="#1A1A19" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">KEY[0]</text>
-<text x="798" y="196" font-size="11.5" fill="#5F5E5A">重設，按下為 0</text>
-<rect x="940" y="150" width="170" height="66" rx="4" fill="#FFFFFF" stroke="#D6489A" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="948" y="169" font-weight="600" fill="#A8236F" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">reset 產生</text>
-<text x="948" y="186" font-size="11.5" fill="#5F5E5A">兩個時脈域各用</text>
-<text x="948" y="201" font-size="11.5" fill="#5F5E5A">2 級正反器同步</text>
-<rect x="24" y="420" width="100" height="44" rx="4" fill="#FFFFFF" stroke="#8C8B85" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="32" y="439" font-weight="600" fill="#1A1A19" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">SW[9:0]</text>
-<text x="32" y="456" font-size="11.5" fill="#5F5E5A">滑動開關</text>
-<rect x="24" y="490" width="100" height="44" rx="4" fill="#FFFFFF" stroke="#8C8B85" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="32" y="509" font-weight="600" fill="#1A1A19" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">KEY[1]</text>
-<text x="32" y="526" font-size="11.5" fill="#5F5E5A">切換配色</text>
-<rect x="200" y="410" width="140" height="134" rx="4" fill="#E2EFFB" stroke="#2B7BC9" stroke-width="1.5"/>
-<text x="208" y="429" font-weight="600" fill="#1C5A96" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">input_sync</text>
-<text x="208" y="446" font-size="11.5" fill="#5F5E5A">2 級正反器同步</text>
-<text x="208" y="461" font-size="11.5" fill="#5F5E5A">+ 邊緣偵測</text>
-<rect x="480" y="390" width="150" height="120" rx="4" fill="#FCEAF4" stroke="#D6489A" stroke-width="1.5"/>
-<text x="488" y="409" font-weight="600" fill="#A8236F" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">vga_timing</text>
-<text x="488" y="426" font-size="11.5" fill="#5F5E5A">640×480 @ 60 Hz</text>
-<text x="488" y="441" font-size="11.5" fill="#5F5E5A">sync 負極性</text>
-<rect x="790" y="300" width="160" height="70" rx="4" fill="#FFFFFF" stroke="#D6489A" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="798" y="319" font-weight="600" fill="#A8236F" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">延遲線</text>
-<text x="798" y="336" font-size="11.5" fill="#5F5E5A">x、hsync、vsync、active</text>
-<text x="798" y="351" font-size="11.5" fill="#5F5E5A">各延遲 LAT 拍</text>
-<rect x="790" y="390" width="160" height="120" rx="4" fill="#FCEAF4" stroke="#D6489A" stroke-width="1.5"/>
-<text x="798" y="409" font-weight="600" fill="#A8236F" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">renderer_core</text>
-<text x="798" y="426" font-size="11.5" fill="#5F5E5A">(x, y, 動畫狀態) → 顏色</text>
-<text x="798" y="441" font-size="11.5" fill="#5F5E5A">固定延遲 LAT 個時脈</text>
-<text x="798" y="456" font-size="11.5" fill="#5F5E5A">內部見圖 2</text>
-<rect x="480" y="590" width="150" height="150" rx="4" fill="#E2EFFB" stroke="#2B7BC9" stroke-width="1.5"/>
-<text x="488" y="609" font-weight="600" fill="#1C5A96" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">ctrl_fsm</text>
-<text x="488" y="626" font-size="11.5" fill="#5F5E5A">模式：一般 / 測試</text>
-<text x="488" y="641" font-size="11.5" fill="#5F5E5A">狀態只在 frame_tick 更新</text>
-<rect x="1080" y="300" width="130" height="260" rx="4" fill="#FCEAF4" stroke="#D6489A" stroke-width="1.5"/>
-<text x="1088" y="319" font-weight="600" fill="#A8236F" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">out_mux</text>
-<text x="1088" y="336" font-size="11.5" fill="#5F5E5A">test_mode 時</text>
-<text x="1088" y="351" font-size="11.5" fill="#5F5E5A">輸出測試彩條</text>
-<text x="1088" y="366" font-size="11.5" fill="#5F5E5A">sw[9] 選來源</text>
-<text x="1088" y="381" font-size="11.5" fill="#5F5E5A">非 active 輸出黑色</text>
-<rect x="1300" y="300" width="76" height="260" rx="4" fill="#FFFFFF" stroke="#8C8B85" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="1308" y="319" font-weight="600" fill="#1A1A19" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">VGA</text>
-<text x="1308" y="336" font-size="11.5" fill="#5F5E5A">接頭</text>
-<rect x="1080" y="600" width="130" height="44" rx="4" fill="#FAFAF8" stroke="#C2C1B6" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="1088" y="619" font-weight="600" fill="#5F5E5A" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">line_buffer 讀端</text>
-<text x="1088" y="636" font-size="11.5" fill="#5F5E5A">E1，見圖 3</text>
-<rect x="790" y="780" width="160" height="140" rx="4" fill="#E2EFFB" stroke="#2B7BC9" stroke-width="1.5"/>
-<text x="798" y="799" font-weight="600" fill="#1C5A96" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">hex_led</text>
-<text x="798" y="816" font-size="11.5" fill="#5F5E5A">HEX4 十六進位，暫停顯示 P</text>
-<text x="798" y="831" font-size="11.5" fill="#5F5E5A">HEX3–0：格數或 fps</text>
-<text x="798" y="846" font-size="11.5" fill="#5F5E5A">二進位轉 BCD</text>
-<rect x="1080" y="780" width="130" height="140" rx="4" fill="#FFFFFF" stroke="#8C8B85" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="1088" y="799" font-weight="600" fill="#1A1A19" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">HEX5–HEX0</text>
-<text x="1088" y="816" font-size="11.5" fill="#5F5E5A">LEDR[9:0]</text>
-<rect x="480" y="870" width="150" height="50" rx="4" fill="#FFFFFF" stroke="#D6489A" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="488" y="889" font-weight="600" fill="#A8236F" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">0.5 秒計時</text>
-<text x="488" y="906" font-size="11.5" fill="#5F5E5A">頂層邏輯</text>
-<rect x="790" y="950" width="160" height="44" rx="4" fill="#FAFAF8" stroke="#C2C1B6" stroke-width="1.5" stroke-dasharray="5 3"/>
-<text x="798" y="969" font-weight="600" fill="#5F5E5A" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">E1、E2</text>
-<text x="798" y="986" font-size="11.5" fill="#5F5E5A">見圖 3</text>
-<path d="M124 182 L200 182" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M350 164 L395 164" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M350 184 L395 184" fill="none" stroke="#D9730D" stroke-width="1.5" marker-end="url(#m-mem)"/>
-<path d="M350 204 L395 204" fill="none" stroke="#D9730D" stroke-width="1.5" marker-end="url(#m-mem)"/>
-<path d="M890 182 L940 182" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M275 216 L275 240 L1025 240 L1025 216" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M1110 172 L1150 172" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M1110 196 L1150 196" fill="none" stroke="#D9730D" stroke-width="1.5" marker-end="url(#m-mem)"/>
-<path d="M124 442 L200 442" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M124 512 L200 512" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M630 400 L700 400 L700 335 L790 335" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M950 335 L1080 335" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M630 430 L790 430" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M555 510 L555 590" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M340 442 L410 442 L410 620 L480 620" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<circle cx="410" cy="525" r="3" fill="#2F2F2D"/>
-<circle cx="410" cy="620" r="3" fill="#2F2F2D"/>
-<path d="M410 525 L1080 525" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M410 620 L410 830 L790 830" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M340 512 L385 512 L385 670 L480 670" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M630 620 L750 620 L750 480 L790 480" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M630 705 L1000 705 L1000 548 L1080 548" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M555 740 L555 800 L790 800" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M950 465 L1080 465" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M1210 335 L1300 335" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M1210 380 L1300 380" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M1210 425 L1300 425" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M1210 470 L1300 470" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M1210 515 L1300 515" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M1145 600 L1145 560" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M950 820 L1080 820" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M950 880 L1080 880" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M630 895 L790 895" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<path d="M870 950 L870 920" fill="none" stroke="#2F2F2D" stroke-width="1.5" marker-end="url(#m-pix)"/>
-<rect x="400.0" y="158" width="362.6" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="402" y="168" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">clk_pix  25 MHz → 核心模組、line_buffer 讀端、fps_counter</text>
-<rect x="400.0" y="178" width="217.4" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="402" y="188" font-size="11" fill="#A4540A" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">clk_mem  100 MHz → E1 模組（圖 3）</text>
-<rect x="400.0" y="198" width="252.6" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="402" y="208" font-size="11" fill="#A4540A" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">DRAM_CLK  100 MHz、相位偏移 → SDRAM 晶片</text>
-<circle cx="915" cy="182" r="8.5" fill="#6B4FBB" stroke="#FFFFFF" stroke-width="1.5"/>
-<text x="915" y="185.8" font-size="10.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
-<rect x="618.2" y="226" width="43.6" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="640" y="236" font-size="11" fill="#1A1A19" text-anchor="middle" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">locked</text>
-<circle cx="1025" cy="228" r="8.5" fill="#6B4FBB" stroke="#FFFFFF" stroke-width="1.5"/>
-<text x="1025" y="231.8" font-size="10.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
-<rect x="1154.0" y="166" width="166.8" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="1156" y="176" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">rst（clk_pix 用）→ 核心模組</text>
-<rect x="1154.0" y="190" width="164.6" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="1156" y="200" font-size="11" fill="#A4540A" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">rst（clk_mem 用）→ E1 模組</text>
-<circle cx="162" cy="442" r="8.5" fill="#6B4FBB" stroke="#FFFFFF" stroke-width="1.5"/>
-<text x="162" y="445.8" font-size="10.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
-<circle cx="162" cy="512" r="8.5" fill="#6B4FBB" stroke="#FFFFFF" stroke-width="1.5"/>
-<text x="162" y="515.8" font-size="10.5" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
-<rect x="956.0" y="321" width="67.8" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="958" y="331" font-size="11" fill="#1A1A19" text-anchor="start" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">延遲後 4 條</text>
-<rect x="638.0" y="416" width="94.2" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="640" y="426" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">x[9:0]、y[9:0]</text>
-<rect x="638.0" y="440.5" width="140.5" height="13.5" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="640" y="450" font-size="10.5" fill="#5F5E5A" text-anchor="start" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">（也接 E1 line_buffer）</text>
-<rect x="560.0" y="565" width="144.8" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="562" y="575" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">frame_tick（也傳到 E1）</text>
-<rect x="416.0" y="606" width="50.2" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="418" y="616" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">sw[9:0]</text>
-<rect x="648.0" y="511" width="114.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="650" y="521" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">sw[9]（選畫面來源）</text>
-<rect x="418.0" y="816" width="94.2" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="420" y="826" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">sw[3:0]、sw[9]</text>
-<rect x="390.0" y="656" width="63.4" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="392" y="666" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">key_press</text>
-<rect x="638.0" y="628" width="103.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="640" y="638" font-size="11" fill="#C0261C" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">anim_state[?:0]</text>
-<rect x="638.0" y="642" width="169.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="640" y="652" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">{star_phase, palette_sel,</text>
-<rect x="638.0" y="656" width="76.6" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="640" y="666" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace"> anim_frame}</text>
-<rect x="638.0" y="670.5" width="157.3" height="13.5" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="640" y="680" font-size="10.5" fill="#5F5E5A" text-anchor="start" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">（也傳到 E1 frame_writer）</text>
-<rect x="638.0" y="691" width="63.4" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="640" y="701" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">test_mode</text>
-<rect x="561.0" y="760" width="164.6" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="563" y="770" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">palette_sel、anim_frame、</text>
-<rect x="561.0" y="774" width="160.2" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="563" y="784" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">paused、step_count[13:0]</text>
-<rect x="958.0" y="451" width="63.4" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="960" y="461" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">rgb[11:0]</text>
-<rect x="1214.0" y="321" width="70.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="1216" y="331" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">VGA_R[3:0]</text>
-<rect x="1214.0" y="366" width="70.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="1216" y="376" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">VGA_G[3:0]</text>
-<rect x="1214.0" y="411" width="70.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="1216" y="421" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">VGA_B[3:0]</text>
-<rect x="1214.0" y="456" width="43.6" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="1216" y="466" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">VGA_HS</text>
-<rect x="1214.0" y="501" width="43.6" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="1216" y="511" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">VGA_VS</text>
-<rect x="1150.0" y="575" width="138.2" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="1152" y="585" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">rgb（SDRAM，補到 LAT）</text>
-<rect x="956.0" y="806" width="83.2" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="958" y="816" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">HEXn[7:0] ×6</text>
-<rect x="956.0" y="866" width="63.4" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="958" y="876" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">LEDR[9:0]</text>
-<rect x="636.0" y="881" width="70.0" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="638" y="891" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">tick_500ms</text>
-<rect x="636.0" y="903.5" width="121.6" height="13.5" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="638" y="913" font-size="10.5" fill="#5F5E5A" text-anchor="start" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">（也給 fps_counter）</text>
-<rect x="876.0" y="930" width="177.8" height="14" fill="#FFFFFF" fill-opacity="0.85"/>
-<text x="878" y="940" font-size="11" fill="#1A1A19" text-anchor="start" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans CJK TC', monospace">fps、underflow、sdram_alive</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" width="1000" height="500" role="img" aria-label="頂層接線圖：SLM32 堆疊機 CPU、匯流排解碼器、主記憶體、I/O 周邊、frame buffer、SDRAM" font-size="13" font-family="-apple-system, 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', sans-serif">
+<title>頂層接線圖：模組與負責人</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2F2F2D"/></marker></defs>
+<rect x="0" y="0" width="1000" height="500" fill="#FFFFFF"/>
+<text x="24" y="30" font-size="15" font-weight="600" fill="#1A1A19">圖 1　頂層接線：線旁邊的紫色編號對應接線表</text>
+<text x="24" y="52" font-size="11.5" fill="#5F5E5A">T 時脈與腳位、B 匯流排、I 中斷、D 顯示、S SDRAM；灰色虛線大框是延伸功能 X2、X3</text>
+<text x="867.3" y="30" font-size="11.5" fill="#5F5E5A">Intel IP、板上硬體</text>
+<rect x="849.3" y="20" width="12" height="12" rx="2" fill="#FFFFFF" stroke="#8C8B85" stroke-width="1.5" stroke-dasharray="3 2"/>
+<text x="799.5" y="30" font-size="11.5" fill="#5F5E5A">組員 4</text>
+<rect x="781.5" y="20" width="12" height="12" rx="2" fill="#E2EFFB" stroke="#2B7BC9" stroke-width="1.5"/>
+<text x="731.7" y="30" font-size="11.5" fill="#5F5E5A">組員 3</text>
+<rect x="713.7" y="20" width="12" height="12" rx="2" fill="#E2F5E8" stroke="#2E9E57" stroke-width="1.5"/>
+<text x="663.9" y="30" font-size="11.5" fill="#5F5E5A">組員 2</text>
+<rect x="645.9" y="20" width="12" height="12" rx="2" fill="#FFF4CC" stroke="#C99A00" stroke-width="1.5"/>
+<text x="596.1" y="30" font-size="11.5" fill="#5F5E5A">組員 1</text>
+<rect x="578.1" y="20" width="12" height="12" rx="2" fill="#FCEAF4" stroke="#D6489A" stroke-width="1.5"/>
+<rect x="710" y="240" width="278" height="138" rx="6" fill="#FAFAF8" stroke="#8C8B85" stroke-width="1" stroke-dasharray="6 4"/>
+<text x="722" y="330" font-size="11.5" font-weight="600" fill="#5F5E5A">延伸功能 X2、X3</text>
+<text x="722" y="347" font-size="11.5" fill="#5F5E5A">SDRAM 只放唯讀的</text>
+<text x="722" y="362" font-size="11.5" fill="#5F5E5A">大資料</text>
+<g id="lines">
+<path d="M140 108 L280 108" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="150" y="101" font-size="11.5" fill="#5F5E5A" text-anchor="start">非同步輸入<tspan fill="#6B4FBB" font-weight="600"> T7、T8</tspan></text>
+<path d="M660 108 L820 108" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="672" y="101" font-size="11.5" fill="#5F5E5A" text-anchor="start">暫存器的值<tspan fill="#6B4FBB" font-weight="600"> T9、T10</tspan></text>
+<path d="M396 132 L396 180" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M422 180 L422 132" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="430" y="147" font-size="11.5" fill="#5F5E5A" text-anchor="start">↓ vblank 待處理<tspan fill="#6B4FBB" font-weight="600"> I2</tspan></text>
+<text x="430" y="161" font-size="11.5" fill="#5F5E5A" text-anchor="start">↑ 已接受中斷<tspan fill="#6B4FBB" font-weight="600"> I3</tspan></text>
+<text x="430" y="175" font-size="11.5" fill="#5F5E5A" text-anchor="start">↑ 已停機<tspan fill="#6B4FBB" font-weight="600"> I4</tspan></text>
+<path d="M504 228 L554 228" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="529" y="221" font-size="11.5" fill="#5F5E5A" text-anchor="middle"><tspan fill="#6B4FBB" font-weight="600">B1–B5</tspan></text>
+<path d="M607 180 L607 132" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="615" y="153" font-size="11.5" fill="#5F5E5A" text-anchor="start">讀寫暫存器</text>
+<text x="615" y="168" font-size="11.5" fill="#5F5E5A" text-anchor="start"><tspan fill="#6B4FBB" font-weight="600">B1–B4</tspan></text>
+<path d="M660 203 L720 203" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="690" y="197" font-size="11.5" fill="#5F5E5A" text-anchor="middle"><tspan fill="#6B4FBB" font-weight="600">B1–B4</tspan></text>
+<path d="M660 262 L720 262" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="686" y="256" font-size="11.5" fill="#5F5E5A" text-anchor="middle"><tspan fill="#6B4FBB" font-weight="600">S1、S2</tspan></text>
+<path d="M842 277 L862 277" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)" marker-start="url(#a)"/>
+<path d="M919 302 L919 322" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="852" y="318" font-size="11.5" fill="#5F5E5A" text-anchor="middle"><tspan fill="#6B4FBB" font-weight="600">S3、S4</tspan></text>
+<text x="927" y="316" font-size="11.5" fill="#5F5E5A" text-anchor="start"><tspan fill="#6B4FBB" font-weight="600">S5–S7</tspan></text>
+<path d="M607 276 L607 392" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="615" y="338" font-size="11.5" fill="#5F5E5A" text-anchor="start">寫像素<tspan fill="#6B4FBB" font-weight="600"> D1</tspan></text>
+<path d="M318 132 L318 392" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="310" y="306" font-size="11.5" fill="#5F5E5A" text-anchor="end">目前 task<tspan fill="#6B4FBB" font-weight="600"> D2</tspan></text>
+<text x="310" y="322" font-size="11.5" fill="#5F5E5A" text-anchor="end">請交換<tspan fill="#6B4FBB" font-weight="600"> D3</tspan></text>
+<text x="310" y="338" font-size="11.5" fill="#5F5E5A" text-anchor="end">顯示中的 task<tspan fill="#6B4FBB" font-weight="600"> D4</tspan></text>
+<path d="M344 392 L344 132" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="352" y="338" font-size="11.5" fill="#5F5E5A" text-anchor="start">交換記號<tspan fill="#6B4FBB" font-weight="600"> D8</tspan></text>
+<path d="M160 424 L280 424" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="170" y="417" font-size="11.5" fill="#5F5E5A" text-anchor="start">x、y<tspan fill="#6B4FBB" font-weight="600"> D5</tspan></text>
+<path d="M660 424 L720 424" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="690" y="417" font-size="11.5" fill="#5F5E5A" text-anchor="middle">idx<tspan fill="#6B4FBB" font-weight="600"> D6</tspan></text>
+<path d="M816 424 L862 424" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="839" y="417" font-size="11.5" fill="#5F5E5A" text-anchor="middle"><tspan fill="#6B4FBB" font-weight="600">T11</tspan></text>
+<path d="M150 400 L150 156 L292 156 L292 132" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)"/>
+<path d="M150 372 L292 372 L292 392" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)"/>
+<circle cx="150" cy="372" r="2.6" fill="#2F2F2D"/>
+<text x="158" y="216" font-size="11.5" fill="#5F5E5A" text-anchor="start">vblank 脈波<tspan fill="#6B4FBB" font-weight="600"> I1</tspan></text>
+<text x="158" y="232" font-size="11.5" fill="#5F5E5A" text-anchor="start">每張畫面一次</text>
+<path d="M89 448 L89 476 L919 476 L919 448" fill="none" stroke="#2F2F2D" stroke-width="1.4" marker-end="url(#a)"/>
+<text x="170" y="470" font-size="11.5" fill="#5F5E5A" text-anchor="start">hsync、vsync（延遲到和顏色對齊）<tspan fill="#6B4FBB" font-weight="600"> D7、T12</tspan></text>
+</g>
+<g id="boxes">
+<rect x="24" y="84" width="116" height="48" rx="4" fill="#FFFFFF" stroke="#8C8B85" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="32" y="103" font-weight="600" fill="#1A1A19">SW / KEY</text>
+<text x="32" y="119" font-size="11.5" fill="#5F5E5A">開關、按鈕</text>
+<rect x="280" y="84" width="380" height="48" rx="4" fill="#E2EFFB" stroke="#2B7BC9" stroke-width="1.5"/>
+<text x="288" y="103" font-weight="600" fill="#1C5A96" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace">io_periph</text>
+<text x="288" y="119" font-size="11.5" fill="#5F5E5A">程式讀寫的暫存器、同步、vblank 待處理</text>
+<rect x="820" y="84" width="156" height="48" rx="4" fill="#FFFFFF" stroke="#8C8B85" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="828" y="103" font-weight="600" fill="#1A1A19">HEX / LEDR</text>
+<text x="828" y="119" font-size="11.5" fill="#5F5E5A">七段、LED</text>
+<rect x="24" y="196" width="104" height="48" rx="4" fill="#E2F5E8" stroke="#2E9E57" stroke-width="1.5"/>
+<text x="32" y="215" font-weight="600" fill="#1D6B3A" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace">clk_gen</text>
+<text x="32" y="231" font-size="11.5" fill="#5F5E5A">PLL：25 MHz</text>
+<rect x="372" y="180" width="132" height="96" rx="4" fill="#FCEAF4" stroke="#D6489A" stroke-width="1.5"/>
+<text x="380" y="199" font-weight="600" fill="#A8236F" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace">cpu</text>
+<text x="380" y="215" font-size="11.5" fill="#5F5E5A">SLM32-min 堆疊機</text>
+<text x="380" y="230" font-size="11.5" fill="#5F5E5A">多週期 FSM</text>
+<text x="380" y="245" font-size="11.5" fill="#5F5E5A">TOS cache、trap</text>
+<rect x="554" y="180" width="106" height="96" rx="4" fill="#E2EFFB" stroke="#2B7BC9" stroke-width="1.5"/>
+<text x="562" y="199" font-weight="600" fill="#1C5A96" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace">bus_decoder</text>
+<text x="562" y="215" font-size="11.5" fill="#5F5E5A">依位址分給</text>
+<text x="562" y="230" font-size="11.5" fill="#5F5E5A">各個對象</text>
+<rect x="720" y="180" width="256" height="46" rx="4" fill="#E2F5E8" stroke="#2E9E57" stroke-width="1.5"/>
+<text x="728" y="199" font-weight="600" fill="#1D6B3A" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace">main_ram</text>
+<text x="728" y="215" font-size="11.5" fill="#5F5E5A">M9K：程式碼、stack、heap</text>
+<rect x="720" y="252" width="122" height="50" rx="4" fill="#E2F5E8" stroke="#2E9E57" stroke-width="1.5"/>
+<text x="728" y="271" font-weight="600" fill="#1D6B3A" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace">sdram_bridge</text>
+<text x="728" y="287" font-size="11.5" fill="#5F5E5A">讀取時 CPU 等</text>
+<rect x="862" y="252" width="114" height="50" rx="4" fill="#FFFFFF" stroke="#8C8B85" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="870" y="271" font-weight="600" fill="#1A1A19">SDRAM IP</text>
+<text x="870" y="287" font-size="11.5" fill="#5F5E5A">Intel IP</text>
+<rect x="862" y="322" width="114" height="44" rx="4" fill="#FFFFFF" stroke="#8C8B85" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="870" y="341" font-weight="600" fill="#1A1A19">SDRAM 晶片</text>
+<text x="870" y="357" font-size="11.5" fill="#5F5E5A">影格、權重</text>
+<rect x="24" y="400" width="136" height="48" rx="4" fill="#FFF4CC" stroke="#C99A00" stroke-width="1.5"/>
+<text x="32" y="419" font-weight="600" fill="#7A5D00" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace">vga_timing</text>
+<text x="32" y="435" font-size="11.5" fill="#5F5E5A">x、y、sync、vblank</text>
+<rect x="280" y="392" width="380" height="64" rx="4" fill="#FFF4CC" stroke="#C99A00" stroke-width="1.5"/>
+<text x="288" y="411" font-weight="600" fill="#7A5D00" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace">frame_buffer</text>
+<text x="288" y="427" font-size="11.5" fill="#5F5E5A">8 張 = 4 個 task × ping-pong；vblank 時交換</text>
+<text x="288" y="442" font-size="11.5" fill="#5F5E5A">160×120、4 bit；一個字 8 個像素</text>
+<rect x="720" y="400" width="96" height="48" rx="4" fill="#FFF4CC" stroke="#C99A00" stroke-width="1.5"/>
+<text x="728" y="419" font-weight="600" fill="#7A5D00" font-family="'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace">palette</text>
+<text x="728" y="435" font-size="11.5" fill="#5F5E5A">固定 16 色</text>
+<rect x="862" y="400" width="114" height="48" rx="4" fill="#FFFFFF" stroke="#8C8B85" stroke-width="1.5" stroke-dasharray="4 3"/>
+<text x="870" y="419" font-weight="600" fill="#1A1A19">VGA 接頭</text>
+<text x="870" y="435" font-size="11.5" fill="#5F5E5A">640×480</text>
+</g>
 </svg>
