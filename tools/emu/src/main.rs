@@ -15,6 +15,7 @@ fn main_loop(
     program: Vec<u32>,
     trace_writer: &mut Option<BufWriter<File>>,
     max_steps_countdown: &mut Option<u64>,
+    is_min: bool,
 ) -> Result<ExitCode, EmuError> {
     let mut display_frame_counter = 0;
 
@@ -46,16 +47,27 @@ fn main_loop(
         // Fetch instruction
         let raw = machine.mem.read_u32(pc)?;
 
-        // Decode instruction, then run
-        let control = match I::decode(raw) {
-            Ok(inst) => machine.execute(inst)?,
-            Err(DecodeError::Unimpl { .. }) => machine.trap(Cause::Unimpl, false)?,
-            Err(DecodeError::ReservedSysreg { .. }) => machine.trap(Cause::Invalid, false)?,
-            Err(DecodeError::UnknownField { field, value }) => match field {
-                isa::FieldKind::Cause => return Err(EmuError::UnknownCause { value }),
-                isa::FieldKind::Special => return Err(EmuError::UnknownSpecial { value }),
-                isa::FieldKind::Otype => return Err(EmuError::UnknownOtype { value }),
+        // Decode instruction
+        let inst = I::decode(raw);
+
+        // Check instruction, run if no problem
+        let control = match inst {
+            Err(err) => match err {
+                DecodeError::Unimpl { .. } => machine.trap(Cause::Unimpl, false)?,
+                DecodeError::ReservedSysreg { .. } => machine.trap(Cause::Invalid, false)?,
+                DecodeError::UnknownField { field, value } => match field {
+                    isa::FieldKind::Cause => return Err(EmuError::UnknownCause { value }),
+                    isa::FieldKind::Special => return Err(EmuError::UnknownSpecial { value }),
+                    isa::FieldKind::Otype => return Err(EmuError::UnknownOtype { value }),
+                },
             },
+            Ok(inst) => {
+                if inst.is_opt() && is_min {
+                    machine.trap(Cause::Unimpl, false)?
+                } else {
+                    machine.execute(inst)?
+                }
+            }
         };
 
         // Write trace result, if requested
@@ -95,6 +107,9 @@ struct Cli {
 
     #[arg(short, long)]
     max_steps: Option<u64>,
+
+    #[arg(long)]
+    min: bool,
 }
 
 fn main() -> ExitCode {
@@ -138,7 +153,13 @@ fn main() -> ExitCode {
     }
 
     // Run the emulator
-    let emu_result = main_loop(&mut machine, program, &mut trace_writer, &mut cli.max_steps);
+    let emu_result = main_loop(
+        &mut machine,
+        program,
+        &mut trace_writer,
+        &mut cli.max_steps,
+        cli.min,
+    );
 
     if let Some(mut w) = trace_writer
         && let Err(e) = w.flush()

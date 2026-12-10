@@ -41,7 +41,7 @@ impl Machine {
         Ok(super::Control::Next)
     }
     pub(super) fn op_in(&mut self) -> ExecResult {
-        todo!()
+        self.trap(Cause::Unimpl, false)
     }
     pub(super) fn op_out(&mut self) -> ExecResult {
         let value = self.pop_stack()?;
