@@ -8,3 +8,8 @@ publish.workspace = true
 
 [dependencies]
 isa = { path = "../isa" }
+clap = {version="4",features=["derive"]}
+thiserror = "2.0.21"
+chumsky = "0.14.2"
+ariadne = "0.6.0"
+
