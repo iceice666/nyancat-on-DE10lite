@@ -1,25 +1,7 @@
+use crate::parser::Line;
+use crate::parser::Operand;
+use crate::parser::Statement;
 use chumsky::prelude::*;
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct Line {
-    pub lineno: usize,
-    pub labels: Vec<String>,
-    pub stat: Option<Statement>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum Statement {
-    Org { addr: u32 },
-    Equ { ident: String, value: i64 },
-    Word { values: Vec<Operand> },
-    Inst { op: String, args: Vec<Operand> },
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum Operand {
-    Symbol(String),
-    Number(i64),
-}
 
 type Extra<'a> = extra::Err<Rich<'a, char>>;
 
@@ -37,7 +19,7 @@ fn ident<'a>() -> impl Parser<'a, &'a str, String, Extra<'a>> + Clone {
         .labelled("identifier")
 }
 
-/// `-12`, `42`, `0x1F`. Overflow is reported, but parsing goes on with 0.
+/// `-12`, `42`, `0x1F`， `0B111`. Overflow is reported, but parsing goes on with 0.
 fn number<'a>() -> impl Parser<'a, &'a str, i64, Extra<'a>> + Clone {
     let hex = just("0x")
         .or(just("0X"))

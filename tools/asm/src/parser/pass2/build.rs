@@ -5,7 +5,7 @@ use isa::{Instruction, Opcode};
 
 use crate::{
     error::ErrorKind,
-    parser::{Ctx, asm::Operand},
+    parser::{Ctx, Operand},
 };
 
 /// The instruction of `opcode` with these operands. The operands must have

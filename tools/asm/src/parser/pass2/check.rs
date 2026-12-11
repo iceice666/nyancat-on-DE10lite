@@ -9,7 +9,7 @@ use isa::{
 
 use crate::{
     error::ErrorKind,
-    parser::{Ctx, asm::Operand},
+    parser::{Ctx, Operand},
 };
 
 /// Checks every operand of `opcode`; the first wrong one gives the error.

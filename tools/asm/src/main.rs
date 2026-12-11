@@ -14,7 +14,8 @@ use clap::Parser;
 #[derive(Parser, Debug)]
 #[command(version, about)]
 struct Cli {
-    file_path: String,
+    #[arg(required = true)]
+    files: Vec<String>,
 
     #[arg(short, long)]
     output: String,
@@ -22,17 +23,34 @@ struct Cli {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    let filename = cli.file_path;
-    let content = match std::fs::read_to_string(&filename) {
-        Ok(v) => v,
-        Err(err) => {
-            eprintln!("{err}");
-            return ExitCode::FAILURE;
-        }
-    };
 
-    let (lines, errors) = parser::asm::parse(&content);
-    if !errors.is_empty() {
+    let mut sources: Vec<(String, String)> = Vec::with_capacity(cli.files.len());
+    let mut read_failed = false;
+    for filename in &cli.files {
+        match std::fs::read_to_string(filename) {
+            Ok(content) => sources.push((filename.clone(), content)),
+            Err(err) => {
+                eprintln!("{filename}: {err}");
+                read_failed = true;
+            }
+        }
+    }
+    if read_failed {
+        return ExitCode::FAILURE;
+    }
+
+    let mut units = Vec::with_capacity(sources.len());
+    let mut has_syntax_error = false;
+
+    for (filename, content) in &sources {
+        let (lines, errors) = parser::asm::parse(content);
+
+        if errors.is_empty() {
+            units.push((filename.clone(), lines));
+            continue;
+        }
+
+        has_syntax_error = true;
         for e in errors {
             let span = e.span().into_range();
 
@@ -52,50 +70,49 @@ fn main() -> ExitCode {
                 RichReason::Custom(msg) => ("invalid value".to_string(), msg.to_string()),
             };
 
-            Report::build(ReportKind::Error, (&filename, span.clone()))
+            Report::build(ReportKind::Error, (filename, span.clone()))
                 .with_message(title)
                 .with_label(
-                    Label::new((&filename, span))
+                    Label::new((filename, span))
                         .with_message(label)
                         .with_color(Color::Red),
                 )
                 .finish()
-                .eprint((&filename, Source::from(&content)))
+                .eprint((filename, Source::from(content)))
                 .unwrap();
         }
+    }
+    if has_syntax_error {
         return ExitCode::FAILURE;
     }
 
-    let (ctx, errors) = parser::pass1(filename.clone(), lines.as_slice());
+    let (ctx, errors) = parser::pass1(&units);
     if !errors.is_empty() {
-        errors.iter().for_each(|err| {
-            eprintln!("{err}");
-        });
+        errors.iter().for_each(|err| eprintln!("{err}"));
         return ExitCode::FAILURE;
     }
 
-    let hex = match parser::pass2(filename, lines.as_slice(), ctx) {
+    let hex = match parser::pass2(&units, ctx) {
         Ok(v) => v,
-        Err(err) => {
-            err.iter().for_each(|err| eprintln!("{err}"));
+        Err(errs) => {
+            errs.iter().for_each(|err| eprintln!("{err}"));
             return ExitCode::FAILURE;
         }
     };
 
-    let mut out_file = match File::create(cli.output) {
+    let mut out_file = match File::create(&cli.output) {
         Ok(file) => BufWriter::new(file),
         Err(err) => {
-            eprintln!("{err}");
+            eprintln!("{}: {err}", cli.output);
             return ExitCode::from(64);
         }
     };
 
-    if let Err(err) = out_file.write_all(hex.as_bytes()) {
-        eprintln!("{err}");
-        return ExitCode::from(64);
-    }
-    if let Err(err) = out_file.flush() {
-        eprintln!("{err}");
+    if let Err(err) = out_file
+        .write_all(hex.as_bytes())
+        .and_then(|_| out_file.flush())
+    {
+        eprintln!("{}: {err}", cli.output);
         return ExitCode::from(64);
     }
 

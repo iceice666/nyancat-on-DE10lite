@@ -5,41 +5,44 @@ use isa::{Instruction, Opcode};
 
 use crate::{
     error::{AsmError, ErrorKind},
-    parser::asm::{Line, Operand},
+    parser::{Line, Operand, Statement},
 };
 
-use super::{Ctx, asm};
+use super::{Ctx, Unit};
 
-pub fn pass2(filename: String, lines: &[Line], ctx: Ctx) -> Result<String, Vec<AsmError>> {
+pub fn pass2(units: &[Unit], ctx: Ctx) -> Result<String, Vec<AsmError>> {
     let mut errors = Vec::new();
     let mut program = String::new();
+    // Like pass1, the address goes on from the end of one file into the next.
     let mut pc = 0;
 
-    for Line {
-        lineno,
-        labels: _,
-        stat,
-    } in lines
-    {
-        let error_at = |kind| AsmError {
-            file: filename.clone(),
-            line: *lineno,
-            kind,
-        };
-        if let Some(stat) = stat {
+    for (filename, lines) in units {
+        for Line {
+            lineno,
+            labels: _,
+            stat,
+        } in lines
+        {
+            let error_at = |kind| AsmError {
+                file: filename.clone(),
+                line: *lineno,
+                kind,
+            };
+            let Some(stat) = stat else { continue };
+
             match stat {
-                asm::Statement::Org { addr } => {
+                Statement::Org { addr } => {
                     pc = fill_hole(&mut program, pc, *addr);
                 }
-                asm::Statement::Inst { op, args } => match encode_inst(op, args, &ctx) {
+                Statement::Inst { op, args } => match encode_inst(op, args, &ctx) {
                     Ok(inst) => {
                         emit(&mut program, inst);
                         pc += 4;
                     }
                     Err(kind) => errors.push(error_at(kind)),
                 },
-                asm::Statement::Equ { .. } => {}
-                asm::Statement::Word { values } => {
+                Statement::Equ { .. } => {}
+                Statement::Word { values } => {
                     for kind in emit_words(&mut program, &mut pc, values, &ctx) {
                         errors.push(error_at(kind));
                     }
@@ -104,7 +107,16 @@ fn encode_inst(op: &str, args: &[Operand], ctx: &Ctx) -> Result<Instruction, Err
     let op = &op.to_lowercase();
     match Opcode::from_name(op) {
         None => match Instruction::from_alias(op) {
-            Some(inst) => Ok(inst),
+            Some(inst) => {
+                if args.is_empty() {
+                    Ok(inst)
+                } else {
+                    Err(ErrorKind::InvalidOperandsCount {
+                        expected: 0,
+                        actual: args.len(),
+                    })
+                }
+            }
             None => Err(ErrorKind::UnknownOpcode {
                 opcode: op.to_string(),
             }),
