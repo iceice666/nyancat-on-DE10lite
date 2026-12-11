@@ -101,7 +101,7 @@ assembler 不讀規格檔，編碼來自手寫的 `isa` crate，所以這些答�
 | 測試 | 測什麼 | 該報的行 |
 | --- | --- | --- |
 | `err_unknown_instruction` | 規格檔沒有的指令名稱 | 3（`push`）、4（`jmpstar`） |
-| `err_operand_count` | 運算元太少或太多 | 2–7；第 8 行的 `nop` 是對的 |
+| `err_operand_count` | 運算元太少或太多，包括別名寫了運算元（別名本身是完整的指令，沒有運算元） | 2–7、9–11（`pushnil 1`、`pusht nil`、`pusheof 1, 2`）；第 8 行的 `nop`、第 12 行的 `pushunbound` 是對的 |
 | `err_bad_name` | 名字不在那一組的表裡，包括拿別組的名字來用（`tagp nil`，`nil` 是 special） | 2–10；第 11 行的 `rdreg sp` 是對的 |
 | `err_number_in_name` | 用名字的運算元填了數字，五組都測，包括和數字運算元在同一條指令（`pushptr`、`alloc`）；`.equ` 的名字也不算那一組的名字 | 3–11；第 12、13 行用名字，是對的；第 2 行的 `.equ` 本身沒錯 |
 | `err_range` | 每種運算元超出範圍一點點：U8 的 256、U16 的 65536 和 −1、S16 的 32768 和 −32769 | 2–9；第 10、11 行剛好在邊界上，是對的 |
