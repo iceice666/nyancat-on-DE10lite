@@ -31,8 +31,6 @@ fn main() -> ExitCode {
         }
     };
 
-    let output = String::new();
-
     let (lines, errors) = parser::asm::parse(&content);
     if !errors.is_empty() {
         for e in errors {
