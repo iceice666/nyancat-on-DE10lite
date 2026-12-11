@@ -57,9 +57,19 @@ pub enum ErrorKind {
     #[error("{value} is out of range for {}", .ty.name())]
     OutOfRange { value: i64, ty: NumberType },
 
+    /// A `.word` value outside 32 bits: -0x80000000 to 0xFFFFFFFF
+    /// ("`.word` 的值的範圍").
+    #[error("{value} does not fit in a .word (-0x80000000 to 0xffffffff)")]
+    WordOutOfRange { value: i64 },
+
     /// A label that is not defined in any file.
     #[error("label `{name}` is not defined")]
     UndefinedLabel { name: String },
+
+    /// A name in an operand that takes only numbers, with no `.equ` of that
+    /// name and no label of that name ("`.equ` 的名字沒定義").
+    #[error("`{name}` is not defined by .equ")]
+    UndefinedEqu { name: String },
 
     /// A name that is both a label and an `.equ`, in an operand that takes
     /// a number or a label ("label 和 .equ 同名").
@@ -69,6 +79,11 @@ pub enum ErrorKind {
     /// A label in an operand that takes only numbers.
     #[error("`{name}` is a label, but this operand takes only numbers")]
     LabelNotAllowed { name: String },
+
+    /// A number in an operand that takes a name of a [fields.<group>] table,
+    /// such as `trap 129` or `rdreg 3`.
+    #[error("this operand takes a {} name, not the number {value}", .group.name())]
+    NumberNotAllowed { value: i64, group: FieldGroup },
 
     /// After all files are placed, a `jmp`, `call` or other 16-bit target
     /// is a label above 0xFFFF ("多個檔案怎麼合成一份").
