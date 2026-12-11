@@ -15,6 +15,7 @@ tools/target/
 # the IDE's build output: tools/ide/build.sh makes them again
 tools/ide/web/ide.wasm
 tools/ide/dist/
+tools/ide/site/
 
 # --- Quartus build output ---
 quartus/db/

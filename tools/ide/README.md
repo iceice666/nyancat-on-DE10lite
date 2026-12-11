@@ -8,7 +8,9 @@
 
 ## 怎麼打開
 
-**只用、不改 IDE：** 拿一份 `slm32-ide.html`（下面的「建置」會產生，在 `tools/ide/dist/`），用瀏覽器直接打開。所有東西都在這一個檔案裡，不用裝 Rust，也不用開伺服器。
+**只用、不改 IDE：** 打開 <https://slm32.justaslime.dev/ide/>。這是 `main` 上最新的 assembler、模擬器和 IDE（見下面的「部署」）。
+
+**離線用：** 拿一份 `slm32-ide.html`（下面的「建置」會產生，在 `tools/ide/dist/`），用瀏覽器直接打開。所有東西都在這一個檔案裡，不用裝 Rust，也不用開伺服器。
 
 **改 IDE 時：** 建置後在 repo 根目錄開一個本機伺服器，再打開 <http://localhost:8000>：
 
@@ -24,9 +26,25 @@ python3 -m http.server -d tools/ide/web 8000
 nix shell nixpkgs#lld -c tools/ide/build.sh --single
 ```
 
-- 不加 `--single` 只產生 `web/ide.wasm`；加了另外產生 `dist/slm32-ide.html`。
+- 不加參數只產生 `web/ide.wasm`。加 `--single` 另外產生 `dist/slm32-ide.html`；加 `--site` 另外產生 `site/ide/`，是部署上網站的檔案。
 - 需要 cargo、rustc（含 `wasm32-unknown-unknown`，nix 的 rustc 已經有）和連結 wasm 用的 `lld`。開發環境（`flake.nix`）目前沒有 `lld`，所以上面用 `nix shell nixpkgs#lld` 臨時借用。
-- 兩個產物都不進版控（`.gitignore`）。
+- 這些產物都不進版控（`.gitignore`）。
+
+## 部署
+
+網站 <https://slm32.justaslime.dev/ide/> 是一個 Cloudflare Worker（設定在 [wrangler.toml](wrangler.toml)）。它沒有程式，只放 `build.sh --site` 產生的靜態檔，而且只接 `slm32.justaslime.dev/ide*` 這個路徑，網域其他地方不受影響。
+
+部署由 GitHub Actions 做（[.github/workflows/ide.yml](../../.github/workflows/ide.yml)）：`main` 上有改到 `tools/` 或指令集檔（`docs/slm32-*.toml`）的 push 時，先跑 `tools/` 的全部測試，通過才建置並部署。也可以在 Actions 頁面手動執行。
+
+它需要 repo 的兩個 secret：
+
+- `CLOUDFLARE_API_TOKEN`：Cloudflare 的 API token。可以從「Edit Cloudflare Workers」範本建立，帳號和 zone 限定在自己的帳號和 `justaslime.dev`。至少要有這三個權限：
+  - Account → Workers Scripts: Edit（上傳 Worker）
+  - Zone → Workers Routes: Edit（設定 `/ide*` 路由）
+  - Zone → Zone: Read（wrangler 用 `zone_name` 找 zone）
+- `CLOUDFLARE_ACCOUNT_ID`：Cloudflare 帳號 ID。
+
+網站是公開的，拿到網址的人都能用。程式只在瀏覽器裡跑，不會把組合語言送到伺服器。
 
 ## 用法
 

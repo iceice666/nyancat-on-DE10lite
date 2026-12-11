@@ -3,6 +3,8 @@
 #   tools/ide/build.sh          -> tools/ide/web/ide.wasm (serve tools/ide/web/ over http)
 #   tools/ide/build.sh --single -> also tools/ide/dist/slm32-ide.html, one file
 #                                  with everything inside; opens from file://
+#   tools/ide/build.sh --site   -> also tools/ide/site/ide/, the files the
+#                                  Cloudflare Worker serves (wrangler.toml)
 # Needs cargo and rustc with the wasm32-unknown-unknown target (the nix dev
 # shell has it), and python3 for --single.
 set -euo pipefail
@@ -11,6 +13,13 @@ cd "$(dirname "$0")"
 cargo build --manifest-path ../Cargo.toml -p ide --target wasm32-unknown-unknown --release
 cp ../target/wasm32-unknown-unknown/release/ide.wasm web/ide.wasm
 echo "built web/ide.wasm ($(wc -c < web/ide.wasm | tr -d ' ') bytes)"
+
+if [ "${1:-}" = "--site" ]; then
+    rm -rf site
+    mkdir -p site/ide
+    cp -R web/index.html web/style.css web/ide.js web/ide.wasm web/examples site/ide/
+    echo "built site/ide/ ($(ls site/ide | tr '\n' ' '))"
+fi
 
 if [ "${1:-}" = "--single" ]; then
     mkdir -p dist
