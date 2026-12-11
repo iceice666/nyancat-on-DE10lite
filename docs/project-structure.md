@@ -25,6 +25,7 @@ nyancat-on-DE10lite/
 │   ├── asm/             assembler
 │   ├── emu/             SLM32 模擬器（不叫 sim，因為 sim/ 是 testbench）
 │   ├── lispc/           Lisp compiler
+│   ├── ide/             SLM32 IDE：網頁上的編輯器和除錯器，呼叫 asm、emu 的函式庫（AI 寫的工具，見 ai-policy.md）
 │   └── target/          cargo 的編譯輸出，不進版控
 ├── sw/                  在 SLM32 上跑的程式
 │   ├── os/core/         組員 1：OS 核心（trap 的進出、排程器、task 切換、GC、UNIMPL handler），組合語言
@@ -56,8 +57,9 @@ nyancat-on-DE10lite/
 
   | 路徑 | 能不能用 AI 寫 |
   | --- | --- |
-  | `rtl/`、`sim/`、`tools/*/src/`、`sw/os/` | 不行，由負責人自己寫 |
+  | `rtl/`、`sim/`、`tools/*/src/`（`tools/ide/` 除外）、`sw/os/` | 不行，由負責人自己寫 |
   | `tools/*/tests/`、`sw/tests/`、`scripts/` | 可以，負責人要讀過、講得出在測什麼或怎麼轉 |
+  | `tools/ide/`（整個資料夾，2026-12-12 加） | 可以。IDE 是給組員用的工具，不是四個軟體之一；它只呼叫 asm、emu 的函式庫 |
   | `sw/nyan/`、`sw/tinylm/`、`sw/badapple/` | 不限制，負責人要講得出程式怎麼運作 |
 
   Rust 工具的測試放在每個工具的 `tests/` 資料夾，不寫成 `src/` 裡的 `#[cfg(test)]`。

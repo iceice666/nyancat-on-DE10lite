@@ -28,6 +28,7 @@
 | assembler、模擬器、Lisp compiler、OS 的測試 | 可以寫測試程式和測試資料。寫完要說明每個測試在測什麼，讓負責人能自己講 |
 | 測試用的組合語言程式 | 可以寫，例如 CPU 的指令測試程式。載入它、檢查結果的 testbench 是 Verilog，不能寫 |
 | assembler、模擬器、Lisp compiler、OS 本體的機械性改動 | 可以直接改。只有兩種：不改程式行為的結構調整（拆檔、搬程式、改名、`mod`／`use`、格式化），和把 spec、指令集檔裡已經定好的表照抄成程式（例如錯誤表變成錯誤的 enum 和錯誤訊息、常數）。表沒寫清楚的地方不要補，問負責人。哪裡、什麼情況用到這些 enum 和常數是核心邏輯，不要碰。改之前先看工作區有沒有使用者還沒 commit 的改動，有的話先問 |
+| SLM32 IDE（`tools/ide/`） | 可以直接寫。它只呼叫 assembler 和模擬器的函式庫（`asm::assemble`、`emu::run::step`），不自己組譯或執行指令。為了它改 assembler、模擬器時，仍只做上一列的機械性改動；位址對應到行號的對照表是 assembler 的核心邏輯，不要寫 |
 | OS 以外、在 SLM32 上跑的程式 | 彩虹貓、Bad Apple 播放程式、TinyLM，組合語言和 Lisp 都算。OS 的 I/O 程式不在這一列，它算 OS 本體。政策不限制，使用者要求時可以寫。寫完要解釋到負責人能自己講 |
 | 查資料 | Verilog 語法、DE10-Lite 腳位、VGA 時序、SDRAM datasheet 的意思、Quartus 操作 |
 | 除錯 | 讀程式、錯誤訊息、warning 或模擬結果，說明可能的原因。修正由使用者自己打 |
@@ -69,4 +70,4 @@
 
 ---
 
-本檔由 Claude 依 `docs/ai-policy.md` 產生（2026-12-05 初稿，同日依助教答覆改寫；2026-12-08 依 spec v9 更新「專案背景」；2026-12-09 依 `docs/ai-policy.md` 更新軟體和測試的規則，同日再更新機械性改動和記錄的規則，再依 `docs/ai-policy.md` 放寬 git 規則：可以幫使用者 commit 自己做的改動；同日依 Brian 的指示以 `docs/ai-policy.md` 為準，拿掉「Verilog、testbench 和核心邏輯由寫的人自己 commit」的限制）。
+本檔由 Claude 依 `docs/ai-policy.md` 產生（2026-12-05 初稿，同日依助教答覆改寫；2026-12-08 依 spec v9 更新「專案背景」；2026-12-09 依 `docs/ai-policy.md` 更新軟體和測試的規則，同日再更新機械性改動和記錄的規則，再依 `docs/ai-policy.md` 放寬 git 規則：可以幫使用者 commit 自己做的改動；同日依 Brian 的指示以 `docs/ai-policy.md` 為準，拿掉「Verilog、testbench 和核心邏輯由寫的人自己 commit」的限制；2026-12-12 依 `docs/ai-policy.md` 加上 SLM32 IDE 那一列）。
