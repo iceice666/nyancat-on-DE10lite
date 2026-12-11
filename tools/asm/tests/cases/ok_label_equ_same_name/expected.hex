@@ -1,0 +1,7 @@
+// ok_label_equ_same_name: words the assembler must write; comments are ignored
+// the .equ N is 5 and the label N is 0x00, so a wrong lookup gives a different word
+10000005  // 00000000  N: pushi N
+7b000005  // 00000004  ldglobal N
+19050000  // 00000008  pick N
+44050010  // 0000000c  call 0x10, N (argc = N = 5)
+01000000  // 00000010  halt

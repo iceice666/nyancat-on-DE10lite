@@ -1,0 +1,3 @@
+// ok_comments_blank_lines: words the assembler must write; comments are ignored
+00000000  // 00000000  nop
+01000000  // 00000004  lbl: halt

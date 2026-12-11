@@ -1,0 +1,11 @@
+// ok_equ: words the assembler must write; comments are ignored
+7b000003  // 00000000  ldglobal G
+7c00ffff  // 00000004  stglobal BIG
+1000fffe  // 00000008  pushi NEG
+19c80000  // 0000000c  pick SMALL
+44c80100  // 00000010  call T.addr_1, SMALL
+40000100  // 00000014  jmp T.addr_1
+65010003  // 00000018  alloc vector, G
+1a40ffff  // 0000001c  pushptr object, BIG
+00000003  // 00000020  .word G, BIG (G)
+0000ffff  // 00000024  .word G, BIG (BIG)

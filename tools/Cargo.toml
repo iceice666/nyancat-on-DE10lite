@@ -1,8 +1,8 @@
 # Cargo workspace for the PC-side tools. Layout: docs/project-structure.md
-# Add asm, lispc and slm32-spec to `members` when their crates exist.
+# Add lispc and slm32-spec to `members` when their crates exist.
 [workspace]
 resolver = "3"
-members = ["emu", "isa"]
+members = ["asm", "emu", "isa"]
 
 [workspace.package]
 edition = "2024"

@@ -1,0 +1,11 @@
+// ok_case: words the assembler must write; comments are ignored
+01000000  // 00000000  HALT
+10000005  // 00000004  PushI 5
+80000000  // 00000008  FXADD
+41000000  // 0000000c  Jmp_Star
+00000000  // 00000010  Loop: nop
+00000000  // 00000014  loop: NOP
+40000010  // 00000018  JMP Loop
+40000014  // 0000001c  jmp loop
+10000001  // 00000020  pushi N
+10000002  // 00000024  pushi n
