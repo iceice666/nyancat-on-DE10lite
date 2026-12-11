@@ -4,6 +4,11 @@ use arbitrary_int::u4;
 use bitbybit::{bitenum, bitfield};
 use core::fmt;
 
+mod names;
+mod operands;
+
+pub use operands::{Accept, FieldGroup, NumberType, Operand, OperandKind};
+
 #[bitenum(u3, exhaustive = true)]
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub enum Tag {
@@ -52,22 +57,10 @@ pub enum Sysreg {
     Status = 0b1001,
 }
 
-// The names are the keys of [fields.sysreg] in docs/slm32-v0.2.4.toml.
+// The names are the keys of [fields.sysreg] in docs/slm32-v0.2.4.toml (src/names.rs).
 impl fmt::Display for Sysreg {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let name = match self {
-            Self::Sp => "sp",
-            Self::Fp => "fp",
-            Self::Hp => "hp",
-            Self::Hl => "hl",
-            Self::Env => "env",
-            Self::Tvec => "tvec",
-            Self::Epc => "epc",
-            Self::Cause => "cause",
-            Self::Gb => "gb",
-            Self::Status => "status",
-        };
-        f.write_str(name)
+        f.write_str(self.name())
     }
 }
 

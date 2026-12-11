@@ -7,3 +7,7 @@ publish.workspace = true
 [dependencies]
 bitbybit = "2"
 arbitrary-int = "2"
+
+[dev-dependencies]
+# tests/spec_names.rs reads docs/slm32-v0.2.4.toml
+toml = { version = "0.9", features = ["preserve_order"] }
