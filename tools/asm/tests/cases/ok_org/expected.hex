@@ -1,0 +1,10 @@
+// ok_org: words the assembler must write; comments are ignored
+40000014  // 00000000  jmp main (main = 0x14)
+01000000  // 00000004  halt (hole filled by .org)
+01000000  // 00000008  halt (hole filled by .org)
+01000000  // 0000000c  halt (hole filled by .org)
+00000000  // 00000010  nop
+01000000  // 00000014  main: halt
+01000000  // 00000018  halt (hole filled by .org)
+01000000  // 0000001c  halt (hole filled by .org)
+10000001  // 00000020  pushi 1

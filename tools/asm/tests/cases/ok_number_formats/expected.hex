@@ -1,0 +1,9 @@
+// ok_number_formats: words the assembler must write; comments are ignored
+10000010  // 00000000  pushi 0x10
+100000ab  // 00000004  pushi 0xAb
+10000005  // 00000008  pushi 0b101
+1000fff0  // 0000000c  pushi -0x10
+1000fffd  // 00000010  pushi -0b11
+1100ffff  // 00000014  pushraw 0xFFFF
+19ff0000  // 00000018  pick 0b11111111
+100003e8  // 0000001c  pushi 1000

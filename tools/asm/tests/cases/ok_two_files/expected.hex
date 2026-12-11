@@ -1,0 +1,6 @@
+// ok_two_files: words the assembler must write; comments are ignored
+40000008  // 00000000  boot.asm: jmp game.main (game.main = 0x08)
+01000000  // 00000004  boot.asm: boot.done: halt (boot.done = 0x04)
+10000007  // 00000008  game.asm: pushi 7
+15000000  // 0000000c  game.asm: drop
+40000004  // 00000010  game.asm: jmp boot.done

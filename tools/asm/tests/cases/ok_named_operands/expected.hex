@@ -1,0 +1,46 @@
+// ok_named_operands: words the assembler must write; comments are ignored
+02010000  // 00000000  trap type_error
+02020000  // 00000004  trap overflow
+02030000  // 00000008  trap div_zero
+02040000  // 0000000c  trap bounds
+02050000  // 00000010  trap heap_full
+02060000  // 00000014  trap invalid
+02070000  // 00000018  trap alignment
+02080000  // 0000001c  trap bad_frame
+02090000  // 00000020  trap unimpl
+02100000  // 00000024  trap vblank
+02800000  // 00000028  trap user
+04000000  // 0000002c  rdreg sp
+04100000  // 00000030  rdreg fp
+04200000  // 00000034  rdreg hp
+04300000  // 00000038  rdreg hl
+04400000  // 0000003c  rdreg env
+04500000  // 00000040  rdreg tvec
+04600000  // 00000044  rdreg epc
+04700000  // 00000048  rdreg cause
+04800000  // 0000004c  rdreg gb
+04900000  // 00000050  rdreg status
+05200000  // 00000054  wrreg hp
+12000000  // 00000058  pushspecial nil
+12010000  // 0000005c  pushspecial true
+12020000  // 00000060  pushspecial unbound
+12030000  // 00000064  pushspecial eof
+b5000000  // 00000068  settag fixnum
+b5200000  // 0000006c  settag cons
+b5400000  // 00000070  settag object
+b5600000  // 00000074  settag closure
+b5800000  // 00000078  settag char
+b5a00000  // 0000007c  settag code
+b5c00000  // 00000080  settag special
+b5e00000  // 00000084  settag reserved
+66010000  // 00000088  allocv vector
+66020000  // 0000008c  allocv string
+66030000  // 00000090  allocv symbol
+66040000  // 00000094  allocv bignum
+66050000  // 00000098  allocv environment
+66060000  // 0000009c  allocv bytevector
+66070000  // 000000a0  allocv record
+1a000000  // 000000a4  pushptr fixnum, 0
+1a201234  // 000000a8  pushptr cons, 0x1234
+1ae00008  // 000000ac  pushptr reserved, 8
+6507ffff  // 000000b0  alloc record, 65535

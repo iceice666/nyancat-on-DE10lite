@@ -1,0 +1,10 @@
+// ok_example: words the assembler must write; comments are ignored
+1000000a  // 00000000  pushi START
+10000001  // 00000004  pushi 1
+81000000  // 00000008  fxsub
+14000000  // 0000000c  dup
+10000000  // 00000010  pushi 0
+91000000  // 00000014  fxgt
+43000004  // 00000018  brtrue count.loop
+15000000  // 0000001c  drop
+01000000  // 00000020  halt

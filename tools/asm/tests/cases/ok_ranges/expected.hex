@@ -1,0 +1,13 @@
+// ok_ranges: words the assembler must write; comments are ignored
+10008000  // 00000000  pushi -32768
+10007fff  // 00000004  pushi 32767
+1000ffff  // 00000008  pushi -1
+10000000  // 0000000c  pushi 0
+1100ffff  // 00000010  pushraw 65535
+11000000  // 00000014  pushraw 0
+4000ffff  // 00000018  jmp 0xffff
+19ff0000  // 0000001c  pick 255
+19000000  // 00000020  pick 0
+44ffffff  // 00000024  call 0xffff, 255
+6501ffff  // 00000028  alloc vector, 65535
+7b00ffff  // 0000002c  ldglobal 65535

@@ -1,0 +1,15 @@
+// ok_labels: words the assembler must write; comments are ignored
+4000000c  // 00000000  jmp ahead (ahead = 0x0c)
+00000000  // 00000004  back: nop (back = 0x04)
+42000004  // 00000008  first: second: brnil back (first = second = 0x08)
+43000008  // 0000000c  ahead: brtrue second
+44000008  // 00000010  call first, 0
+11000030  // 00000014  pushraw a.b_c1 (a.b_c1 = 0x30)
+13000004  // 00000018  pushcode back
+1a200038  // 0000001c  pushptr cons, end (end = 0x38)
+78000000  // 00000020  makeclosure start (start = 0x00)
+5600000c  // 00000024  load_abs ahead
+57000008  // 00000028  store_abs second
+47010004  // 0000002c  tailcall back, 1
+40000000  // 00000030  a.b_c1: jmp start
+40000034  // 00000034  _x9: jmp _x9 (_x9 = 0x34)
