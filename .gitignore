@@ -12,6 +12,9 @@ sim/out/
 /build/
 # cargo output for the Rust workspace in tools/
 tools/target/
+# the IDE's build output: tools/ide/build.sh makes them again
+tools/ide/web/ide.wasm
+tools/ide/dist/
 
 # --- Quartus build output ---
 quartus/db/

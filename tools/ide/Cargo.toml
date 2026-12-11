@@ -1,0 +1,18 @@
+# SLM32 IDE: an editor, the assembler and a debugger on the emulator, in the
+# browser. The Rust part builds to WebAssembly; web/ holds the page.
+# How to build and run: README.md
+[package]
+name = "ide"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+asm = { path = "../asm" }
+emu = { path = "../emu" }
+isa = { path = "../isa" }
+arbitrary-int = "2"
+serde_json = "1"
