@@ -44,8 +44,8 @@ pub enum ErrorKind {
     #[error("unknown opcode: {opcode}")]
     UnknownOpcode { opcode: String },
 
-    #[error("invalid operands count: {count}")]
-    InvalidOperandsCount { count: usize },
+    #[error("invalid operands count, expected: {expected}, actual: {actual}")]
+    InvalidOperandsCount { actual: usize, expected: usize },
 
     // The rest of the error list in docs/assembler.md ("檢查哪些錯誤").
     /// A named operand (`rdreg`, `settag`, ...) whose name is not in that

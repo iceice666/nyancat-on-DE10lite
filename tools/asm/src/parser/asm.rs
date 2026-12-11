@@ -10,15 +10,15 @@ pub struct Line {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Statement {
     Org { addr: u32 },
-    Equ { ident: String, value: Operand },
+    Equ { ident: String, value: i64 },
+    Word { values: Vec<Operand> },
     Inst { op: String, args: Vec<Operand> },
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Operand {
     Symbol(String),
-    Number(i32),
-    Address(u32),
+    Number(i64),
 }
 
 type Extra<'a> = extra::Err<Rich<'a, char>>;
@@ -30,28 +30,34 @@ fn ws<'a>() -> impl Parser<'a, &'a str, (), Extra<'a>> + Clone {
 
 fn ident<'a>() -> impl Parser<'a, &'a str, String, Extra<'a>> + Clone {
     text::ascii::ident()
+        .separated_by(just('.'))
+        .at_least(1)
+        .to_slice()
         .map(|s: &str| s.to_string())
         .labelled("identifier")
 }
 
 /// `-12`, `42`, `0x1F`. Overflow is reported, but parsing goes on with 0.
-fn number<'a>() -> impl Parser<'a, &'a str, i32, Extra<'a>> + Clone {
+fn number<'a>() -> impl Parser<'a, &'a str, i64, Extra<'a>> + Clone {
     let hex = just("0x")
         .or(just("0X"))
         .ignore_then(text::digits(16).at_least(1).to_slice())
         .map(|s| (s, 16));
+    let bin = just("0b")
+        .or(just("0B"))
+        .ignore_then(text::digits(2).at_least(1).to_slice())
+        .map(|s| (s, 2));
     let dec = text::digits(10).at_least(1).to_slice().map(|s| (s, 10));
 
     just('-')
         .or_not()
-        .then(hex.or(dec))
+        .then(choice((hex, bin, dec)))
         .validate(|(neg, (digits, radix)), e, emitter| {
             i64::from_str_radix(digits, radix)
                 .ok()
                 .map(|v| if neg.is_some() { -v } else { v })
-                .and_then(|v| i32::try_from(v).ok())
                 .unwrap_or_else(|| {
-                    emitter.emit(Rich::custom(e.span(), "number does not fit in i32"));
+                    emitter.emit(Rich::custom(e.span(), "number does not fit in i64"));
                     0
                 })
         })
@@ -73,7 +79,7 @@ fn statement<'a>() -> impl Parser<'a, &'a str, Statement, Extra<'a>> + Clone {
     let equ = directive("equ")
         .ignore_then(ident())
         .then_ignore(just(',').padded_by(ws()))
-        .then(operand())
+        .then(number())
         .map(|(ident, value)| Statement::Equ { ident, value });
 
     let org = directive("org")
@@ -89,6 +95,15 @@ fn statement<'a>() -> impl Parser<'a, &'a str, Statement, Extra<'a>> + Clone {
             }
         });
 
+    let word = directive("word")
+        .ignore_then(
+            operand()
+                .separated_by(just(",").padded_by(ws()))
+                .at_least(1)
+                .collect(),
+        )
+        .map(|values| Statement::Word { values });
+
     let inst = ident()
         .then_ignore(ws())
         .then(
@@ -98,7 +113,7 @@ fn statement<'a>() -> impl Parser<'a, &'a str, Statement, Extra<'a>> + Clone {
         )
         .map(|(op, args)| Statement::Inst { op, args });
 
-    choice((equ, org, inst))
+    choice((equ, org, word, inst))
 }
 
 /// Output of one source line before we know its line number.

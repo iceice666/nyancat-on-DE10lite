@@ -47,7 +47,7 @@ fn place_statement(
     match stat {
         asm::Statement::Equ { ident, value } => {
             let entry = ctx.consts.entry(ident.into());
-            entry.or_default().push((lineno, value.clone()));
+            entry.or_default().push((lineno, *value));
             pc
         }
         asm::Statement::Org { addr } if !addr.is_multiple_of(4) => {
@@ -72,6 +72,7 @@ fn place_statement(
                 *addr
             }
         }
+        asm::Statement::Word { values } => pc + 4 * values.len() as u32,
         asm::Statement::Inst { .. } => pc + 4,
     }
 }
