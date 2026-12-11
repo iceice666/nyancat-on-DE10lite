@@ -1,3 +1,4 @@
+use isa::{FieldGroup, NumberType};
 use thiserror::Error;
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -45,4 +46,32 @@ pub enum ErrorKind {
 
     #[error("invalid operands count: {count}")]
     InvalidOperandsCount { count: usize },
+
+    // The rest of the error list in docs/assembler.md ("檢查哪些錯誤").
+    /// A named operand (`rdreg`, `settag`, ...) whose name is not in that
+    /// [fields.<group>] table of the spec.
+    #[error("`{name}` is not a {} name", .group.name())]
+    UnknownFieldName { name: String, group: FieldGroup },
+
+    /// A number outside the range of its operand type (U8, U16, S16).
+    #[error("{value} is out of range for {}", .ty.name())]
+    OutOfRange { value: i64, ty: NumberType },
+
+    /// A label that is not defined in any file.
+    #[error("label `{name}` is not defined")]
+    UndefinedLabel { name: String },
+
+    /// A name that is both a label and an `.equ`, in an operand that takes
+    /// a number or a label ("label 和 .equ 同名").
+    #[error("`{name}` is both a label and an .equ")]
+    AmbiguousName { name: String },
+
+    /// A label in an operand that takes only numbers.
+    #[error("`{name}` is a label, but this operand takes only numbers")]
+    LabelNotAllowed { name: String },
+
+    /// After all files are placed, a `jmp`, `call` or other 16-bit target
+    /// is a label above 0xFFFF ("多個檔案怎麼合成一份").
+    #[error("label `{name}` is at {addr:#010x}, beyond the 16-bit target range")]
+    TargetOver64K { name: String, addr: u32 },
 }
