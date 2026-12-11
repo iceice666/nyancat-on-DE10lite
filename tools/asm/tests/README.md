@@ -32,7 +32,7 @@ asm -o <暫存檔> <檔案...>
 
 - **成功的測試**：結束碼要是 0。`.hex` 去掉 `//` 註解和空行之後，剩下的每一行要是一個 8 位十六進位數字的字，不分大小寫，個數和每個字都要和 `expected.hex` 一樣。個數一樣也檢查了「只輸出到最後一個用到的位址」。註解的排版不比，之後可以隨意改。
 - **出錯的測試**：結束碼不是 0，而且沒有寫出輸出檔。stderr 裡每一行開頭的 `檔名:行號:` 收集起來，要和 `expected.errors` 一模一樣：不能少報，也不能多報。訊息的文字不比。
-- **label 重複的測試**：assembler.md 只說「指出兩個位置」，沒說哪一個寫在行首，所以這兩個測試用 `expected.mentions`：兩個 `檔名:行號` 都要出現在 stderr 的某個地方就好（`a.asm:3` 不會被 `a.asm:30` 當成有出現）。
+- **重複定義的測試**（label 兩個、`.equ` 一個）：assembler.md 只說「指出兩個位置」，沒說哪一個寫在行首，所以這三個測試用 `expected.mentions`：兩個 `檔名:行號` 都要出現在 stderr 的某個地方就好（`a.asm:3` 不會被 `a.asm:30` 當成有出現）。
 
 ## judge 先假設、要負責人確認的事
 
@@ -88,6 +88,7 @@ assembler 不讀規格檔，編碼來自手寫的 `isa` crate，所以這些答�
 | `ok_word` | `.word` 放數字、一行放好幾個、放 label 的位址 | `0xffffffff` 放得下（32 位元）；`.word data, main` = `00000004`、`0000001c`；label 和 `.word` 可以在同一行 |
 | `ok_comments_blank_lines` | 空行、整行註解、縮排的註解、tab、行尾的空白、label 後面接註解 | 只有兩個字：`nop`、`halt` |
 | `ok_two_files` | 兩個檔案一起組譯 | 第二個檔案接在第一個後面（`game.main` = `0x08`）；兩個檔案互相引用對方的 label |
+| `ok_label_equ_same_name` | label 和 `.equ` 同名不算錯；只收數字的運算元用 `.equ` | `.equ N` 是 5，label `N` 是 `0x00`，查錯表就會差一個字：`pushi N` = `10000005`、`pick N` = `19050000`、`call 0x10, N` = `44050010` |
 
 ### 出錯的測試
 
@@ -104,6 +105,8 @@ assembler 不讀規格檔，編碼來自手寫的 `isa` crate，所以這些答�
 | `err_label_in_immediate` | 只收數字的運算元填了 label | 3–7；第 6 行 `call here, here` 的第二個運算元錯；第 8 行 `jmp here` 是對的 |
 | `err_duplicate_label` | 同一個檔案裡 label 定義兩次 | stderr 要提到 2 和 4 |
 | `err_duplicate_across_files` | 兩個檔案定義同一個 label | stderr 要提到 `a.asm:2` 和 `b.asm:3` |
+| `err_duplicate_equ` | 同一個 `.equ` 名字定義兩次 | stderr 要提到 2 和 4 |
+| `err_ambiguous_name` | 名字同時是 label 和 `.equ`，用在數字和 label 都收的運算元：`jmp`、`call` 的目標、`pushptr` 的位址、`.word` | 5–8；第 9–11 行只收數字，用 `.equ`，是對的；第 3、4 行的定義本身沒錯 |
 | `err_org_backward` | `.org` 往回指 | 4 |
 | `err_org_misaligned` | `.org` 的位址不是 4 的倍數 | 3 |
 | `err_bad_label_name` | 名字用數字開頭、有 `-` 或 `?`，label 和 `.equ` 都測 | 2–5 |
