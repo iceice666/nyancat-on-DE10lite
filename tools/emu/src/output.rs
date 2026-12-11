@@ -11,7 +11,7 @@ use std::{
     io::{BufWriter, Write},
 };
 
-use emu::error::EmuError;
+use crate::error::EmuError;
 use isa::Sysreg;
 
 use crate::machine::Machine;
@@ -38,13 +38,13 @@ pub(crate) fn print_double_fault(pc: u32) {
 }
 
 /// The first line of the final state when a strict check stops the emulator.
-pub(crate) fn print_error(pc: u32, err: &EmuError) {
+pub fn print_error(pc: u32, err: &EmuError) {
     print!("error at {pc:#010x}: {err}");
     println!();
 }
 
 /// The rest of the final state: the system registers and the stack.
-pub(crate) fn print_final_state(machine: &mut Machine) -> Result<(), EmuError> {
+pub fn print_final_state(machine: &mut Machine) -> Result<(), EmuError> {
     use Sysreg as S;
     for r in [
         S::Sp,
@@ -100,7 +100,7 @@ pub(crate) fn write_trace_line(
     writer.write_all(&line.into_bytes())
 }
 
-const COLOR_PALETTE: [[u8; 3]; 16] = [
+pub const COLOR_PALETTE: [[u8; 3]; 16] = [
     [0x0, 0x0, 0x0], // 0  黑
     [0x0, 0x0, 0xA], // 1  深藍
     [0x0, 0xA, 0x0], // 2  深綠

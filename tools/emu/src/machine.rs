@@ -1,4 +1,4 @@
-use emu::{error::EmuError, memory::Mem, sys_reg::SysRegState};
+use crate::{error::EmuError, memory::Mem, sys_reg::SysRegState};
 use isa::{Cause, Instruction as I, Sysreg};
 
 mod control_flow;
@@ -13,7 +13,7 @@ mod stack;
 mod system;
 
 /// 指令執行完之後 pc 要怎麼處理
-pub(crate) enum Control {
+pub enum Control {
     /// 一般情況：pc += 4
     Next,
     /// 指令自己已經設定好 pc（jmp / call / ret / trap ...）
@@ -26,7 +26,7 @@ pub(crate) enum Control {
 
 type ExecResult = Result<Control, EmuError>;
 
-pub(crate) struct Machine {
+pub struct Machine {
     pub mem: Mem,
     pub reg: SysRegState,
     pub pc: u32,
@@ -35,7 +35,7 @@ pub(crate) struct Machine {
 }
 
 impl Machine {
-    pub(crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             mem: Mem::default(),
             reg: SysRegState::default(),
@@ -58,7 +58,7 @@ impl Machine {
         let sp = self.reg.read(Sysreg::Sp)?;
         if !sp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Sp,
+                what: crate::error::Misaligned::Sp,
                 value: sp,
             });
         }
@@ -72,7 +72,7 @@ impl Machine {
         let sp = self.reg.read(Sysreg::Sp)?;
         if !sp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Sp,
+                what: crate::error::Misaligned::Sp,
                 value: sp,
             });
         }
@@ -86,7 +86,7 @@ impl Machine {
         let sp = self.reg.read(Sysreg::Sp)?;
         if !sp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Sp,
+                what: crate::error::Misaligned::Sp,
                 value: sp,
             });
         }
@@ -97,7 +97,7 @@ impl Machine {
         let sp = self.reg.read(Sysreg::Sp)?;
         if !sp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Sp,
+                what: crate::error::Misaligned::Sp,
                 value: sp,
             });
         }

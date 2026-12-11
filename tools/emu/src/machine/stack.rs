@@ -1,5 +1,5 @@
 use super::{Control, ExecResult, Machine};
-use emu::error::{EmuError, Misaligned};
+use crate::error::{EmuError, Misaligned};
 use isa::{Special, Tag};
 
 // ===== stack =====

@@ -1,4 +1,4 @@
-use emu::error::EmuError;
+use crate::error::EmuError;
 use isa::{Cause, Sysreg};
 
 use crate::machine::Control;
@@ -10,11 +10,11 @@ impl Machine {
     pub(super) fn op_enter(&mut self, n: u8) -> ExecResult {
         let fp = self.reg.read(Sysreg::Fp)?;
         if fp == 0 {
-            return Err(emu::error::EmuError::NoFrame { fp });
+            return Err(crate::error::EmuError::NoFrame { fp });
         }
         if !fp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Fp,
+                what: crate::error::Misaligned::Fp,
                 value: fp,
             });
         }
@@ -32,11 +32,11 @@ impl Machine {
         let n = n as u32;
         let fp = self.reg.read(Sysreg::Fp)?;
         if fp == 0 {
-            return Err(emu::error::EmuError::NoFrame { fp });
+            return Err(crate::error::EmuError::NoFrame { fp });
         }
         if !fp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Fp,
+                what: crate::error::Misaligned::Fp,
                 value: fp,
             });
         }
@@ -56,11 +56,11 @@ impl Machine {
         let n = n as u32;
         let fp = self.reg.read(Sysreg::Fp)?;
         if fp == 0 {
-            return Err(emu::error::EmuError::NoFrame { fp });
+            return Err(crate::error::EmuError::NoFrame { fp });
         }
         if !fp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Fp,
+                what: crate::error::Misaligned::Fp,
                 value: fp,
             });
         }
@@ -78,11 +78,11 @@ impl Machine {
     pub(super) fn op_ldlocal(&mut self, n: u8) -> ExecResult {
         let fp = self.reg.read(isa::Sysreg::Fp)?;
         if fp == 0 {
-            return Err(emu::error::EmuError::NoFrame { fp });
+            return Err(crate::error::EmuError::NoFrame { fp });
         }
         if !fp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Fp,
+                what: crate::error::Misaligned::Fp,
                 value: fp,
             });
         }
@@ -97,11 +97,11 @@ impl Machine {
     pub(super) fn op_stlocal(&mut self, n: u8) -> ExecResult {
         let fp = self.reg.read(isa::Sysreg::Fp)?;
         if fp == 0 {
-            return Err(emu::error::EmuError::NoFrame { fp });
+            return Err(crate::error::EmuError::NoFrame { fp });
         }
         if !fp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Fp,
+                what: crate::error::Misaligned::Fp,
                 value: fp,
             });
         }
@@ -155,7 +155,7 @@ impl Machine {
 
         if !hp.is_multiple_of(8) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Hp,
+                what: crate::error::Misaligned::Hp,
                 value: hp,
             });
         }
@@ -172,7 +172,7 @@ impl Machine {
         let sp = self.reg.read(Sysreg::Sp)?;
         if !sp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Sp,
+                what: crate::error::Misaligned::Sp,
                 value: sp,
             });
         }
@@ -217,7 +217,7 @@ impl Machine {
 
         if !hp.is_multiple_of(8) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Hp,
+                what: crate::error::Misaligned::Hp,
                 value: hp,
             });
         }
@@ -268,8 +268,8 @@ impl Machine {
     pub(super) fn op_ldglobal(&mut self, n: u16) -> ExecResult {
         let gb = self.reg.read(Sysreg::Gb)?;
         if !gb.is_multiple_of(4) {
-            return Err(emu::error::EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Gb,
+            return Err(crate::error::EmuError::MisalignedRegisterValue {
+                what: crate::error::Misaligned::Gb,
                 value: gb,
             });
         }
@@ -282,8 +282,8 @@ impl Machine {
     pub(super) fn op_stglobal(&mut self, n: u16) -> ExecResult {
         let gb = self.reg.read(Sysreg::Gb)?;
         if !gb.is_multiple_of(4) {
-            return Err(emu::error::EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Gb,
+            return Err(crate::error::EmuError::MisalignedRegisterValue {
+                what: crate::error::Misaligned::Gb,
                 value: gb,
             });
         }
@@ -298,11 +298,11 @@ impl Machine {
     pub(super) fn op_argc(&mut self) -> ExecResult {
         let fp = self.reg.read(isa::Sysreg::Fp)?;
         if fp == 0 {
-            return Err(emu::error::EmuError::NoFrame { fp });
+            return Err(crate::error::EmuError::NoFrame { fp });
         }
         if !fp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Fp,
+                what: crate::error::Misaligned::Fp,
                 value: fp,
             });
         }
@@ -314,11 +314,11 @@ impl Machine {
     pub(super) fn op_argref(&mut self) -> ExecResult {
         let fp = self.reg.read(isa::Sysreg::Fp)?;
         if fp == 0 {
-            return Err(emu::error::EmuError::NoFrame { fp });
+            return Err(crate::error::EmuError::NoFrame { fp });
         }
         if !fp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Fp,
+                what: crate::error::Misaligned::Fp,
                 value: fp,
             });
         }

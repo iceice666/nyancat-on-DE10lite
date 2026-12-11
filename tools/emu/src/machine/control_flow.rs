@@ -1,4 +1,4 @@
-use emu::error::EmuError;
+use crate::error::EmuError;
 
 use super::{Control, ExecResult, Machine};
 
@@ -36,7 +36,7 @@ impl Machine {
         let sp = self.reg.read(isa::Sysreg::Sp)?;
         if !sp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Sp,
+                what: crate::error::Misaligned::Sp,
                 value: sp,
             });
         }
@@ -60,7 +60,7 @@ impl Machine {
         let sp = self.reg.read(isa::Sysreg::Sp)?;
         if !sp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Sp,
+                what: crate::error::Misaligned::Sp,
                 value: sp,
             });
         }
@@ -88,7 +88,7 @@ impl Machine {
         }
         if !fp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Fp,
+                what: crate::error::Misaligned::Fp,
                 value: fp,
             });
         }
@@ -113,7 +113,7 @@ impl Machine {
         let old_sp = self.reg.read(isa::Sysreg::Sp)?;
         if !old_sp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Sp,
+                what: crate::error::Misaligned::Sp,
                 value: old_sp,
             });
         }
@@ -123,7 +123,7 @@ impl Machine {
         }
         if !old_fp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Fp,
+                what: crate::error::Misaligned::Fp,
                 value: old_fp,
             });
         }
@@ -163,7 +163,7 @@ impl Machine {
         let old_sp = self.reg.read(isa::Sysreg::Sp)?;
         if !old_sp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Sp,
+                what: crate::error::Misaligned::Sp,
                 value: old_sp,
             });
         }
@@ -173,7 +173,7 @@ impl Machine {
         }
         if !old_fp.is_multiple_of(4) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Fp,
+                what: crate::error::Misaligned::Fp,
                 value: old_fp,
             });
         }

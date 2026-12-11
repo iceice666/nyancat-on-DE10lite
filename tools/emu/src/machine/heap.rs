@@ -1,5 +1,5 @@
 use super::{ExecResult, Machine};
-use emu::error::EmuError;
+use crate::error::EmuError;
 use isa::Otype;
 
 // ===== heap objects =====
@@ -10,7 +10,7 @@ impl Machine {
 
         if !hp.is_multiple_of(8) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Hp,
+                what: crate::error::Misaligned::Hp,
                 value: hp,
             });
         }
@@ -97,7 +97,7 @@ impl Machine {
 
         if !hp.is_multiple_of(8) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Hp,
+                what: crate::error::Misaligned::Hp,
                 value: hp,
             });
         }
@@ -127,7 +127,7 @@ impl Machine {
 
         if !hp.is_multiple_of(8) {
             return Err(EmuError::MisalignedRegisterValue {
-                what: emu::error::Misaligned::Hp,
+                what: crate::error::Misaligned::Hp,
                 value: hp,
             });
         }
