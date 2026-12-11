@@ -21,47 +21,21 @@ pub fn pass2(filename: String, lines: &[Line], ctx: Ctx) -> Result<String, Vec<A
         if let Some(stat) = stat {
             match stat {
                 asm::Statement::Org { addr } => {
-                    while pc < *addr {
-                        program.push_str(&format!("{:08x}\n", Instruction::Halt.encode()));
+                    pc = fill_hole(&mut program, pc, *addr);
+                }
+                asm::Statement::Inst { op, args } => match encode_inst(op, args) {
+                    Ok(inst) => {
+                        emit(&mut program, inst);
                         pc += 4;
                     }
-                }
-                asm::Statement::Inst { op, args } => {
-                    let opcode = Opcode::from_name(op);
-                    match opcode {
-                        None => match Instruction::from_alias(op) {
-                            Some(inst) => {
-                                program.push_str(&format!("{:08x}\n", inst.encode()));
-                                pc += 4;
-                            }
-                            None => {
-                                errors.push(AsmError {
-                                    file: filename.clone(),
-                                    line: *lineno,
-                                    kind: crate::error::ErrorKind::UnknownOpcode {
-                                        opcode: op.clone(),
-                                    },
-                                });
-                            }
-                        },
-                        Some(opcode) => {
-                            let inst: Instruction = match inst_builder(opcode, args.as_slice()) {
-                                Ok(v) => v,
-                                Err(kind) => {
-                                    let err = AsmError {
-                                        file: filename.clone(),
-                                        line: *lineno,
-                                        kind,
-                                    };
-                                    errors.push(err);
-                                    continue;
-                                }
-                            };
-                            program.push_str(&format!("{:08x}\n", inst.encode()));
-                            pc += 4;
-                        }
+                    Err(kind) => {
+                        errors.push(AsmError {
+                            file: filename.clone(),
+                            line: *lineno,
+                            kind,
+                        });
                     }
-                }
+                },
                 _ => {}
             }
         }
@@ -71,6 +45,34 @@ pub fn pass2(filename: String, lines: &[Line], ctx: Ctx) -> Result<String, Vec<A
         Ok(program)
     } else {
         Err(errors)
+    }
+}
+
+/// Fills the words from `pc` up to `addr` with halt and gives the new address.
+fn fill_hole(program: &mut String, mut pc: u32, addr: u32) -> u32 {
+    while pc < addr {
+        emit(program, Instruction::Halt);
+        pc += 4;
+    }
+    pc
+}
+
+/// Writes one word of the .hex output.
+fn emit(program: &mut String, inst: Instruction) {
+    program.push_str(&format!("{:08x}\n", inst.encode()));
+}
+
+/// The instruction that the name `op` and its operands give: an opcode name,
+/// then an alias name, else an unknown instruction.
+fn encode_inst(op: &str, args: &[Operand]) -> Result<Instruction, ErrorKind> {
+    match Opcode::from_name(op) {
+        None => match Instruction::from_alias(op) {
+            Some(inst) => Ok(inst),
+            None => Err(ErrorKind::UnknownOpcode {
+                opcode: op.to_string(),
+            }),
+        },
+        Some(opcode) => inst_builder(opcode, args),
     }
 }
 
