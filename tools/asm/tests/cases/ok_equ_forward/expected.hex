@@ -1,0 +1,4 @@
+// ok_equ_forward: words the assembler must write; comments are ignored
+10000007  // 00000000  pushi LATER
+19070000  // 00000004  pick LATER
+40000020  // 00000008  jmp TARGET

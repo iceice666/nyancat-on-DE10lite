@@ -33,8 +33,19 @@
 //! 32-bit word, 8 hex digits; case does not matter.
 //!
 //! Error: exit code not 0, no output file, and the stderr locations match.
-//! A location is `file:line` at the start of a stderr line, followed by `:`.
-//! Line numbers count from 1. The message text is not compared.
+//! A location is one of the two error formats the assembler prints
+//! (assembler.md, "檢查哪些錯誤"):
+//!
+//!   prog.asm:3: message           the assembler's own format: `file:line:`
+//!                                 at the start of a stderr line
+//!   ╭─[ prog.asm:3:17 ]           the first line of an ariadne report: the
+//!                                 `file:line` before the column; `,-[` is
+//!                                 the same line in ariadne's ASCII style
+//!
+//! Only the first line of an ariadne report counts. The `├─[ ... ]` lines
+//! for other files in the same report are not locations of their own.
+//! Color codes in stderr are removed before reading it. Line numbers count
+//! from 1. The message text is not compared.
 //!
 //! Run all cases:      cargo test -p asm --test judge
 //! Run some cases:     JUDGE_CASE=err_ cargo test -p asm --test judge
@@ -160,21 +171,68 @@ fn location_list(path: &Path) -> Vec<String> {
         .collect()
 }
 
-/// The locations that start the lines of `stderr`: `file:line:` with a line
-/// number made of digits. Lines that do not start like that are ignored.
+/// `text` without ANSI color codes (`ESC [ ... letter`), which ariadne writes.
+fn strip_color(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\x1b' {
+            if chars.next() == Some('[') {
+                for c in chars.by_ref() {
+                    if c.is_ascii_alphabetic() {
+                        break;
+                    }
+                }
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Whether `file:num` looks like a location: a file name with no spaces and
+/// a line number made of digits.
+fn is_location(file: &str, num: &str) -> bool {
+    !file.is_empty()
+        && !file.contains(char::is_whitespace)
+        && !num.is_empty()
+        && num.chars().all(|c| c.is_ascii_digit())
+}
+
+/// The `file:line` of the first line of an ariadne report,
+/// `╭─[ file:line:col ]` (or `,-[` in the ASCII style), if `line` is one.
+fn ariadne_location(line: &str) -> Option<String> {
+    let line = line.trim_start();
+    let rest = line
+        .strip_prefix("╭─[")
+        .or_else(|| line.strip_prefix(",-["))?;
+    let inside = rest.trim_start().split(']').next()?.trim_end();
+    // `file:line:col`: the column is the last part, the line the one before it.
+    let mut parts = inside.rsplitn(3, ':');
+    let (Some(col), Some(num), Some(file)) = (parts.next(), parts.next(), parts.next()) else {
+        return None;
+    };
+    (col.chars().all(|c| c.is_ascii_digit()) && is_location(file, num))
+        .then(|| format!("{file}:{num}"))
+}
+
+/// The error locations in `stderr`: `file:line:` at the start of a line,
+/// or the first line of an ariadne report. Other lines are ignored.
 fn stderr_locations(stderr: &str) -> BTreeSet<String> {
+    let stderr = strip_color(stderr);
     let mut found = BTreeSet::new();
     for line in stderr.lines() {
+        if let Some(loc) = ariadne_location(line) {
+            found.insert(loc);
+            continue;
+        }
         let mut parts = line.splitn(3, ':');
         let (Some(file), Some(num), Some(_rest)) = (parts.next(), parts.next(), parts.next())
         else {
             continue;
         };
-        if !file.is_empty()
-            && !file.contains(char::is_whitespace)
-            && !num.is_empty()
-            && num.chars().all(|c| c.is_ascii_digit())
-        {
+        if is_location(file, num) {
             found.insert(format!("{file}:{num}"));
         }
     }
@@ -184,6 +242,7 @@ fn stderr_locations(stderr: &str) -> BTreeSet<String> {
 /// Whether `loc` appears in `stderr` with no digit right after it,
 /// so `a.asm:3` does not match inside `a.asm:30`.
 fn mentions(stderr: &str, loc: &str) -> bool {
+    let stderr = strip_color(stderr);
     stderr.match_indices(loc).any(|(i, _)| {
         !stderr[i + loc.len()..]
             .chars()
@@ -386,4 +445,25 @@ fn judge() {
         failed.len()
     );
     assert!(failed.is_empty(), "failed cases: {}", failed.join(", "));
+}
+
+/// The judge's own reading of stderr, on fixed text: both error formats,
+/// color codes, and the lines that must not count as locations.
+#[test]
+fn stderr_locations_reads_both_formats() {
+    let stderr = "\
+prog.asm:3: `pc` is not a sysreg name
+\x1b[31mError:\x1b[0m unexpected 'A'
+   \x1b[38;5;246m╭\x1b[0m\x1b[38;5;246m─\x1b[0m\x1b[38;5;246m[\x1b[0m prog.asm:7:17 \x1b[38;5;246m]\x1b[0m
+ 7 │         .equ B, A
+   ├─[ lib.asm:2:1 ]
+Error: x
+   ,-[ b.asm:12:5 ]
+note: run with `RUST_BACKTRACE=1`
+error: unexpected argument 'b.asm' found
+";
+    let got: Vec<_> = stderr_locations(stderr).into_iter().collect();
+    assert_eq!(got, ["b.asm:12", "prog.asm:3", "prog.asm:7"]);
+    assert!(mentions(stderr, "prog.asm:7"));
+    assert!(!mentions(stderr, "prog.asm:1"));
 }

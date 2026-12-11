@@ -1,0 +1,6 @@
+// ok_word_negative: words the assembler must write; comments are ignored
+ffffffff  // 00000000  .word -1
+80000000  // 00000004  .word -0x80000000
+7fffffff  // 00000008  .word 0x7fffffff
+fffffff0  // 0000000c  .word -0x10
+fffffffe  // 00000010  .word NEG (NEG = -2)
