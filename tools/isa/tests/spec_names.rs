@@ -176,3 +176,25 @@ fn opcode_and_alias_names_do_not_overlap() {
         );
     }
 }
+
+/// Checks that `TryFrom<String>` gives the same value as `from_name()` for
+/// every name of the table, and gives the name back for a name not in it.
+fn check_try_from<T>(table: &[(&str, T)], wrong: &str)
+where
+    T: Copy + PartialEq + std::fmt::Debug + TryFrom<String, Error = String>,
+{
+    for &(name, value) in table {
+        assert_eq!(T::try_from(name.to_string()), Ok(value), "{name}");
+    }
+    assert_eq!(T::try_from(wrong.to_string()), Err(wrong.to_string()));
+}
+
+#[test]
+fn try_from_string_matches_the_tables() {
+    // Each wrong name is a name of another group, or the right name in upper case.
+    check_try_from(Tag::NAMES, "nil");
+    check_try_from(Special::NAMES, "cons");
+    check_try_from(Otype::NAMES, "Vector");
+    check_try_from(Sysreg::NAMES, "pc");
+    check_try_from(Cause::NAMES, "status");
+}

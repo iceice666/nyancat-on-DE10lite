@@ -89,6 +89,24 @@ names!(Cause, "[fields.cause]", [
     "user" => User,
 ]);
 
+/// `TryFrom<String>` for a type with `from_name()`: the same exact match.
+/// The error gives the name back, so the caller can put it in a message.
+macro_rules! try_from_string {
+    ($($ty:ident),* $(,)?) => {
+        $(
+            impl TryFrom<String> for $ty {
+                type Error = String;
+
+                fn try_from(name: String) -> Result<Self, Self::Error> {
+                    $ty::from_name(&name).ok_or(name)
+                }
+            }
+        )*
+    };
+}
+
+try_from_string!(Tag, Special, Otype, Sysreg, Cause);
+
 // The [[instructions]] entries without `alias_of`: one per opcode.
 names!(Opcode, "the [[instructions]] entries (without the aliases)", [
     "nop" => Nop,
