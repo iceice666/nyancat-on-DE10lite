@@ -2,11 +2,11 @@
 
 > 本檔是 AI 使用政策的正式版本，內容以 repo 為準。最早匯出自[原文件](https://claude.ai/artifact/DV2JxJEBGfeahHRjarKbXk)的「AI 使用政策」分頁（2026-12-05），之後的修改都在 repo 進行。專題規格見 [spec.md](spec.md)。
 
-助教補充說明：整個期末專題都可以用 AI agent，程式碼、文件、簡報都可以。但 Q&A 會假設每個人對自己的子模組非常了解，從架構設計到 RTL 實作的取捨都可能被問，講不出合理的理由分數會非常低。所以本組訂得比課程嚴格：Verilog 和 testbench 仍由組員自己寫，assembler、模擬器、Lisp compiler 和 OS 本體也由負責人自己寫；AI 用在文件、簡報、行政工作、這些軟體的測試、轉檔工具，和 OS 以外的程式；這四個軟體裡不改行為的機械性改動也可以交給 AI，核心邏輯不行。用過 AI 都要在報告註明工具與用途。
+助教補充說明：整個期末專題都可以用 AI agent，程式碼、文件、簡報都可以。但 Q&A 會假設每個人對自己的子模組非常了解，從架構設計到 RTL 實作的取捨都可能被問，講不出合理的理由分數會非常低。所以本組訂得比課程嚴格：Verilog 和 testbench 仍由組員自己寫（只有照文件抄出模組宣告可以用 AI，2026-12-12 加），assembler、模擬器、Lisp compiler 和 OS 本體也由負責人自己寫；AI 用在文件、簡報、行政工作、這些軟體的測試、轉檔工具，和 OS 以外的程式；這四個軟體裡不改行為的機械性改動也可以交給 AI，核心邏輯不行。用過 AI 都要在報告註明工具與用途。
 
 ## 哪些可以、哪些不行
 
-判斷標準只有一條：**Verilog 和 testbench 由負責的組員自己寫，而且要講得出每個設計取捨的理由。** 2026-12-09 起，同一條標準也用在四個軟體上：assembler、SLM32 模擬器、Lisp compiler 和 OS 本體，由負責人自己寫；用來檢查它們的測試可以用 AI 寫。OS 以外、在 SLM32 上跑的程式不限制。同一天稍晚放寬：這四個軟體裡的機械性改動可以用 AI 做，負責人自己寫的只剩核心邏輯，兩者的界線見下表和使用規則 9。下表沒有列到的用途，動手前先問。下表的「禁止」是本組自訂的規則，不是課程規定。
+判斷標準只有一條：**Verilog 和 testbench 由負責的組員自己寫，而且要講得出每個設計取捨的理由。** 2026-12-09 起，同一條標準也用在四個軟體上：assembler、SLM32 模擬器、Lisp compiler 和 OS 本體，由負責人自己寫；用來檢查它們的測試可以用 AI 寫。OS 以外、在 SLM32 上跑的程式不限制。同一天稍晚放寬：這四個軟體裡的機械性改動可以用 AI 做，負責人自己寫的只剩核心邏輯，兩者的界線見下表和使用規則 9。2026-12-12 再放寬一小塊：spec 和 interfaces.md 已經定好的介面，可以用 AI 照抄成 Verilog 的模組宣告；模組裡面的內容和 testbench 照舊自己寫，見使用規則 10。下表沒有列到的用途，動手前先問。下表的「禁止」是本組自訂的規則，不是課程規定。
 
 | 等級 | 用途 | 說明 |
 | --- | --- | --- |
@@ -24,18 +24,19 @@
 | 允許 | Bad Apple 壓縮工具 | 把影片轉成放進 SDRAM 的資料，和 GIF 轉 .hex 腳本是同一類。負責人要讀過、測過，講得出壓縮的方法（2026-12-09 加） |
 | 允許 | assembler、模擬器、Lisp compiler、OS 本體的機械性改動 | 只有兩種：不改程式行為的結構調整（拆檔、搬程式、改名、`mod`／`use`、格式化），和把 spec、指令集檔裡已經定好的表照抄成程式（例如錯誤表變成錯誤的 enum 和錯誤訊息、常數）。表沒寫清楚的地方 AI 不補，由負責人決定。coding agent 可以直接寫入（2026-12-09 加） |
 | 允許 | SLM32 IDE（`tools/ide/`） | 網頁上的編輯器和除錯器，給寫組合語言的組員用。它把 assembler 和模擬器當成函式庫呼叫（`asm::assemble`、`emu::run::step`），自己不決定指令怎麼組譯、怎麼執行。coding agent 可以直接寫入 `tools/ide/`。為了讓 IDE 呼叫而改 assembler、模擬器時，仍照上一列只做機械性改動；位址對應到檔名和行號的對照表是 assembler 的核心邏輯，由負責人自己寫（2026-12-12 加） |
-| 禁止 | 產生或改寫 Verilog | 所有 `.v`、`.sv`，包括平台模組、範本、圖層、FSM |
+| 允許 | 照文件寫 Verilog 的模組宣告 | 把 [spec.md](spec.md)、[interfaces.md](interfaces.md) 裡已經寫好的介面照抄成 Verilog 的模組宣告，例如照 T1、T2、T4 寫出 `clk_gen` 的 `module` 和 `endmodule`。只寫模組名稱、埠的方向和寬度，模組裡面不寫任何東西：沒有內部訊號、`assign`、`always`、實例化。埠的名字只用文件裡已經寫出的名字（例如偽代碼裡的 `clk`、`locked`、`CLOCK_50`）或負責人給的名字；文件只有中文描述的訊號，名字由負責人取。標 `[?]` 或「還沒定」的埠不寫。coding agent 可以在 `rtl/` 建立只有宣告的新檔案；負責人開始寫內容之後，那個檔案由負責人自己改。宣告自己一個 commit，commit message 寫明是 AI 照文件寫的（2026-12-12 加） |
+| 禁止 | 產生或改寫 Verilog | 所有 `.v`、`.sv`，包括平台模組、範本、圖層、FSM。唯一的例外是上面「照文件寫 Verilog 的模組宣告」，只到宣告為止 |
 | 禁止 | 產生 testbench | testbench 屬於繳交的原始碼，包括 `.ppm` 輸出框架 |
 | 禁止 | 產生或改寫 assembler、SLM32 模擬器、Lisp compiler 的核心邏輯 | 決定程式怎麼運作的部分：解碼和執行指令、什麼時候報錯、assembler 的解析和編碼、compiler 產生指令。由負責人自己寫，AI 只解釋。測試和機械性改動不在此限，見上面「允許」（2026-12-09 加） |
 | 禁止 | 產生或改寫 OS 本體的核心邏輯 | 兩塊都算。OS 核心：trap 的進出、排程器、task 切換、GC、UNIMPL 的 handler。OS 的 I/O 程式：讀按鈕、七段的二進位轉十進位、切換顯示的 task。由負責人自己寫，AI 只解釋。測試用的程式和機械性改動不在此限（2026-12-09 加） |
-| 禁止 | coding agent 寫入程式碼檔案 | Codex、Claude Code 這類工具不能寫入或修改 `.v`、`.sv` 和 testbench |
+| 禁止 | coding agent 寫入程式碼檔案 | Codex、Claude Code 這類工具不能寫入或修改 `.v`、`.sv` 和 testbench。例外：在 `rtl/` 建立只有模組宣告的新檔案，見上面 |
 | 禁止 | 複製 AI 產生的 Verilog 或 testbench 再小改 | 改過還是 AI 產生的 |
 | 禁止 | 產生或改寫專題模組的 Spade 程式和測試 | `playground/spade/` 比照 Verilog 和 testbench。AI 寫的 Spade 再手動翻成 Verilog，等於 AI 產生的 Verilog |
 
 ## 使用規則
 
 1. **除錯時**：把錯誤訊息、warning 或模擬結果貼給 AI，問「可能是什麼原因」。看懂原因後自己改，不要直接貼 AI 給的程式碼。
-2. **coding agent**：可以讀程式、解釋錯誤，也可以寫入文件類檔案、測試、轉檔工具、SLM32 IDE（`tools/ide/`，2026-12-12 加），和四個軟體裡的機械性改動；不能讓它寫入或修改 .v、.sv 和 testbench，也不能寫 assembler、模擬器、Lisp compiler 和 OS 本體的核心邏輯。
+2. **coding agent**：可以讀程式、解釋錯誤，也可以寫入文件類檔案、測試、轉檔工具、SLM32 IDE（`tools/ide/`，2026-12-12 加），和四個軟體裡的機械性改動；不能讓它寫入或修改 .v、.sv 和 testbench（唯一的例外是照文件建立只有模組宣告的新檔案，見規則 10），也不能寫 assembler、模擬器、Lisp compiler 和 OS 本體的核心邏輯。
 3. **平台的範本與 testbench 框架**：由平台負責人自己寫。組員照範本寫自己的模組，範本本身也是人寫的。
 4. **看不懂就不要用**：Q&A 會問到你交出去的每一行，AI 的解釋你講不出來，就等於沒學會。
 5. **記錄 AI 產生的內容**：AI 寫出來、進了 repo 或要交出去的東西才在下面的紀錄表加一列，例如文件、圖、簡報、報告、測試、工具、程式，包括機械性改動。查資料、解釋概念、除錯時說明原因、看程式指出問題不用逐次記，commit message 和 PR 說明也不用。報告的「AI 使用說明」從紀錄表整理，再用一句話概括沒有逐次記的用途，例如「用 Claude Code 查資料、解釋概念、協助除錯（只說明原因，修正由組員自己做），並起草 commit message」。（2026-12-09 改）
@@ -43,6 +44,7 @@
 7. **助教的答覆**：整個專題都可以用 AI agent，程式碼、文件、簡報都可以（2026-12-05 記錄）。原本「先問助教」的幾列已改為允許；剩下的「禁止」是本組自訂。
 8. **軟體的規則（2026-12-09）**：政策表原本沒有列 assembler、模擬器、Lisp compiler、OS 和各個程式。Brian 在 2026-12-09 加上：assembler、模擬器、Lisp compiler 和 OS 本體自己寫；它們的測試、測試用的組合語言程式、Bad Apple 壓縮工具可以用 AI 寫；OS 以外的程式不限制。OS 本體包含 OS 核心和 OS 的 I/O 程式。它取代 spec v11 的提案「電腦上跑的工具可以用 AI 寫」。理由和代價見 [spec.md](spec.md) 的「哪些軟體可以用 AI 寫」。
 9. **機械性改動和核心邏輯（2026-12-09）**：Brian 在同一天稍晚放寬規則 8：四個軟體裡的機械性改動可以用 AI 做，只有核心邏輯自己寫。這條只用在四個軟體，Verilog、testbench 和 Spade 照舊完全不用 AI。判斷方法：改動前後程式的行為一樣，或內容是照抄 spec、指令集檔裡已經定好的表，就是機械性改動；要做任何決定的就是核心邏輯。以錯誤表為例，把表抄成 enum 和錯誤訊息是機械性改動；哪一條指令在什麼情況回傳哪一個錯誤是核心邏輯。機械性改動和負責人自己的改動分開 commit，commit message 寫明是 AI 做的機械性改動，助教看 commit 紀錄時分得出來。
+10. **照文件寫模組宣告（2026-12-12）**：Brian 在 2026-12-12 放寬「Verilog 由負責人自己寫」的一小塊：[spec.md](spec.md)、[interfaces.md](interfaces.md) 已經定好的介面，可以用 AI 照抄成 Verilog 的模組宣告。道理和規則 9 的照抄表一樣：埠的方向和寬度在文件裡已經決定好了，抄成 Verilog 不需要做設計決定。界線：只到 `module` 的宣告和 `endmodule`；模組怎麼運作（內部訊號、FSM、時序）和 testbench 照舊由負責人自己寫，Spade 也不變。文件沒寫清楚的地方（標 `[?]` 或「還沒定」的埠、只有中文描述的訊號名字）AI 不補，由負責人決定。負責人開始寫內容之後，那個檔案由負責人自己改，包括介面之後改了要跟著改的埠。代價是 `rtl/` 裡有幾行不是負責人打的，所以宣告分開 commit、在紀錄表記一列；Q&A 問到埠為什麼這樣定，負責人一樣要能講。
 
 ## AI 使用紀錄
 
@@ -50,6 +52,8 @@ AI 產生的內容才加一列（見使用規則 5），最新的放最上面。
 
 | 日期 | 組員 | 工具 | 用途 | 相關檔案或 commit |
 | --- | --- | --- | --- | --- |
+| 2026-12-12 | [Brian Duan](https://github.com/iceice666) | Claude Code | 在 Chrome 試用網頁 IDE（範例程式、組譯錯誤、`--min` 的 UNIMPL），找到 Output 把停機訊息排在 `out` 前面的 bug 並修正（IDE 是允許 AI 寫的工具）；重新建置後在瀏覽器確認順序正確 | tools/ide/web/ide.js；commit 7d2ed27 |
+| 2026-12-12 | [Brian Duan](https://github.com/iceice666) | Claude Code | 依 Brian 的決定改寫 spec v20：模組的 testbench 從 12/15 移到 12/22，寫下代價；AI 政策加上「照文件寫 Verilog 的模組宣告」（政策表一列、使用規則 10），界線由 AI 起草，同步改 AGENTS.md、project-structure.md。另外整理要發給組員的通知，做成 Claude 文件 | docs/spec.md、docs/ai-policy.md、AGENTS.md、docs/project-structure.md；commit 6bde065 |
 | 2026-12-12 | [Brian Duan](https://github.com/iceice666) | Claude Code | 寫 CPU 第一批指令的測試程式：64 條第一批指令每條一支，加上 trap（型別錯誤、overflow、bounds、invalid、alignment、bad frame、巢狀錯誤、UNIMPL）和 vblank 中斷，共 90 支組合語言程式，開頭寫照規格檔手算的答案；寫檢查程式 `check.py`（組譯、用 `emu --min` 執行、比對答案，擋住第二批和 `[opt]` 的指令，確認每條第一批指令都有測試）；README 照上板順序列出每支測什麼，和 CPU testbench 怎麼用。寫的時候指出規格檔 UNIMPL handler 範例的 `pushi 4` 應該是 `pushraw 4`（規格檔由 Brian 決定怎麼改） | sw/tests/cpu/；commit f3601cc |
 | 2026-12-12 | [Brian Duan](https://github.com/iceice666) | Claude Code | 在 judge 測試 `err_operand_count` 加上別名寫了運算元的情況（`pushnil 1`、`pusht nil`、`pusheof 1, 2` 要報錯，`pushunbound` 是對的），tests/README 同步；說明別名寫了運算元該報哪種錯（沿用 `InvalidOperandsCount`）和另一種做法的代價；建議接下來的順序（多個輸入檔、judge 看不到的兩個錯、查表只查一次、語義錯誤改用 ariadne）；多次跑 judge，並用額外的輸入指出 label 超過 `0xFFFF` 時報的是 `OutOfRange` 而不是 `TargetOver64K`（修正由 Brian 自己寫）。多個輸入檔和別名的運算元檢查是核心邏輯，由 Brian 自己寫；幫 Brian commit 他自己寫的程式，commit message 由 AI 起草 | tools/asm/tests/cases/err_operand_count/、tools/asm/tests/README.md；commit f507c39、cb07fdf |
 | 2026-12-12 | [Brian Duan](https://github.com/iceice666) | Claude Code | 講解 isa 的 `OperandKind` 和 asm 的 `Operand` 怎麼對應、一個和兩個運算元的指令各用哪種 label／`.equ` 查詢規則、`.word` 的規則、`accepts` 為什麼是 slice 和怎麼用 slice pattern 比對。依 Brian 的決定更新 assembler.md：用名字的運算元不收數字、`.equ` 不用先定義、只收數字的運算元找不到名字時報「沒有用 `.equ` 定義」、`.equ` 的值只能是數字、`.word` 的負數放二補數、parse error 用 ariadne 而語義錯誤暫時用「檔名:行號: 訊息」。寫 judge 測試 `err_number_in_name`、`err_undefined_equ`、`ok_equ_forward`、`err_equ_value_name`、`ok_word_negative`、`err_word_range`，答案照規格檔手算並用 isa crate 核對；judge 改成也認得 ariadne 報告的位置，並加一支測試檢查這個解析。isa crate 給五組名字的型別加 `TryFrom<String>`（和 `from_name` 相同的比對）和測試。assembler 的機械性改動：照 assembler.md 補 3 個 `ErrorKind`（`NumberNotAllowed`、`UndefinedEqu`、`WordOutOfRange`）；把 pass2 拆成 check 和 build 兩個檔案，重複的查表、範圍檢查和名字查詢抽成函式，720 行變 484 行，不改行為（judge 結果不變，新舊版本在 36 個測試和 3 個額外輸入上的輸出相同）。多次跑 judge，看程式指出 `unwrap_or` 先算參數、`pushi`／`pushraw` 查錯表、`settag`／`allocv` 複製成 `trap`、`.word` 範圍少了上限、`word` 沒加進 `choice` 等問題（修正由 Brian 自己寫）。查表、編碼和錯誤判斷是核心邏輯，沒有寫。幫 Brian commit 他自己寫的程式，commit message 由 AI 起草 | docs/assembler.md、tools/asm/tests/、tools/asm/src/error.rs、tools/asm/src/main.rs、tools/asm/src/parser/pass2.rs、tools/asm/src/parser/pass2/、tools/isa/src/names.rs、tools/isa/tests/spec_names.rs；commit 716b46f、3f8c7a5、5a602aa、011bc9c、b80182d、7a72e03 |
