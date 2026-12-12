@@ -6,6 +6,8 @@ Nov 21, 2026 建立 · Dec 8, 2026 改版 · [Brian Duan](https://github.com/ice
 
 **狀態（2026-12-08）**：新的功能清單還沒經過助教核准，要問助教的事列在最後的「待確認事項」。文中寫「還沒定」或 `[?]` 的地方都還沒決定，不要當成定案的規格來實作。標「提案」的地方是 Brian 在 12/8 選的做法，還沒經過全組同意，全組同意後才算定案。
 
+**變更紀錄（v22，2026-12-12）**：分工表填上組員 4 是 [vcbdj](https://github.com/kevinde4u5wshrs)。他在 2026-12-10 口頭認領，由 Brian 代為記錄。組員 2、3 還沒有人認領。
+
 **變更紀錄（v21，2026-12-12）**：CPU 的線由組員 1 定案：匯流排（B1–B5，包括「等一下」線和匯流排的節奏）、vblank 待處理、已接受中斷、已停機（I2–I4）。原本的提案 P2、P16 移到 [interfaces.md](interfaces.md) 的「已決定事項」Q12、Q13。
 
 **變更紀錄（v20，2026-12-12）**：「每個模組通過自己的 testbench」從 12/15 的檢查點移到 12/22，12/15 只剩 CPU 的第一批指令和 assembler；代價是模組的 testbench 和整合上板擠在同一週，見「時程與里程碑」。AI 使用的規則放寬一小塊：spec 和 [interfaces.md](interfaces.md) 已經定好的介面，可以用 AI 照抄成 Verilog 的模組宣告，模組的內容和 testbench 照舊自己寫，見「哪些軟體可以用 AI 寫」和 [ai-policy.md](ai-policy.md) 使用規則 10。兩項都是 Brian 的決定。
@@ -410,7 +412,7 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 | 組員 1：[Brian Duan](https://github.com/iceice666) | CPU 核心：FSM、解碼器、ALU、TOS cache、trap、`status`、中斷進入；頂層整合 | Lisp compiler、assembler、SLM32 模擬器、OS 核心（N5：開機、trap 和中斷的進出；X1：排程器、GC） | N1、N5、X1、X3 | 堆疊機和多週期 FSM、TOS cache、trap 和中斷怎麼進出、為什麼只用一個加法器、task 切換保存什麼 |
 | 組員 2（姓名） | 顯示：`vga_timing`、8 張 ping-pong frame buffer 和交換、4×4 放大、調色盤 | 彩虹貓、TinyLM | N2、N4、X3 | VGA 時序、為什麼一定要 frame buffer 和 ping-pong、交換的時機、座標放大、調色盤索引 |
 | 組員 3（姓名） | 主記憶體、`clk_gen`、reset 產生（提案）；SDRAM：Intel SDRAM IP 整合、CPU 讀取 SDRAM 的路徑 | Bad Apple 壓縮工具和播放程式 | N1 的記憶體和時脈、X2 | M9K 是怎麼推斷出來的、為什麼資料晚一拍、PLL 和 `locked`、reset 為什麼要同步；SDRAM 的讀取流程、CPU 為什麼要停下來等、不做 cache 的代價、影片怎麼壓縮 |
-| 組員 4（姓名） | 匯流排解碼器（提案）；I/O 周邊：SW 和 KEY 的兩級同步、HEX 和 LED 暫存器、和畫面有關的三個暫存器、vblank 待處理位元 | OS 的 I/O 程式：讀按鈕、七段的二進位轉十進位、切換顯示的 task | N3、N5、X1 | 為什麼要兩級同步、記憶體配置為什麼這樣排、匯流排的節奏、待處理位元怎麼設和清、軟體的邊緣偵測、二進位轉 BCD |
+| 組員 4：[vcbdj](https://github.com/kevinde4u5wshrs) | 匯流排解碼器（提案）；I/O 周邊：SW 和 KEY 的兩級同步、HEX 和 LED 暫存器、和畫面有關的三個暫存器、vblank 待處理位元 | OS 的 I/O 程式：讀按鈕、七段的二進位轉十進位、切換顯示的 task | N3、N5、X1 | 為什麼要兩級同步、記憶體配置為什麼這樣排、匯流排的節奏、待處理位元怎麼設和清、軟體的邊緣偵測、二進位轉 BCD |
 
 組員 3 原本的硬體和程式都在延伸功能，只做完核心時他沒有可以 demo 和被問的硬體。提案是把主記憶體、`clk_gen`、reset 產生從組員 1 交給組員 3：他在核心功能裡有自己的硬體，組員 1 的工作也少一點，之後接 SDRAM 時 PLL 本來就要一起調。代價是這三個模組都小，Q&A 能講的深度有限。沒選的做法是把 SDRAM 升成核心功能；SDRAM 上板是風險最高的一塊，卡住的話核心就不算完成。
 
@@ -582,7 +584,7 @@ Brian 的提案，要全組同意（每一題的理由見 [interfaces.md](interf
 
 全組要決定的事：
 
-- [ ] 組員姓名與角色對應（組員 2–4）
+- [ ] 組員姓名與角色對應（組員 2–4）：組員 4 是 vcbdj（2026-12-10 口頭認領）；組員 2、3 還沒有人認領
 - [ ] 速度預算：4 個 task 共用 CPU，每個 task 能有幾 fps
 - [ ] 開機時怎麼把資料放進 SDRAM
 - [ ] SDRAM 用什麼時脈
