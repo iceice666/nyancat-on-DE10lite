@@ -1,14 +1,10 @@
-mod error;
-mod parser;
-
-use ariadne::{Color, Label, Report, ReportKind, Source};
-use chumsky::error::RichReason;
 use std::{
     fs::File,
     io::{BufWriter, Write},
     process::ExitCode,
 };
 
+use asm::{Diagnostic, assemble};
 use clap::Parser;
 
 #[derive(Parser, Debug)]
@@ -39,63 +35,15 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
 
-    let mut units = Vec::with_capacity(sources.len());
-    let mut has_syntax_error = false;
-
-    for (filename, content) in &sources {
-        let (lines, errors) = parser::asm::parse(content);
-
-        if errors.is_empty() {
-            units.push((filename.clone(), lines));
-            continue;
-        }
-
-        has_syntax_error = true;
-        for e in errors {
-            let span = e.span().into_range();
-
-            let (title, label) = match e.reason() {
-                RichReason::ExpectedFound { .. } => {
-                    let found = match e.found() {
-                        Some(c) => format!("unexpected {c:?}"),
-                        None => "unexpected end of input".to_string(),
-                    };
-                    let expected: Vec<String> = e
-                        .expected()
-                        .map(|p| p.to_string())
-                        .filter(|s| s != "inline whitespace")
-                        .collect();
-                    (found, format!("expected {}", expected.join(", ")))
+    let hex = match assemble(&sources) {
+        Ok(v) => v.hex,
+        Err(diagnostics) => {
+            for d in diagnostics {
+                match d {
+                    Diagnostic::Report(report) => eprint!("{report}"),
+                    Diagnostic::Error(err) => eprintln!("{err}"),
                 }
-                RichReason::Custom(msg) => ("invalid value".to_string(), msg.to_string()),
-            };
-
-            Report::build(ReportKind::Error, (filename, span.clone()))
-                .with_message(title)
-                .with_label(
-                    Label::new((filename, span))
-                        .with_message(label)
-                        .with_color(Color::Red),
-                )
-                .finish()
-                .eprint((filename, Source::from(content)))
-                .unwrap();
-        }
-    }
-    if has_syntax_error {
-        return ExitCode::FAILURE;
-    }
-
-    let (ctx, errors) = parser::pass1(&units);
-    if !errors.is_empty() {
-        errors.iter().for_each(|err| eprintln!("{err}"));
-        return ExitCode::FAILURE;
-    }
-
-    let hex = match parser::pass2(&units, ctx) {
-        Ok(v) => v,
-        Err(errs) => {
-            errs.iter().for_each(|err| eprintln!("{err}"));
+            }
             return ExitCode::FAILURE;
         }
     };

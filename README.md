@@ -81,7 +81,7 @@ rtl/sdram/      CPU 讀取 SDRAM 的路徑（組員 3）
 rtl/io/         I/O 周邊、匯流排解碼器（組員 4）
 ip/             Quartus 產生的 IP（PLL、SDRAM 控制器）
 sim/            testbench、共用工具、模擬替身、標準答案圖
-tools/          assembler、SLM32 模擬器、Lisp compiler（Rust workspace，組員 1）
+tools/          assembler、SLM32 模擬器、Lisp compiler（Rust workspace，組員 1）；ide/ 是網頁上的編輯器和除錯器
 sw/os/core/     OS 核心（組員 1）
 sw/os/io/       OS 的 I/O 程式（組員 4）
 sw/nyan/        彩虹貓（組員 2）

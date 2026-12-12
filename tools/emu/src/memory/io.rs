@@ -2,9 +2,9 @@ use crate::memory::{BusContext, BusDevice};
 
 #[derive(Default, Debug)]
 pub struct Io {
-    switch: u16,
-    led: u16,
-    hex: [u8; 6],
+    pub switch: u16,
+    pub led: u16,
+    pub hex: [u8; 6],
     current_task: u8,
     display_task: u8,
     swap_mark: [bool; 4],
@@ -19,10 +19,10 @@ impl Io {
     pub(super) fn reset_swap_mark(&mut self) {
         self.swap_mark = [false, false, false, false];
     }
-    pub(super) fn display_task(&self) -> u8 {
+    pub fn display_task(&self) -> u8 {
         self.display_task
     }
-    pub(super) fn current_task(&self) -> u8 {
+    pub fn current_task(&self) -> u8 {
         self.current_task
     }
     pub(super) fn handle_vblank(&self) -> bool {

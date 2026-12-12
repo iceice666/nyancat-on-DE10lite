@@ -1,0 +1,19 @@
+# Cloudflare Worker that serves the IDE at https://slm32.justaslime.dev/ide/.
+# It has no script, only static files: `build.sh --site` puts them in
+# site/ide/, so a request for /ide/ide.js finds site/ide/ide.js.
+# Deployed by .github/workflows/ide.yml on each push to main.
+name = "slm32-ide"
+compatibility_date = "2026-12-01"
+workers_dev = false
+preview_urls = false
+
+# Only /ide on this host goes to the Worker; the rest of the host is not touched.
+routes = [
+  { pattern = "slm32.justaslime.dev/ide*", zone_name = "justaslime.dev" },
+]
+
+[assets]
+directory = "./site"
+# /ide redirects to /ide/, which serves ide/index.html.
+html_handling = "auto-trailing-slash"
+not_found_handling = "none"

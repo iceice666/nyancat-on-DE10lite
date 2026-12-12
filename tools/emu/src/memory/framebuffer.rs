@@ -3,11 +3,11 @@ use crate::memory::{BusContext, BusDevice};
 #[derive(Debug)]
 pub struct Framebuffer {
     task_side: [bool; 4],
-    buffer: Box<[u32; 8 * 2400]>,
+    pub buffer: Box<[u32; 8 * 2400]>,
 }
 
 impl Framebuffer {
-    fn calculate_side_index(&self, current_task: usize) -> (u8, u8) {
+    pub fn calculate_side_index(&self, current_task: usize) -> (u8, u8) {
         let side = self.task_side[current_task];
 
         let front = 2 * current_task as u8 + side as u8;
@@ -20,7 +20,7 @@ impl Framebuffer {
         self.task_side[index] = !self.task_side[index];
     }
 
-    pub(super) fn readback_buffer(&self, index: usize) -> Box<[u32; 2400]> {
+    pub fn readback_buffer(&self, index: usize) -> Box<[u32; 2400]> {
         let (front, _) = self.calculate_side_index(index);
         let start = front as usize * 2400;
         let buffer: Box<[u32]> = self.buffer[start..start + 2400].into();

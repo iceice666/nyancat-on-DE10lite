@@ -1,6 +1,6 @@
-mod framebuffer;
-mod io;
-mod mainmemory;
+pub mod framebuffer;
+pub mod io;
+pub mod mainmemory;
 mod sdram;
 
 use framebuffer::Framebuffer;
@@ -33,8 +33,8 @@ pub(crate) enum BusKind {
 
 pub struct Mem {
     mainmemory: Mainmemory,
-    io: Io,
-    framebuffer: Framebuffer,
+    pub io: Io,
+    pub framebuffer: Framebuffer,
     sdram: Sdram,
 }
 impl Mem {
