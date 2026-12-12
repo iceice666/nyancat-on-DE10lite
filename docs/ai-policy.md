@@ -52,6 +52,7 @@ AI 產生的內容才加一列（見使用規則 5），最新的放最上面。
 
 | 日期 | 組員 | 工具 | 用途 | 相關檔案或 commit |
 | --- | --- | --- | --- | --- |
+| 2026-12-12 | [Brian Duan](https://github.com/iceice666) | Claude Code | 依使用規則 10，照 interfaces.md 寫 `nyancat_top`（表 T 的板上腳位，不含 X2 的 `DRAM_*`）和 `cpu` 的模組宣告，只有宣告、沒有內容；`cpu` 的埠名字由 Brian 給，AI 指出 `wait` 是 Verilog 保留字。依 Brian 的決定把 CPU 的線（B1–B5、I2–I4）寫成由組員 1 定案（spec v21），P2、P16 移到 interfaces.md 的「已決定事項」Q12、Q13，並加上 `cpu` 的埠名稱表 | rtl/top/nyancat_top.v、rtl/cpu/cpu.v、docs/spec.md、docs/interfaces.md；commit d47f79d、0c772aa |
 | 2026-12-12 | [Brian Duan](https://github.com/iceice666) | Claude Code | 在 Chrome 試用網頁 IDE（範例程式、組譯錯誤、`--min` 的 UNIMPL），找到 Output 把停機訊息排在 `out` 前面的 bug 並修正（IDE 是允許 AI 寫的工具）；重新建置後在瀏覽器確認順序正確 | tools/ide/web/ide.js；commit 7d2ed27 |
 | 2026-12-12 | [Brian Duan](https://github.com/iceice666) | Claude Code | 依 Brian 的決定改寫 spec v20：模組的 testbench 從 12/15 移到 12/22，寫下代價；AI 政策加上「照文件寫 Verilog 的模組宣告」（政策表一列、使用規則 10），界線由 AI 起草，同步改 AGENTS.md、project-structure.md。另外整理要發給組員的通知，做成 Claude 文件 | docs/spec.md、docs/ai-policy.md、AGENTS.md、docs/project-structure.md；commit 6bde065 |
 | 2026-12-12 | [Brian Duan](https://github.com/iceice666) | Claude Code | 寫 CPU 第一批指令的測試程式：64 條第一批指令每條一支，加上 trap（型別錯誤、overflow、bounds、invalid、alignment、bad frame、巢狀錯誤、UNIMPL）和 vblank 中斷，共 90 支組合語言程式，開頭寫照規格檔手算的答案；寫檢查程式 `check.py`（組譯、用 `emu --min` 執行、比對答案，擋住第二批和 `[opt]` 的指令，確認每條第一批指令都有測試）；README 照上板順序列出每支測什麼，和 CPU testbench 怎麼用。寫的時候指出規格檔 UNIMPL handler 範例的 `pushi 4` 應該是 `pushraw 4`（規格檔由 Brian 決定怎麼改） | sw/tests/cpu/；commit f3601cc |
