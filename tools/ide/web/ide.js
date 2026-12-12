@@ -462,6 +462,8 @@ function render(st, why) {
     const label = { breakpoint: "breakpoint", reached: "returned", step: "stepped", loaded: "ready", paused: "paused", stopped: "stopped" }[why] || why;
     setStatus(`${label} · ${where} · next: ${st.next ?? "?"} · ${counts}`, "paused");
   }
+  // `out` lines first: the program printed them before it stopped
+  renderOut(st);
   if (st.stopped && (!prevState || !prevState.stopped)) {
     consoleLine(`${st.stopped.message} at ${hex0x(st.stopped.pc)}`, st.stopped.kind === "halt" ? "sys" : "err");
   }
@@ -474,7 +476,6 @@ function render(st, why) {
   renderRegs(st);
   renderFrames(st);
   renderStack(st);
-  renderOut(st);
   renderHistory(st);
   renderScreen(st);
   renderBoard(st);
