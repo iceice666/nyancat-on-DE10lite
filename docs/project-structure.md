@@ -57,7 +57,7 @@ nyancat-on-DE10lite/
 
   | 路徑 | 能不能用 AI 寫 |
   | --- | --- |
-  | `rtl/`、`sim/`、`tools/*/src/`（`tools/ide/` 除外）、`sw/os/` | 不行，由負責人自己寫 |
+  | `rtl/`、`sim/`、`tools/*/src/`（`tools/ide/` 除外）、`sw/os/` | 不行，由負責人自己寫。例外：`rtl/` 裡照文件寫、只有模組宣告的新檔案可以用 AI 建立（2026-12-12，見 ai-policy.md 使用規則 10） |
   | `tools/*/tests/`、`sw/tests/`、`scripts/` | 可以，負責人要讀過、講得出在測什麼或怎麼轉 |
   | `tools/ide/`（整個資料夾，2026-12-12 加） | 可以。IDE 是給組員用的工具，不是四個軟體之一；它只呼叫 asm、emu 的函式庫 |
   | `sw/nyan/`、`sw/tinylm/`、`sw/badapple/` | 不限制，負責人要講得出程式怎麼運作 |
