@@ -290,6 +290,22 @@ module decode (
                 exec_check = 12;
                 required_stack_cache_count = 1;
             end
+            // rplaca
+            8'h63: begin
+                required_stack_cache_count = 2;
+                inst_wr_per_loop = 1;
+                stack_op = 2;
+                address_select = 23;
+                exec_check = 13;
+            end
+            // rplacd
+            8'h64: begin
+                required_stack_cache_count =2;
+                inst_wr_per_loop =1 ;
+                stack_op = 2;
+                address_select = 24;
+                exec_check = 13;
+            end
             // objlen
             8'h69: begin
                 inst_rd_per_loop = 1;
@@ -352,6 +368,22 @@ module decode (
                 address_select = 11;
                 write_data_select = 0;
                 stack_op = 2;
+            end
+            // ldenv
+            8'h75: begin
+                inst_rd_per_loop = 1;
+                stack_op = 1;
+                address_select =28;
+                result_select =3;
+                run_check=6;
+            end
+            // stenv 
+            8'h76: begin
+                required_stack_cache_count = 1;
+                inst_wr_per_loop = 1;
+                stack_op = 2;
+                address_select =28;
+                run_check=6;
             end
             // closureenv
             8'h79: begin
