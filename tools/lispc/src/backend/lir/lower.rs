@@ -92,7 +92,6 @@ impl Lower<'_> {
                     addr,
                 }
             }
-            _ => todo!(),
         }
     }
 
@@ -117,7 +116,11 @@ impl Lower<'_> {
             mir::Inst::MakeClosure { func, caps, .. } => {
                 lir::Expr::MakeClosure(func.idx(), caps.iter().map(|c| self.operand(*c)).collect())
             }
-            _ => todo!(),
+            mir::Inst::WriteVar { .. }
+            | mir::Inst::WriteGlobal { .. }
+            | mir::Inst::LetWord { .. } => {
+                unreachable!("this instruction does not define a temp, `stmt` handles it")
+            }
         }
     }
 
@@ -154,7 +157,6 @@ impl Lower<'_> {
                     args.iter().map(|a| self.operand(*a)).collect(),
                 )
             }
-            _ => todo!(),
         }
     }
 }
