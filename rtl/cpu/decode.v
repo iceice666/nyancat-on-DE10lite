@@ -340,6 +340,24 @@ module decode (
                 exec_check = 14;
                 alloc_size_select =3;
             end
+            // objref
+            8'h67: begin
+                required_stack_cache_count =2;
+                inst_rd_per_loop =2;
+                stack_op = 5;
+                result_select =4;
+                exec_check =15;
+                address_select = inst_nth_rd?25:23;
+            end
+            // objset
+            8'h68: begin
+                required_stack_cache_count =2;
+                inst_rd_per_loop=2;
+                inst_wr_per_loop=1;
+                stack_op=3;
+                exec_check=16;
+                address_select = inst_nth_rd == 2? 27: inst_nth_rd == 1? 26:0;
+            end
             // objlen
             8'h69: begin
                 inst_rd_per_loop = 1;
