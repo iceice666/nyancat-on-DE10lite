@@ -57,7 +57,6 @@ module decode (
            || opcode == 8'b10001100 || opcode == 8'b10001101 || opcode == 8'b10001110
            || opcode == 8'b01000111 || opcode == 8'b01001000 
            || opcode == 8'b01010000 || opcode == 8'b01010001 || opcode == 8'b01010011 || opcode == 8'b01010100
-           || opcode == 8'b01100000 || opcode == 8'b01100001
            )  inst_undefined = 1; 
            
         // reserved
@@ -273,6 +272,42 @@ module decode (
                 stack_op = 2;
                 run_check = 4;
             end
+            // car
+            8'h61: begin
+                address_select = 21;
+                result_select = 3;
+                exec_check = 12;
+                required_stack_cache_count = 1;
+                inst_rd_per_loop = 1;
+                stack_op = 4;
+            end
+            // cdr
+            8'h62: begin
+                inst_rd_per_loop = 1;
+                stack_op = 4;
+                address_select = 22;
+                result_select = 3;
+                exec_check = 12;
+                required_stack_cache_count = 1;
+            end
+            // objlen
+            8'h69: begin
+                inst_rd_per_loop = 1;
+                stack_op = 4;
+                required_stack_cache_count = 1;
+                address_select = 21;
+                result_select = 7;
+                exec_check = 17;
+            end
+            // objtype
+            8'h6a: begin
+                inst_rd_per_loop = 1;
+                stack_op = 4;
+                required_stack_cache_count = 1;
+                exec_check = 17;
+                address_select = 21;
+                result_select = 8;
+            end
             // enter 
             8'h70: begin 
                 stack_op = 7;
@@ -317,6 +352,24 @@ module decode (
                 address_select = 11;
                 write_data_select = 0;
                 stack_op = 2;
+            end
+            // closureenv
+            8'h79: begin
+                inst_rd_per_loop = 1;
+                stack_op = 4;
+                required_stack_cache_count = 1;
+                address_select = 22;
+                result_select = 3;
+                exec_check = 19;
+            end
+            // closurecode
+            8'h7a: begin
+                inst_rd_per_loop = 1;
+                stack_op = 4;
+                required_stack_cache_count = 1;
+                address_select = 21;
+                result_select =3;
+                exec_check=19;
             end
             // ldglobal
             8'h7b: begin
