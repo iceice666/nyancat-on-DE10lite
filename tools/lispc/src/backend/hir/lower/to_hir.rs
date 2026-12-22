@@ -322,6 +322,7 @@ impl<'src> Lowerer<'src> {
                 let args: Vec<_> = binds.iter().map(|(_, v)| self.lower_expr(v)).collect();
                 self.with_scope(|this| {
                     let f = this.declare(*name, true);
+                    this.named_let_arity.insert(f, binds.len());
 
                     let params: Vec<_> = binds.iter().map(|(n, _)| *n).collect();
                     let lam = this.lower_lambda(&params, body, span);
@@ -361,6 +362,7 @@ impl<'src> Lowerer<'src> {
                     let expected = match f.kind {
                         ExprKind::Func(id) => Some(self.func_arity[id.idx()]),
                         ExprKind::Extern(id) => Some(self.extern_arity[id.idx()]),
+                        ExprKind::Local(id) => self.named_let_arity.get(&id).copied(),
                         _ => None,
                     };
                     if let Some(n) = expected

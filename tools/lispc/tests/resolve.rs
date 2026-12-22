@@ -377,6 +377,156 @@ fn closure_call_arity_not_checked() {
     ok("(define (f g) (g) (g 1) (g 1 2))");
 }
 
+/// named let 的名字不能 `set!`，所以參數個數在編譯時就知道，和最外層的函式一樣檢查。
+/// 這裡的呼叫在最後一步。
+#[test]
+fn named_let_arity_in_tail_position() {
+    err(
+        "\
+(define (g0) (let loop ((i 3) (s 0)) (if (= i 0) s
+  (loop (- i 1) i))))
+(define (g1) (let loop ((i 3) (s 0)) (if (= i 0) s
+  (loop (- i 1)))))
+(define (g2) (let loop ((i 3) (s 0)) (if (= i 0) s
+  (loop (- i 1) i 7))))
+(define (g3) (let loop ((i 3) (s 0)) (if (= i 0) s
+  (loop))))",
+        &[4, 6, 8],
+    );
+}
+
+/// 不在最後一步的呼叫也要檢查。
+#[test]
+fn named_let_arity_not_in_tail_position() {
+    err(
+        "\
+(define (g0) (let loop ((i 3)) (if (= i 0) 7 (+ 1
+  (loop (- i 1))))))
+(define (g1) (let loop ((i 3)) (if (= i 0) 7 (+ 1
+  (loop)))))
+(define (g2) (let loop ((i 3)) (if (= i 0) 7 (+ 1
+  (loop 0 1)))))",
+        &[4, 6],
+    );
+}
+
+/// 本體裡的 `lambda` 抓了 named let 的名字再呼叫，個數一樣知道。
+#[test]
+fn named_let_arity_inside_inner_lambda() {
+    err(
+        "\
+(define (g0) (let loop ((i 3)) (lambda ()
+  (loop i))))
+(define (g1) (let loop ((i 3)) (lambda ()
+  (loop))))",
+        &[4],
+    );
+}
+
+/// 沒有變數的 named let：零個參數。
+#[test]
+fn named_let_arity_zero_params() {
+    err(
+        "\
+(define (g0) (let loop ()
+  (loop)))
+(define (g1) (let loop ()
+  (loop 1)))",
+        &[4],
+    );
+}
+
+/// 兩層同名的 named let 個數不同：內層的本體用內層的個數，內層的初始值看到的是外層。
+#[test]
+fn named_let_arity_uses_innermost_name() {
+    err(
+        "\
+(define (f) (let loop ((i 0))
+  (let loop ((a (loop 1)) (b 2))
+    (loop a b)
+    (loop a))))",
+        &[4],
+    );
+}
+
+/// 名字被 `let` 或參數重新綁定之後是另一個變數，不知道個數，不檢查。
+#[test]
+fn named_let_arity_not_checked_when_shadowed() {
+    ok("\
+(define (f g)
+  (let loop ((i 0))
+    (let ((loop g)) (loop) (loop 1 2))
+    ((lambda (loop) (loop 1 2 3)) g)
+    (loop i)))");
+}
+
+// =========================================================================
+// 參數最多 255 個（`call`、`callc` 的個數是 U8）
+// =========================================================================
+
+/// `p0 p1 ...`，共 `n` 個名字。
+fn names(n: usize) -> String {
+    (0..n).map(|i| format!("p{i} ")).collect()
+}
+
+#[test]
+fn function_param_count_limit() {
+    ok(&format!("(define (f {}) 1)", names(255)));
+    err(
+        &format!("(define (g) 0)\n(define (f {}) 1)", names(256)),
+        &[2],
+    );
+}
+
+#[test]
+fn lambda_param_count_limit() {
+    ok(&format!("(define (f) (lambda ({}) 1))", names(255)));
+    err(
+        &format!("(define (g) 0)\n(define (f) (lambda ({}) 1))", names(256)),
+        &[2],
+    );
+}
+
+/// 全域變數初始值裡的 `lambda` 也要檢查。
+#[test]
+fn lambda_param_count_limit_in_global_init() {
+    err(
+        &format!("(define x 0)\n(define g (lambda ({}) 1))", names(256)),
+        &[2],
+    );
+}
+
+/// `extern` 的參數在宣告的地方檢查，沒有呼叫也報錯。
+#[test]
+fn extern_param_count_limit() {
+    ok(&format!("(extern (e {}) t.e)", names(255)));
+    err(
+        &format!("(define (g) 0)\n(extern (e {}) t.e)", names(256)),
+        &[2],
+    );
+}
+
+/// 呼叫 closure 時不知道它有幾個參數，所以看給了幾個。
+#[test]
+fn closure_call_arg_count_limit() {
+    ok(&format!("(define (f g) (g {}))", "1 ".repeat(255)));
+    err(
+        &format!("(define (h) 0)\n(define (f g) (g {}))", "1 ".repeat(256)),
+        &[2],
+    );
+}
+
+/// named let 的變數就是它的參數，一樣最多 255 個。
+#[test]
+fn named_let_param_count_limit() {
+    let binds = |n| -> String { (0..n).map(|i| format!("(p{i} 0) ")).collect() };
+    ok(&format!("(define (f) (let loop ({}) 1))", binds(255)));
+    err(
+        &format!("(define (g) 0)\n(define (f) (let loop ({}) 1))", binds(256)),
+        &[2],
+    );
+}
+
 // =========================================================================
 // 同一個名字只能定義一次
 // =========================================================================
