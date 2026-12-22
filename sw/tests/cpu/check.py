@@ -14,11 +14,12 @@ For each sw/tests/cpu/*.asm:
                               lines can be lined up any way)
        ; max-steps: N         step limit for this test (default 100000)
        ; tests: a, b          the instructions this test is about
+       ; batch: 2             this test may use batch-2 instructions
 
 The checker also makes sure the tests stay inside batch 1 (spec.md,
 "CPU 的指令分兩批做"):
-  - no test uses a batch-2 instruction: the CPU will raise UNIMPL on
-    them until 12/22, but the emulator runs them;
+  - only tests with `; batch: 2` use batch-2 instructions: a CPU with
+    only batch 1 raises UNIMPL on them, but the emulator runs them;
   - only tests named unimpl_* use [opt] instructions;
   - every batch-1 instruction is named in some test's `; tests:` line.
 
@@ -91,9 +92,9 @@ def mnemonics(text):
 
 def header(text):
     """The `; key: value` lines of an .asm file."""
-    keys = {"expect": [], "end": [], "max-steps": [], "tests": []}
+    keys = {"expect": [], "end": [], "max-steps": [], "tests": [], "batch": []}
     for line in text.splitlines():
-        m = re.match(r"^\s*;\s*(expect|end|max-steps|tests):\s*(.*?)\s*$", line)
+        m = re.match(r"^\s*;\s*(expect|end|max-steps|tests|batch):\s*(.*?)\s*$", line)
         if m:
             keys[m.group(1)].append(m.group(2))
     return keys
@@ -120,8 +121,11 @@ def check_one(path, asm, emu, alias, opt):
     problems = []
 
     used = {alias.get(m, m) for m in mnemonics(text)}
-    if used & BATCH2:
-        problems.append(f"uses batch-2 instructions: {sorted(used & BATCH2)}")
+    if keys["batch"] not in ([], ["2"]):
+        problems.append("`; batch:` can only be 2, once")
+    if used & BATCH2 and keys["batch"] != ["2"]:
+        problems.append("uses batch-2 instructions without `; batch: 2`: "
+                        f"{sorted(used & BATCH2)}")
     if used & opt and not path.stem.startswith("unimpl"):
         problems.append(f"uses [opt] instructions: {sorted(used & opt)}")
 
