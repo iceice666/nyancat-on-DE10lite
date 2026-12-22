@@ -40,6 +40,9 @@ pub struct Lowerer<'src> {
 
     pub program: Program<'src>,
     pub diags: Vec<Diag>,
+
+    /// named let 的名字 -> 參數個數。名字不能 `set!`，所以呼叫它時個數一定是這個
+    named_let_arity: HashMap<LocalId, usize>,
 }
 
 impl<'src> Lowerer<'src> {
