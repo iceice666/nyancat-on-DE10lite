@@ -457,6 +457,48 @@ module decode (
                 address_select =28;
                 run_check=6;
             end
+            // makeenv
+            8'h77: begin
+                result_select = 10;
+                sysreg_op =13;
+                run_check =5;
+                alloc_size_select =2;
+
+                if (byte2==0) begin
+                    address_select =19;
+                    write_data_select =11;
+                end else begin
+                    if (inst_nth_rd==0) begin
+                        address_select =29;
+                    end else if (inst_nth_rd == 1) begin 
+                        if (inst_nth_wr ==0) begin
+                            address_select =30;write_data_select=10;
+                        end else if (inst_nth_wr == 1) begin
+                            address_select=19;write_data_select=11;
+                        end
+                    end
+                end
+
+                case (byte2)
+                    0: begin 
+                        inst_wr_per_loop =1;
+                        stack_op =1;
+                       end
+                    1: begin
+                        required_stack_cache_count =1;
+                        inst_rd_per_loop=1;
+                        inst_wr_per_loop=2;
+                        stack_op=4;
+                       end 
+                    default: begin
+                        loop_init = byte2 -1;
+                        inst_rd_per_loop=1;
+                        inst_wr_per_loop=2;
+                        stack_op=9;
+                        new_sp_select=5;
+                    end
+                endcase
+            end
             // makeclosure
             8'h78: begin
                 required_stack_cache_count = 1;
