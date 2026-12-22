@@ -272,6 +272,17 @@ module decode (
                 stack_op = 2;
                 run_check = 4;
             end
+            // cons 
+            8'h60: begin
+                required_stack_cache_count = 2;
+                inst_wr_per_loop = 2;
+                stack_op = 5;
+                result_select =9;
+                sysreg_op=13;
+                run_check=5;
+                address_select = inst_nth_wr?20:19;
+                write_data_select = inst_nth_wr?0:1;
+            end
             // car
             8'h61: begin
                 address_select = 21;
@@ -305,6 +316,29 @@ module decode (
                 stack_op = 2;
                 address_select = 24;
                 exec_check = 13;
+            end
+            // alloc 
+            8'h65: begin
+                inst_wr_per_loop = 1;
+                stack_op = 1;
+                address_select = 19;
+                write_data_select = 7;
+                result_select = 10;
+                sysreg_op = 13;
+                run_check = 5;
+                alloc_size_select = 1;
+            end
+            // allocv 
+            8'h66: begin
+                required_stack_cache_count = 1;
+                inst_wr_per_loop = 1;
+                stack_op = 4;
+                address_select = 19;
+                write_data_select = 8;
+                result_select = 10;
+                sysreg_op = 13;
+                exec_check = 14;
+                alloc_size_select =3;
             end
             // objlen
             8'h69: begin
@@ -384,6 +418,17 @@ module decode (
                 stack_op = 2;
                 address_select =28;
                 run_check=6;
+            end
+            // makeclosure
+            8'h78: begin
+                required_stack_cache_count = 1;
+                inst_wr_per_loop = 2;
+                stack_op =4;
+                result_select =11;
+                sysreg_op=13;
+                exec_check=18;
+                address_select = inst_nth_wr?20:19;
+                write_data_select = inst_nth_wr?0:9;
             end
             // closureenv
             8'h79: begin
