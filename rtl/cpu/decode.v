@@ -222,6 +222,26 @@ module decode (
                     3: begin address_select = 6; write_data_select = 5; end
                 endcase
             end
+            // callc 
+            8'h45: begin
+                required_stack_cache_count =1;
+                inst_rd_per_loop =2;
+                inst_wr_per_loop =4;
+                stack_op =8;
+                new_sp_select =1;
+                pc_select =6;
+                sysreg_op =11;
+                exec_check =19;
+                case (inst_nth_rd)
+                    0: address_select =21;
+                    1: address_select =22;
+                    2: begin
+                         address_select = 2 + inst_nth_wr;
+                         write_data_select = 2 +inst_nth_wr;
+                       end
+                    default: ;
+                endcase
+            end
             // ret 
             8'h46: begin
                 required_stack_cache_count = 1;
