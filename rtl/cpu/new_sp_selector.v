@@ -15,6 +15,7 @@ module new_sp_selector (
             2: new_sp = tos;
             3: new_sp = fp + 16 + 4 * byte2;
             4: new_sp = fp - 4 * r3 + 4;
+            5: new_sp = sp-4*byte2+4; 
             default: new_sp = 0;
         endcase
     end
