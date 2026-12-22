@@ -36,6 +36,8 @@ enum Binding {
     Var(Var),
     /// named let 的名字，在它自己的 lambda 裡面
     SelfFn,
+    /// 沒有抓外層變數的 named let 的名字，在外層：不做 closure，直接呼叫這個函式
+    Func(FuncId),
 }
 
 /// 建構中的 block：還不知道怎麼結束，所以 term 是 Option
@@ -180,6 +182,7 @@ impl FnBuilder<'_> {
                 Operand::Temp(dst)
             }
             Binding::SelfFn => self.self_closure(),
+            Binding::Func(f) => self.make_closure(f, Vec::new()),
         }
     }
 
@@ -286,7 +289,10 @@ impl FnBuilder<'_> {
             }
 
             // lambda
-            ExprKind::Lambda(lam) => self.lambda(lam, e.span, None),
+            ExprKind::Lambda(lam) => {
+                let (id, caps) = self.lift(lam, e.span, None);
+                self.make_closure(id, caps)
+            }
             ExprKind::LetRec(n, lam, body) => {
                 self.letrec(*n, lam, e.span);
                 self.value(body)
@@ -407,9 +413,11 @@ impl FnBuilder<'_> {
             ExprKind::Func(id) if Some(*id) == self.self_id => Callee::SelfFn,
             ExprKind::Func(id) => Callee::Func(*id),
             ExprKind::Extern(id) => Callee::Extern(*id),
-            ExprKind::Local(l) if matches!(self.env.get(l), Some(Binding::SelfFn)) => {
-                Callee::SelfFn
-            }
+            ExprKind::Local(l) => match self.lookup(*l) {
+                Binding::SelfFn => Callee::SelfFn,
+                Binding::Func(id) => Callee::Func(id),
+                Binding::Var(_) => Callee::Closure(self.value(f)),
+            },
             _ => Callee::Closure(self.value(f)),
         };
         (callee, args)
@@ -460,7 +468,14 @@ impl FnBuilder<'_> {
 // ---------- 第 6 步：lambda、named let ----------
 
 impl FnBuilder<'_> {
-    fn lambda(&mut self, lam: &Lambda, span: Span, self_name: Option<LocalId>) -> Operand {
+    /// 把 lambda 變成一個新的 Func，回傳它的 id 和在外層讀出來的 caps。
+    /// 要不要做 closure 由呼叫的人決定。
+    fn lift(
+        &mut self,
+        lam: &Lambda,
+        span: Span,
+        self_name: Option<LocalId>,
+    ) -> (FuncId, Vec<Operand>) {
         // (1) 先佔 FuncId：lower body 時就要知道自己的 id（SelfFn 用）
         let id = self.lw.reserve();
 
@@ -491,12 +506,17 @@ impl FnBuilder<'_> {
         );
         self.lw.funcs[id.idx()] = Some(func);
 
-        // (4) 在外層建 closure
-        self.make_closure(id, cap_ops)
+        (id, cap_ops)
     }
 
     fn letrec(&mut self, name: LocalId, lam: &Lambda, span: Span) {
-        let clo = self.lambda(lam, span, Some(name));
+        let (id, caps) = self.lift(lam, span, Some(name));
+        // 本體不讀 ENV，所以不用 closure，也不用配置記憶體
+        if caps.is_empty() {
+            self.bind(name, Binding::Func(id));
+            return;
+        }
+        let clo = self.make_closure(id, caps);
         let slot = self.new_let();
         self.emit(Inst::WriteVar {
             var: Var::Let(slot),
