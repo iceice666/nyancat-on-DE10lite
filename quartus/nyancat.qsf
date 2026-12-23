@@ -7,6 +7,7 @@
 # ==== Device ====
 set_global_assignment -name FAMILY "MAX 10"
 set_global_assignment -name DEVICE 10M50DAF484C7G
+set_global_assignment -name INTERNAL_FLASH_UPDATE_MODE "SINGLE IMAGE WITH ERAM"
 set_global_assignment -name MIN_CORE_JUNCTION_TEMP 0
 set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
 set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR 256
@@ -30,6 +31,8 @@ set_global_assignment -name SDC_FILE nyancat.sdc
 
 # ---- top ----
 set_global_assignment -name VERILOG_FILE ../rtl/top/nyancat_top.v
+set_global_assignment -name VERILOG_FILE ../rtl/top/reset_gen.v
+set_global_assignment -name VERILOG_FILE ../rtl/top/clk_gen.v
 
 # ---- cpu ----
 set_global_assignment -name VERILOG_FILE ../rtl/cpu/address_selector.v
