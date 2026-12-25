@@ -10,11 +10,11 @@ There are two kinds of test:
                 without the handlers. lib/support.asm is added.
 
 Each test is compiled and assembled in the order of docs/os.md 3d:
-handlers.asm, bootstrap.asm, the Lisp output, sys.asm, syscall.asm, the
-test's own assembly, hex7seg.asm. It then runs with `emu --min`, because
-the CPU is the min profile. lispc is built with the min-profile feature
-for the same reason; it goes to build/cargo-min, so that the lispc in
-tools/target stays as it is.
+handlers.asm, bootstrap.asm, the Lisp output, sys.asm, syscall.asm,
+make_vector.asm, the test's own assembly, hex7seg.asm. It then runs with
+`emu --min`, because the CPU is the min profile. lispc is built with the
+min-profile feature for the same reason; it goes to build/cargo-min, so
+that the lispc in tools/target stays as it is.
 
 The answers are in the header of each test:
     end: halt            the run must end with `halt at ...` (exit 0)
@@ -106,7 +106,8 @@ def check_one(path, tools):
     hexfile = HEX_OUT / f"{path.stem}.hex"
     r = subprocess.run(
         [tools["asm"], "-o", hexfile, RT / "handlers.asm", OS / "bootstrap.asm",
-         out / "os.s", OS / "sys.asm", RT / "syscall.asm", *own,
+         out / "os.s", OS / "sys.asm", RT / "syscall.asm",
+         RT / "make_vector.asm", *own,
          RT / "hex7seg.asm"],
         capture_output=True, text=True,
     )

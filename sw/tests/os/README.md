@@ -13,7 +13,7 @@ python3 sw/tests/os/check.py yield      # 只跑名稱含有 yield 的
 
 - 用 `emu --min` 跑，lispc 用 `min-profile` 建，和板子上的 CPU 一樣。預設的 lispc 會輸出 `tailcall`，min 版 CPU 會觸發 UNIMPL。
 - `min-profile` 的 lispc 放在 `build/cargo-min/`，不會蓋掉 `tools/target/` 裡的。第一次要多編譯一次，比較久。
-- 組譯順序照 os.md 第 3d 題：`handlers.asm`、`bootstrap.asm`、OS 的 Lisp、`sys.asm`、`syscall.asm`、測試自己的組合語言、`hex7seg.asm`。
+- 組譯順序照 os.md 第 3d 題：`handlers.asm`、`bootstrap.asm`、OS 的 Lisp、`sys.asm`、`syscall.asm`、`make_vector.asm`、測試自己的組合語言、`hex7seg.asm`。
 
 ## 兩種測試
 
