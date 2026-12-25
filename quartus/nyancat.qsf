@@ -7,6 +7,7 @@
 # ==== Device ====
 set_global_assignment -name FAMILY "MAX 10"
 set_global_assignment -name DEVICE 10M50DAF484C7G
+set_global_assignment -name INTERNAL_FLASH_UPDATE_MODE "SINGLE IMAGE WITH ERAM"
 set_global_assignment -name MIN_CORE_JUNCTION_TEMP 0
 set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
 set_global_assignment -name ERROR_CHECK_FREQUENCY_DIVISOR 256
@@ -19,6 +20,8 @@ set_global_assignment -name PROJECT_OUTPUT_DIRECTORY output_files
 set_global_assignment -name VERILOG_INPUT_VERSION VERILOG_2001
 set_global_assignment -name NUM_PARALLEL_PROCESSORS ALL
 set_global_assignment -name SDC_FILE nyancat.sdc
+# main_ram reads "build/hex/main.hex", a path from the repo root.
+set_global_assignment -name SEARCH_PATH ../
 
 # ==== Source files ====
 # Paths are relative to this quartus/ folder. Add one line per file when you
@@ -30,6 +33,9 @@ set_global_assignment -name SDC_FILE nyancat.sdc
 
 # ---- top ----
 set_global_assignment -name VERILOG_FILE ../rtl/top/nyancat_top.v
+set_global_assignment -name VERILOG_FILE ../rtl/top/reset_gen.v
+set_global_assignment -name VERILOG_FILE ../rtl/top/clk_gen.v
+set_global_assignment -name QIP_FILE ../ip/pll_main/pll_main.qip
 
 # ---- cpu ----
 set_global_assignment -name VERILOG_FILE ../rtl/cpu/address_selector.v
@@ -52,6 +58,11 @@ set_global_assignment -name VERILOG_FILE ../rtl/cpu/sysreg.v
 set_global_assignment -name VERILOG_FILE ../rtl/cpu/sysreg_new_data_selector.v
 set_global_assignment -name VERILOG_FILE ../rtl/cpu/trap_unit.v
 set_global_assignment -name VERILOG_FILE ../rtl/cpu/write_data_selector.v
+set_global_assignment -name VERILOG_FILE ../rtl/display/vga_timing.v
+
+# ---- io ----
+set_global_assignment -name VERILOG_FILE ../rtl/io/bus_decoder.v
+set_global_assignment -name VERILOG_FILE ../rtl/io/io_periph.v
 
 # ==== Pins (DE10-Lite) ====
 # From the Terasic System Builder pin table. Port names follow docs/spec.md.
@@ -318,3 +329,5 @@ set_location_assignment PIN_U22 -to DRAM_RAS_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_RAS_N
 set_location_assignment PIN_V20 -to DRAM_WE_N
 set_instance_assignment -name IO_STANDARD "3.3-V LVTTL" -to DRAM_WE_N
+
+set_global_assignment -name LAST_QUARTUS_VERSION "25.1std.0 Lite Edition"

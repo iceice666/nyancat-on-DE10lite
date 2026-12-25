@@ -7,6 +7,7 @@ cd tools
 cargo test -p lispc                                   # 全部（ignore 的不跑）
 cargo test -p lispc --test parse                      # 只跑讀取
 cargo test -p lispc --test resolve                    # 只跑名字解析
+cargo test -p lispc --test compile                    # 只跑整個編譯的入口（`main` 的檢查）
 cargo test -p lispc --test assign_conv                # 只跑 assignment conversion
 cargo test -p lispc --test mir_lower                  # 只跑 HIR → MIR
 cargo test -p lispc --test e2e                        # 只跑端到端
@@ -22,6 +23,7 @@ cargo test -p lispc --test cli                        # 只跑執行檔：程式
 | --- | --- | --- |
 | `parse.rs` | 讀取：lexer 加 parser | `lispc::frontend::parse` |
 | `resolve.rs` | 名字解析：AST 變成 HIR | `lispc::backend::lower_to_hir` |
+| `compile.rs` | 整個編譯的入口：有沒有 `main`、`main` 有沒有參數。找 `main` 的程式在這個函式裡，`lower_to_hir` 不做 | `lispc::compile` |
 | `assign_conv.rs` | assignment conversion：被抓又被 `set!` 的變數放進盒子 | `lispc::backend::lower_to_hir`（這個 pass 在裡面跑） |
 | `mir_lower.rs` | HIR → MIR：ANF、block 參數、計算順序 | `lispc::backend::lower_to_hir`，再 `lispc::backend::mir::lower_program`（不經過還是 `todo!()` 的 `lower_to_mir`） |
 | `e2e.rs` | 端到端：原始碼經過整個 lispc、接在 `../rt/handlers.asm` 後面組譯、在模擬器上跑。沒有掛 handler 的 trap 停在 handlers.asm 的 `rt.trap.halt` 那一段（先寫七段才 `halt`，所以 PC 在 `rt.trap.halt` 和 `rt.set_trap_handler` 之間），harness 用這個範圍分辨 trap 和正常結束。`rt_make_vector_*` 照 codegen.md 的規定，把 `../rt/make_vector.asm` 接在 lispc 的輸出後面一起組譯，用 `extern` 呼叫。`rt_*` 的其他測試用同樣的方法測 `../rt/math.asm`、`io.asm`、`fb.asm`：每個函式的一般情況和邊界（`abs` 的最小 FIXNUM、`isqrt` 的最大 FIXNUM、`fb-addr` 的最後一個字）、會 trap 的情況和 `CAUSE`，`read-sw` 開機前設模擬器的 `SW`，`fb-fill` 讀模擬器背面的 frame buffer。`xorshift` 的答案另外用 Python 在無號的 29 位元上算，沒有用 rt 裡 tag 的寫法。模擬器的 `KEY` 一律是沒按，所以 `key1-down?` 只測了 `#nil`；`debug-out` 印出來的字沒有測 | `lispc::frontend::parse` → `lower_to_hir` → `lower_to_mir` → `lower_to_lir` → `lispc::codegen::emit`，再 `asm::assemble`、`emu::run::step` |
@@ -67,6 +69,7 @@ cargo test -p lispc --test cli                        # 只跑執行檔：程式
 - `assign_conv.rs`：10 個，全部通過。`let_word_var` 在 `let-word` 的盒子寫好之後拿掉 ignore，同時補了 `let_word_lo_only`、`let_word_both`（2026-12-18）。
 - 內建運算的兩個測試（`builtins_resolve`、`builtin_arity`）在內建運算寫好之後拿掉 ignore（2026-12-17）。
 - `global_init_reads_later_global` 在語意檢查寫好之後拿掉 ignore，同時補了初始值順序的另外四個測試（2026-12-17）。
+- 2026-12-22 補了參數個數的測試：`resolve.rs` 先加 10 個（`named_let_arity_*`、`*_param_count_limit*`），新增 `compile.rs` 4 個。剛寫的時候 10 個沒過（`resolve.rs` 8 個、`compile.rs` 2 個），見下面「找到的問題」的最後三項。同日負責人修好之後重跑：預設設定 305 個、min 版 303 個全部通過。負責人同時加了 `extern` 的參數和呼叫 closure 時給的參數的上限，補 `extern_param_count_limit`、`closure_call_arg_count_limit` 之後是 307 個、305 個，全部通過。
 
 ## 找到的問題
 
@@ -90,6 +93,10 @@ cargo test -p lispc --test cli                        # 只跑執行檔：程式
 - **檔名只檢查 `-` 和數字開頭**（已修，2026-12-20）：`src/main.rs` 的檢查只擋含 `-` 和數字開頭的檔名。README 的決策清單（12/16）是「英文字母、數字、`_`，不能用數字開頭」，其他字元都要報錯。`my prog.lisp`、`empty?.lisp`、`set!.lisp`、`貓.lisp` 現在都編得過，輸出的 label（例如 `empty?.start`）assembler 不收。`reject_space`、`reject_question_mark`、`reject_bang`、`reject_non_ascii` 抓到這個問題。另外錯誤訊息寫 cannot contain `` `_` ``，檢查的是 `-`；測試不比訊息的文字，所以抓不到，是讀程式看到的。中間有一版條件寫成「不是英數字 **或** 不是 `_`」，任何字元都成立，合法的 6 個也全部被拒絕；那一版還檢查整個檔名（`.lisp` 的 `.` 也會被擋），而且用 Unicode 的 `is_alphanumeric`（`貓` 算字母）。最後改成檢查程式名、「不是 ASCII 英數字 **且** 不是 `_`」。
 - **`e2e.rs`、`emit_tailcall.rs` 編不過**（已改，2026-12-20）：`emit` 多了第一個參數程式名，這兩個檔案原本還用兩個參數呼叫（`e2e.rs:30`、`emit_tailcall.rs:94`）。負責人同日決定文件和測試以目前的程式碼為準，`e2e.rs` 傳 `"e2e"`、`emit_tailcall.rs` 傳 `"tail"`，和組譯時給的檔名一樣；註解裡的 `lisp.start`、`lisp.fnN` 跟著改。之前寫的「已修」問題和「現在的結果」保留當時的 label 名字（`lisp.globals` 這類），沒有改。
 
+- **named let 的參數個數沒有檢查**（已修，2026-12-22）：`src/backend/hir/lower/to_hir.rs` 的 `App` 只對 `Func` 和 `Extern` 查參數個數，named let 的名字是 `Local`，不會查。呼叫在最後一步時，`src/backend/lir/lower.rs` 的 `TailCall` 用 `assert_eq!` 比個數，compiler 直接當掉；不在最後一步時編得過，執行時才觸發 BOUNDS（CAUSE = 4）。`named_let_arity_in_tail_position`、`named_let_arity_not_in_tail_position`、`named_let_arity_inside_inner_lambda`、`named_let_arity_zero_params`、`named_let_arity_uses_innermost_name` 抓到這個問題。
+- **`lambda` 超過 255 個參數時 compiler 當掉**（已修，2026-12-22）：`src/backend/hir/semantic.rs` 的 `check_func_params_count` 只看最外層的函式，`lambda` 和 named let 走到 `src/backend/mir/lower.rs` 的 `expect` 才停下來。`lambda_param_count_limit`、`lambda_param_count_limit_in_global_init`、`named_let_param_count_limit` 抓到這個問題。
+- **`main` 可以有參數**（已修，2026-12-22）：`src/lib.rs` 的 `compile` 只找名字是 `main` 的函式，不看參數個數。起始程式固定用 `call <main>, 0`，所以 `(define (main x) x)` 編得過，執行時才觸發 BOUNDS。`main_with_one_param_is_error`、`main_with_unused_params_is_error` 抓到這個問題。
+
 ## judge 先假設、要負責人確認的事
 
 - 一個錯誤的位置用 `Rich` 的 span 開頭算行號。錯誤指向整個運算式或指向那個名字都可以，因為例子裡兩者在同一行。
@@ -111,6 +118,8 @@ cargo test -p lispc --test cli                        # 只跑執行檔：程式
 - min 版（`--features min-profile`）把其他函式和 closure 的 tail call 編成 `call` 加 `ret`，stack 本來就會長（optimization.md「沒選的做法」的代價），所以互相呼叫的 stack 深度測試（`mutual_tailcall_stack_bounded`、`mutual_tail_call_deep`）在 min 版不跑。呼叫自己照 optimization.md 只用 `starg`、`jmp`，兩種設定都跑。
 - `emit_tailcall.rs` 手建的 LIR 假設 `blocks` 第 0 個是入口，`Branch(c, then, else)` 的 `c` 是 `#nil` 時走 `else`，和 `lir.rs` 的註解一樣；`Arg(0)` 是第一個參數。
 - `global_set_by_init` 只要求 `main` 讀到 `init` 設的值，不管 `GB` 設在哪裡。起始程式 12/20 開始設 `GB`（現在是 `pushraw e2e.globals`、`wrreg gb`）。
+- `main` 不能有參數：文件沒有直接寫，是從起始程式的 `call <main>, 0`（interop.md）推出來的。
+- named let 參數個數不對時，錯誤的行號算呼叫那一行，和 `function_arity` 一樣。
 
 ## 每個測試在測什麼
 
@@ -193,6 +202,18 @@ cargo test -p lispc --test cli                        # 只跑執行檔：程式
 | `zero_param_function_arity` | 零個參數的函式多給一個 |
 | `extern_arity` | `extern` 的參數太多、太少 |
 | `closure_call_arity_not_checked` | 呼叫參數裡的 closure 不檢查個數 |
+| `named_let_arity_in_tail_position` | named let 的呼叫在最後一步，參數太多、太少、沒給 |
+| `named_let_arity_not_in_tail_position` | 同上，呼叫不在最後一步 |
+| `named_let_arity_inside_inner_lambda` | 本體裡的 `lambda` 呼叫 named let 的名字，也檢查 |
+| `named_let_arity_zero_params` | 沒有變數的 named let 多給一個 |
+| `named_let_arity_uses_innermost_name` | 兩層同名的 named let 用內層的個數；內層的初始值用外層的 |
+| `named_let_arity_not_checked_when_shadowed` | 名字被 `let` 或參數重新綁定之後不檢查 |
+| `function_param_count_limit` | 最外層的函式：255 個參數可以，256 個報錯 |
+| `lambda_param_count_limit` | `lambda`：255 個可以，256 個報錯 |
+| `lambda_param_count_limit_in_global_init` | 全域變數初始值裡的 `lambda` 也檢查 |
+| `extern_param_count_limit` | `extern`：255 個參數可以，256 個在宣告的地方報錯 |
+| `closure_call_arg_count_limit` | 呼叫 closure：給 255 個可以，256 個報錯 |
+| `named_let_param_count_limit` | named let：255 個變數可以，256 個報錯 |
 | `duplicate_global` | 兩個全域變數同名 |
 | `duplicate_global_and_function` | 全域變數和函式同名 |
 | `duplicate_function` | 兩個函式同名（參數個數不同也算） |
@@ -214,6 +235,17 @@ cargo test -p lispc --test cli                        # 只跑執行檔：程式
 | `extern_in_discarded_position_is_error` | 值被丟掉的位置也算當成值：`begin`、函式本體中間的運算式、`while` 的本體，各報一次 |
 | `extern_as_whole_function_body_is_error` | 函式本體的根就是 extern（`(define (f) draw)`）時報錯；把 `f` 當成值的地方不多報 |
 | `extern_twice_in_one_if_reported_twice` | 同一個 `if` 兩個分支都是 extern 時報兩次，條件裡直接呼叫的不算 |
+
+### `compile.rs`
+
+只看有沒有剛好報一個錯，不比訊息的文字和位置。
+
+| 測試 | 在測什麼 |
+| --- | --- |
+| `main_without_params_is_ok` | `main` 沒有參數，編得過 |
+| `missing_main_is_error` | 沒有定義 `main` 時報錯 |
+| `main_with_one_param_is_error` | `main` 有一個參數時報錯 |
+| `main_with_unused_params_is_error` | 參數沒有用到也一樣報錯 |
 
 ### `assign_conv.rs`
 
