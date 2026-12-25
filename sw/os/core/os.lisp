@@ -66,11 +66,24 @@
                (loop (wrap (+ x 1) 4) (- left 1)))))
 )
 
-(define (switch)
+(define (switch-task)
     (save-task curr_task)
     (let ((new_task (next-task)))
         (set! curr_task new_task)
         (load-task new_task)
+    )
+)
+
+(define (end-task)
+    (if (not task_started) 2
+        (begin
+            (vector-set! (vector-ref tasks curr_task) 11 2)
+            (let ((next_task (next-task)))
+                (if (= -1 next_task) 2
+                    (begin (set! curr_task next_task) (load-task next_task) 0)
+                )
+            )
+        )
     )
 )
 
@@ -81,15 +94,29 @@
     (vector-set! tasks 2 (init-vector 2 #x13000 #x14000 #x17000))
     (vector-set! tasks 3 (init-vector 3 #x17000 #x17800 #x18000))
 
+    (set-trap-handler 1 fault_handler)
+    (set-trap-handler 2 fault_handler)
+    (set-trap-handler 3 fault_handler)
+    (set-trap-handler 4 fault_handler)
+    (set-trap-handler 5 fault_handler)
+    (set-trap-handler 6 fault_handler)
+    (set-trap-handler 7 fault_handler)
+    (set-trap-handler 8 fault_handler)
+    (set-trap-handler 9 fault_handler)
     (set-trap-handler 16 vblank_handler)
     (set-trap-handler 128 syscall_handler)
     (syscall0 -1)
 )
 
+(define (fault_handler cause epc)
+    (use-os-globals)
+    (end-task)
+)
+
 (define (vblank_handler cause epc)
     (use-os-globals)
     (set! ticks (+ ticks 1))
-    (switch)
+    (switch-task)
     0
 )
 
@@ -106,10 +133,10 @@
                     0
                 )
                 (if (= v 0)
-                    (begin (poke! addr #nil) (switch) 0)
-                    2
+                    (begin (poke! addr #nil) (switch-task) 0)
+                    (end-task)
                 ))
-            2
+            (end-task)
         )
     ))
 )
