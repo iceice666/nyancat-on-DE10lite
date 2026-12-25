@@ -13,21 +13,23 @@ python3 sw/tests/os/check.py yield      # 只跑名稱含有 yield 的
 
 - 用 `emu --min` 跑，lispc 用 `min-profile` 建，和板子上的 CPU 一樣。預設的 lispc 會輸出 `tailcall`，min 版 CPU 會觸發 UNIMPL。
 - `min-profile` 的 lispc 放在 `build/cargo-min/`，不會蓋掉 `tools/target/` 裡的。第一次要多編譯一次，比較久。
-- 組譯順序照 os.md 第 3d 題：`handlers.asm`、`bootstrap.asm`、OS 的 Lisp、`sys.asm`、`syscall.asm`、`make_vector.asm`、測試自己的組合語言、`hex7seg.asm`。
+- 組譯順序照 os.md 第 3d 題：`handlers.asm`、`bootstrap.asm`、OS 的 Lisp、`sys.asm`、`syscall.asm`、`make_vector.asm`、測試自己的組合語言、`programs.asm`、`hex7seg.asm`。測試自己定義了 `programs.table` 時，不加 `programs.asm`。
 
 ## 兩種測試
 
 - **`.asm`**：假的彩虹貓，提供 `nyan.start`。開機、handler 都是真的 `os.lisp`。
-- **`.lisp`**：取代 `os.lisp`，直接呼叫 `sys.asm` 的小函式，不經過 handler。`lib/support.asm` 是它們共用的組合語言。結果是 0，或第一個不對的檢查的編號。
+- **`.lisp`**：取代 `os.lisp`，直接呼叫 `sys.asm` 的小函式，不經過 handler。`lib/support.asm` 是它們共用的組合語言。結果是 0，或第一個不對的檢查的編號。開頭寫 `; with: os.lisp` 的，接在真的 `os.lisp` 後面，可以直接呼叫裡面的函式（原本的 `main` 改名，不會執行）。
 
 | 測試 | 測什麼 |
 | --- | --- |
 | `boot` | task 開始時的 `SP`、`FP`、`ENV`，中斷已打開、已離開 trap |
-| `boot_heap` | task 還沒有 heap，一配置就 HEAP_FULL。3e 定了之後要改 |
+| `boot_heap` | task 0 開始時有自己的空 heap（os.md 3e），`cons` 配在起點 |
 | `yield` | `yield` 回傳 `#nil`，不動呼叫者的 stack 和 `GB` |
 | `yield_many` | 連續 2,000 次，`SP` 沒有慢慢移動；中間會碰到 vblank |
 | `vblank_ticks` | 每次 vblank `ticks` 加 1 |
 | `vblank_state` | 被中斷兩次的程式，參數、local、`FP`、`GB`、全域變數、`SP` 都不變 |
+| `task_table` | `main` 建的 task 表：每個 task 的起始值、入口和狀態（os.md 3e、9f）。用自己的入口表，裡面有兩支程式 |
+| `task_move` | `save-task`、`load-task` 搬的是對的格子，兩個 task 不會互相影響 |
 | `start_twice` | 編號 −1 只能用一次 |
 | `bad_number`、`bad_negative`、`bad_type` | 不認得的編號、−2、不是 FIXNUM 的編號，都停機，cause 是 128 |
 | `fault` | 程式出錯時停機，cause 是那個錯誤 |

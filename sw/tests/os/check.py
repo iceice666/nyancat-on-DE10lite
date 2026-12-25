@@ -11,7 +11,8 @@ There are two kinds of test:
 
 Each test is compiled and assembled in the order of docs/os.md 3d:
 handlers.asm, bootstrap.asm, the Lisp output, sys.asm, syscall.asm,
-make_vector.asm, the test's own assembly, hex7seg.asm. It then runs with
+make_vector.asm, the test's own assembly, programs.asm (if the test does
+not define programs.table itself), hex7seg.asm. It then runs with
 `emu --min`, because the CPU is the min profile. lispc is built with the
 min-profile feature for the same reason; it goes to build/cargo-min, so
 that the lispc in tools/target stays as it is.
@@ -22,6 +23,9 @@ The answers are in the header of each test:
     expect: <line>       this line must be in the emulator's stdout
                          (the number of spaces does not matter)
     max-steps: N         step limit for this test (default 100000)
+    with: os.lisp        (.lisp only) put this test after the real os.lisp,
+                         to call its functions. main of os.lisp becomes
+                         os-main and does not run.
 
 A stand-in can read an OS global variable: `t.os.<name>` is the offset of
 <name> from os.globals. This script takes it from the order of the
@@ -58,9 +62,9 @@ def build_tools():
 
 
 def header(text):
-    keys = {"expect": [], "end": [], "max-steps": []}
+    keys = {"expect": [], "end": [], "max-steps": [], "with": []}
     for line in text.splitlines():
-        m = re.match(r"^\s*;\s*(expect|end|max-steps):\s*(.*?)\s*$", line)
+        m = re.match(r"^\s*;\s*(expect|end|max-steps|with):\s*(.*?)\s*$", line)
         if m:
             keys[m.group(1)].append(m.group(2))
     return keys
@@ -92,6 +96,9 @@ def check_one(path, tools):
     out.mkdir(parents=True, exist_ok=True)
     HEX_OUT.mkdir(parents=True, exist_ok=True)
     lisp = (path if path.suffix == ".lisp" else OS / "os.lisp").read_text()
+    if keys["with"]:
+        real = (OS / "os.lisp").read_text()
+        lisp = real.replace("(define (main)", "(define (os-main)") + "\n" + lisp
     (out / "os.lisp").write_text(lisp)
     (out / "globals.asm").write_text(global_offsets(lisp))
     r = subprocess.run([tools["lispc"], "-o", out / "os.s", out / "os.lisp"],
@@ -103,6 +110,9 @@ def check_one(path, tools):
         own = [HERE / "lib" / "support.asm"]
     else:
         own = [path, out / "globals.asm"]
+    # A test can have its own table of programs, for example with two tasks.
+    if not re.search(r"^programs\.table:", path.read_text(), re.M):
+        own.append(OS / "programs.asm")
     hexfile = HEX_OUT / f"{path.stem}.hex"
     r = subprocess.run(
         [tools["asm"], "-o", hexfile, RT / "handlers.asm", OS / "bootstrap.asm",
