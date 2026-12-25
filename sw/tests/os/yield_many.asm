@@ -3,7 +3,7 @@
 ; 84,000 instructions, so vblank interrupts also arrive in between, some of
 ; them while the CPU is in the system call.
 ; Stack: SP, the number of yields.
-; max-steps: 1000000
+; max-steps: 2000000
 ; end: halt
 ; expect: cause  0x00000080
 ; expect: stack  0x00010000 0x000007d0

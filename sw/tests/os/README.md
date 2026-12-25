@@ -30,6 +30,10 @@ python3 sw/tests/os/check.py yield      # 只跑名稱含有 yield 的
 | `vblank_state` | 被中斷兩次的程式，參數、local、`FP`、`GB`、全域變數、`SP` 都不變 |
 | `task_table` | `main` 建的 task 表：每個 task 的起始值、入口和狀態（os.md 3e、9f）。用自己的入口表，裡面有兩支程式 |
 | `task_move` | `save-task`、`load-task` 搬的是對的格子，兩個 task 不會互相影響 |
+| `task_next` | `next-task` 挑的順序：從下一個開始、繞回 0、跳過空的和已結束的、都不行時是 −1 |
+| `switch_yield` | 三支程式輪流 `yield`，順序是 0、2、3（沒有 task 1），各自從自己的 `SP` 開始 |
+| `switch_vblank` | 兩支都不 `yield`，只靠 vblank 切換；stack、暫存器、全域變數、heap 都還是自己的 |
+| `switch_mixed` | 兩支各 `yield` 1,000 次，中間也有 vblank |
 | `start_twice` | 編號 −1 只能用一次 |
 | `bad_number`、`bad_negative`、`bad_type` | 不認得的編號、−2、不是 FIXNUM 的編號，都停機，cause 是 128 |
 | `fault` | 程式出錯時停機，cause 是那個錯誤 |
