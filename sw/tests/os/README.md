@@ -1,0 +1,44 @@
+# OS 的測試
+
+測 `sw/os/core/` 的 OS：開機、系統呼叫、vblank 中斷、出錯停機，和 `sys.asm` 的小函式。全部在模擬器上跑，不需要真的彩虹貓。設計見 [docs/os.md](../../../docs/os.md)。
+
+## 怎麼跑
+
+```bash
+python3 sw/tests/os/check.py            # 全部
+python3 sw/tests/os/check.py yield      # 只跑名稱含有 yield 的
+```
+
+全部通過時狀態碼 0。`check.py` 先建 assembler、模擬器和 lispc，再對每支測試做編譯、組譯、執行，拿模擬器的輸出和檔案開頭寫的答案比。
+
+- 用 `emu --min` 跑，lispc 用 `min-profile` 建，和板子上的 CPU 一樣。預設的 lispc 會輸出 `tailcall`，min 版 CPU 會觸發 UNIMPL。
+- `min-profile` 的 lispc 放在 `build/cargo-min/`，不會蓋掉 `tools/target/` 裡的。第一次要多編譯一次，比較久。
+- 組譯順序照 os.md 第 3d 題：`handlers.asm`、`bootstrap.asm`、OS 的 Lisp、`sys.asm`、`syscall.asm`、測試自己的組合語言、`hex7seg.asm`。
+
+## 兩種測試
+
+- **`.asm`**：假的彩虹貓，提供 `nyan.start`。開機、handler 都是真的 `os.lisp`。
+- **`.lisp`**：取代 `os.lisp`，直接呼叫 `sys.asm` 的小函式，不經過 handler。`lib/support.asm` 是它們共用的組合語言。結果是 0，或第一個不對的檢查的編號。
+
+| 測試 | 測什麼 |
+| --- | --- |
+| `boot` | task 開始時的 `SP`、`FP`、`ENV`，中斷已打開、已離開 trap |
+| `boot_heap` | task 還沒有 heap，一配置就 HEAP_FULL。3e 定了之後要改 |
+| `yield` | `yield` 回傳 `#nil`，不動呼叫者的 stack 和 `GB` |
+| `yield_many` | 連續 2,000 次，`SP` 沒有慢慢移動；中間會碰到 vblank |
+| `vblank_ticks` | 每次 vblank `ticks` 加 1 |
+| `vblank_state` | 被中斷兩次的程式，參數、local、`FP`、`GB`、全域變數、`SP` 都不變 |
+| `start_twice` | 編號 −1 只能用一次 |
+| `bad_number`、`bad_negative`、`bad_type` | 不認得的編號、−2、不是 FIXNUM 的編號，都停機，cause 是 128 |
+| `fault` | 程式出錯時停機，cause 是那個錯誤 |
+| `sys_saved` | `saved-ref`、`saved-set!` 的每一格，`ENV` 不轉換 |
+| `sys_memory` | `peek`、`poke!` 原樣讀寫 tagged 的字 |
+| `sys_control` | `use-os-globals`、`enable-interrupts` |
+
+`.asm` 測試要讀 OS 的全域變數時，用 `os.globals` 加 `t.os.<名字>`。這個位移由 `check.py` 照 `os.lisp` 裡 `(define 名字 ...)` 的順序算，所以 `os.lisp` 加變數、換順序都不用改測試。變數改名才要改。
+
+## 沒有測到的
+
+- 板子。模擬器不管拍數，也看不到 TOS cache。
+- 按鈕、七段的平常顯示、真的彩虹貓：還沒寫。
+- 停機時七段顯示的內容：`tools/lispc/tests/rt_handlers.rs` 有測。
