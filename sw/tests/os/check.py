@@ -9,6 +9,9 @@ There are two kinds of test:
   <name>.lisp   Replaces os.lisp, to test the helpers in sw/os/core/sys.asm
                 without the handlers. lib/support.asm is added.
 
+The Lisp part of the OS is in two files. lispc compiles one file, so
+task.lisp is added after os.lisp first. "os.lisp" below means both.
+
 Each test is compiled and assembled in the order of docs/os.md 3d:
 handlers.asm, bootstrap.asm, the Lisp output, sys.asm, syscall.asm,
 make_vector.asm, the test's own assembly, programs.asm (if the test does
@@ -83,6 +86,29 @@ def global_offsets(lisp):
     )
 
 
+def join_lisp(paths):
+    """Join the files; also return (file name, line) for every line."""
+    text, origin = "", []
+    for p in paths:
+        part = p.read_text().rstrip("\n") + "\n"
+        origin += [(p.name, i + 1) for i in range(part.count("\n"))]
+        text += part
+    return text, origin
+
+
+def real_lines(message, origin):
+    """Change the line numbers of the joined file to those of the real files."""
+    def where(n):
+        return origin[min(int(n), len(origin)) - 1]
+
+    message = re.sub(r"\bos\.lisp:(\d+)",
+                     lambda m: "{}:{}".format(*where(m[1])), message)
+    # The number at the left of the source line; it may have a color code.
+    return re.sub(r"^( *(?:\x1b\[[0-9;]*m)?)(\d+)(?= │)",
+                  lambda m: m[1] + str(where(m[2])[1]).rjust(len(m[2])),
+                  message, flags=re.M)
+
+
 def check_one(path, tools):
     """Return a list of problems; empty means the test passed."""
     keys = header(path.read_text())
@@ -95,16 +121,18 @@ def check_one(path, tools):
     out = ASM_OUT / path.stem
     out.mkdir(parents=True, exist_ok=True)
     HEX_OUT.mkdir(parents=True, exist_ok=True)
-    lisp = (path if path.suffix == ".lisp" else OS / "os.lisp").read_text()
+    parts = [OS / "os.lisp", OS / "task.lisp"]
+    if path.suffix == ".lisp":
+        parts = [*parts, path] if keys["with"] else [path]
+    lisp, origin = join_lisp(parts)
     if keys["with"]:
-        real = (OS / "os.lisp").read_text()
-        lisp = real.replace("(define (main)", "(define (os-main)") + "\n" + lisp
+        lisp = lisp.replace("(define (main)", "(define (os-main)", 1)
     (out / "os.lisp").write_text(lisp)
     (out / "globals.asm").write_text(global_offsets(lisp))
     r = subprocess.run([tools["lispc"], "-o", out / "os.s", out / "os.lisp"],
                        capture_output=True, text=True)
     if r.returncode != 0 or not (out / "os.s").exists():
-        return ["lispc failed:\n" + r.stdout + r.stderr]
+        return ["lispc failed:\n" + real_lines(r.stdout + r.stderr, origin)]
 
     if path.suffix == ".lisp":
         own = [HERE / "lib" / "support.asm"]

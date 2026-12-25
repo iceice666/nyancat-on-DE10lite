@@ -17,8 +17,8 @@ python3 sw/tests/os/check.py yield      # 只跑名稱含有 yield 的
 
 ## 兩種測試
 
-- **`.asm`**：假的彩虹貓，提供 `nyan.start`。開機、handler 都是真的 `os.lisp`。
-- **`.lisp`**：取代 `os.lisp`，直接呼叫 `sys.asm` 的小函式，不經過 handler。`lib/support.asm` 是它們共用的組合語言。結果是 0，或第一個不對的檢查的編號。開頭寫 `; with: os.lisp` 的，接在真的 `os.lisp` 後面，可以直接呼叫裡面的函式（原本的 `main` 改名，不會執行）。
+- **`.asm`**：假的彩虹貓，提供 `nyan.start`。開機、handler 都是真的 `os.lisp`、`task.lisp`。
+- **`.lisp`**：取代 `os.lisp`，直接呼叫 `sys.asm` 的小函式，不經過 handler。`lib/support.asm` 是它們共用的組合語言。結果是 0，或第一個不對的檢查的編號。開頭寫 `; with: os.lisp` 的，接在真的 `os.lisp`、`task.lisp` 後面，可以直接呼叫裡面的函式（原本的 `main` 改名，不會執行）。
 
 | 測試 | 測什麼 |
 | --- | --- |
@@ -45,7 +45,7 @@ python3 sw/tests/os/check.py yield      # 只跑名稱含有 yield 的
 | `sys_memory` | `peek`、`poke!` 原樣讀寫 tagged 的字 |
 | `sys_control` | `use-os-globals`、`enable-interrupts` |
 
-`.asm` 測試要讀 OS 的全域變數時，用 `os.globals` 加 `t.os.<名字>`。這個位移由 `check.py` 照 `os.lisp` 裡 `(define 名字 ...)` 的順序算，所以 `os.lisp` 加變數、換順序都不用改測試。變數改名才要改。
+`.asm` 測試要讀 OS 的全域變數時，用 `os.globals` 加 `t.os.<名字>`。這個位移由 `check.py` 照 `os.lisp`、`task.lisp` 裡 `(define 名字 ...)` 的順序算，所以加變數、換順序都不用改測試。變數改名才要改。
 
 ## 沒有測到的
 
