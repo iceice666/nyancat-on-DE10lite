@@ -35,8 +35,12 @@ python3 sw/tests/os/check.py yield      # 只跑名稱含有 yield 的
 | `switch_vblank` | 兩支都不 `yield`，只靠 vblank 切換；stack、暫存器、全域變數、heap 都還是自己的 |
 | `switch_mixed` | 兩支各 `yield` 1,000 次，中間也有 vblank |
 | `start_twice` | 編號 −1 只能用一次 |
-| `bad_number`、`bad_negative`、`bad_type` | 不認得的編號、−2、不是 FIXNUM 的編號，都停機，cause 是 128 |
-| `fault` | 程式出錯時停機，cause 是那個錯誤 |
+| `bad_number`、`bad_negative`、`bad_type` | 不認得的編號、−2、不是 FIXNUM 的編號；只有一支程式，所以都停機，cause 是 128 |
+| `fault` | 只有一支程式，它出錯時停機，cause 是那個錯誤 |
+| `end_fault` | 四支程式，其中三支各出一種錯：只有它們結束，task 0 繼續跑，結束的不會再執行 |
+| `end_last` | 兩支先後出錯，最後一支結束時才停機，cause 是最後那個錯誤 |
+| `end_number`、`end_type` | 編號不認得、不是 FIXNUM 時，只結束呼叫的那個 task |
+| `end_boot` | 第一個 task 開始之前就出錯：直接停機，cause 是那個錯誤 |
 | `sys_saved` | `saved-ref`、`saved-set!` 的每一格，`ENV` 不轉換 |
 | `sys_memory` | `peek`、`poke!` 原樣讀寫 tagged 的字 |
 | `sys_control` | `use-os-globals`、`enable-interrupts` |

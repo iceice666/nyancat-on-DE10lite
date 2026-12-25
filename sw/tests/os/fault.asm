@@ -1,5 +1,5 @@
-; A fault in the program: no handler is installed for causes 1 to 9
-; (docs/os.md 4a), so the machine stops with the cause of the fault.
+; A fault in the only program: the OS ends the task (docs/os.md 4d), and no
+; other task can run, so the machine stops with the cause of the fault.
 ; TYPE_ERROR is 1.
 ; end: halt
 ; expect: cause  0x00000001
