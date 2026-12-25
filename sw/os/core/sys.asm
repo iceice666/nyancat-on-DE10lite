@@ -12,9 +12,15 @@ sys.use_os_globals:
     pushnil
     ret
 
-;!(extern (task-entry) sys.task_entry)
+;!(extern (task-entry i) sys.task_entry)
 sys.task_entry:
-    pushraw nyan.start
+    pushraw programs.table
+    ldarg 0
+    fixraw
+    pushraw 2
+    rshl
+    radd
+    load_32
     rawfix
     ret
 
