@@ -121,7 +121,7 @@ outputs = ["alu_in1:32", "alu_in2:32"]
 mode = "comb"
 inputs = [
   "write_data_select:4", "bus_select:2", "stack_cache_slot:1",
-  "tos:32", "nos:32", "fp:32", "env:32", "pc:32", "byte2:8", "imm16:16",
+  "tos:32", "nos:32", "fp:32", "env:32", "pc:32", "byte2:8", "imm16:16", "r0:32",
 ]
 outputs = ["write_data:32"]
 
@@ -154,6 +154,12 @@ mode = "comb"
 inputs = ["new_sp_select:3", "sp:32", "fp:32", "tos:32", "r3:32", "byte2:8"]
 # 空號 5–7 文件沒有定值，不列
 outputs = ["new_sp:32"]
+
+[tb.new_hp_calculator]
+mode = "comb"
+# HP 只給 8 的倍數，T 只給 0–65535 的 FIXNUM：其他情況文件沒有定值，或 runtime_check 會先報錯，不列
+inputs = ["alloc_size_select:2", "hp:32", "tos:32", "byte2:8", "imm16:16"]
+outputs = ["new_hp:32"]
 
 [tb.trap_unit]
 mode = "seq"

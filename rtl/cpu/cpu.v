@@ -456,6 +456,7 @@ module cpu (
         .pc                (pc),
         .byte2             (byte2),
         .imm16             (imm16),
+        .r0                (r0),
         // 輸出
         .write_data        (write_data)
     );

@@ -57,7 +57,6 @@ module decode (
            || opcode == 8'b10001100 || opcode == 8'b10001101 || opcode == 8'b10001110
            || opcode == 8'b01000111 || opcode == 8'b01001000 
            || opcode == 8'b01010000 || opcode == 8'b01010001 || opcode == 8'b01010011 || opcode == 8'b01010100
-           || opcode == 8'b01100000 || opcode == 8'b01100001
            )  inst_undefined = 1; 
            
         // reserved
@@ -223,6 +222,26 @@ module decode (
                     3: begin address_select = 6; write_data_select = 5; end
                 endcase
             end
+            // callc 
+            8'h45: begin
+                required_stack_cache_count =1;
+                inst_rd_per_loop =2;
+                inst_wr_per_loop =4;
+                stack_op =8;
+                new_sp_select =1;
+                pc_select =6;
+                sysreg_op =11;
+                exec_check =19;
+                case (inst_nth_rd)
+                    0: address_select =21;
+                    1: address_select =22;
+                    2: begin
+                         address_select = 2 + inst_nth_wr;
+                         write_data_select = 2 +inst_nth_wr;
+                       end
+                    default: ;
+                endcase
+            end
             // ret 
             8'h46: begin
                 required_stack_cache_count = 1;
@@ -273,6 +292,110 @@ module decode (
                 stack_op = 2;
                 run_check = 4;
             end
+            // cons 
+            8'h60: begin
+                required_stack_cache_count = 2;
+                inst_wr_per_loop = 2;
+                stack_op = 5;
+                result_select =9;
+                sysreg_op=13;
+                run_check=5;
+                address_select = inst_nth_wr?20:19;
+                write_data_select = inst_nth_wr?0:1;
+            end
+            // car
+            8'h61: begin
+                address_select = 21;
+                result_select = 3;
+                exec_check = 12;
+                required_stack_cache_count = 1;
+                inst_rd_per_loop = 1;
+                stack_op = 4;
+            end
+            // cdr
+            8'h62: begin
+                inst_rd_per_loop = 1;
+                stack_op = 4;
+                address_select = 22;
+                result_select = 3;
+                exec_check = 12;
+                required_stack_cache_count = 1;
+            end
+            // rplaca
+            8'h63: begin
+                required_stack_cache_count = 2;
+                inst_wr_per_loop = 1;
+                stack_op = 2;
+                address_select = 23;
+                exec_check = 13;
+            end
+            // rplacd
+            8'h64: begin
+                required_stack_cache_count =2;
+                inst_wr_per_loop =1 ;
+                stack_op = 2;
+                address_select = 24;
+                exec_check = 13;
+            end
+            // alloc 
+            8'h65: begin
+                inst_wr_per_loop = 1;
+                stack_op = 1;
+                address_select = 19;
+                write_data_select = 7;
+                result_select = 10;
+                sysreg_op = 13;
+                run_check = 5;
+                alloc_size_select = 1;
+            end
+            // allocv 
+            8'h66: begin
+                required_stack_cache_count = 1;
+                inst_wr_per_loop = 1;
+                stack_op = 4;
+                address_select = 19;
+                write_data_select = 8;
+                result_select = 10;
+                sysreg_op = 13;
+                exec_check = 14;
+                alloc_size_select =3;
+            end
+            // objref
+            8'h67: begin
+                required_stack_cache_count =2;
+                inst_rd_per_loop =2;
+                stack_op = 5;
+                result_select =4;
+                exec_check =15;
+                address_select = inst_nth_rd?25:23;
+            end
+            // objset
+            8'h68: begin
+                required_stack_cache_count =2;
+                inst_rd_per_loop=2;
+                inst_wr_per_loop=1;
+                stack_op=3;
+                exec_check=16;
+                address_select = inst_nth_rd == 2? 27: inst_nth_rd == 1? 26:0;
+            end
+            // objlen
+            8'h69: begin
+                inst_rd_per_loop = 1;
+                stack_op = 4;
+                required_stack_cache_count = 1;
+                address_select = 21;
+                result_select = 7;
+                exec_check = 17;
+            end
+            // objtype
+            8'h6a: begin
+                inst_rd_per_loop = 1;
+                stack_op = 4;
+                required_stack_cache_count = 1;
+                exec_check = 17;
+                address_select = 21;
+                result_select = 8;
+            end
             // enter 
             8'h70: begin 
                 stack_op = 7;
@@ -317,6 +440,93 @@ module decode (
                 address_select = 11;
                 write_data_select = 0;
                 stack_op = 2;
+            end
+            // ldenv
+            8'h75: begin
+                inst_rd_per_loop = 1;
+                stack_op = 1;
+                address_select =28;
+                result_select =3;
+                run_check=6;
+            end
+            // stenv 
+            8'h76: begin
+                required_stack_cache_count = 1;
+                inst_wr_per_loop = 1;
+                stack_op = 2;
+                address_select =28;
+                run_check=6;
+            end
+            // makeenv
+            8'h77: begin
+                result_select = 10;
+                sysreg_op =13;
+                run_check =5;
+                alloc_size_select =2;
+
+                if (byte2==0) begin
+                    address_select =19;
+                    write_data_select =11;
+                end else begin
+                    if (inst_nth_rd==0) begin
+                        address_select =29;
+                    end else if (inst_nth_rd == 1) begin 
+                        if (inst_nth_wr ==0) begin
+                            address_select =30;write_data_select=10;
+                        end else if (inst_nth_wr == 1) begin
+                            address_select=19;write_data_select=11;
+                        end
+                    end
+                end
+
+                case (byte2)
+                    0: begin 
+                        inst_wr_per_loop =1;
+                        stack_op =1;
+                       end
+                    1: begin
+                        required_stack_cache_count =1;
+                        inst_rd_per_loop=1;
+                        inst_wr_per_loop=2;
+                        stack_op=4;
+                       end 
+                    default: begin
+                        loop_init = byte2 -1;
+                        inst_rd_per_loop=1;
+                        inst_wr_per_loop=2;
+                        stack_op=9;
+                        new_sp_select=5;
+                    end
+                endcase
+            end
+            // makeclosure
+            8'h78: begin
+                required_stack_cache_count = 1;
+                inst_wr_per_loop = 2;
+                stack_op =4;
+                result_select =11;
+                sysreg_op=13;
+                exec_check=18;
+                address_select = inst_nth_wr?20:19;
+                write_data_select = inst_nth_wr?0:9;
+            end
+            // closureenv
+            8'h79: begin
+                inst_rd_per_loop = 1;
+                stack_op = 4;
+                required_stack_cache_count = 1;
+                address_select = 22;
+                result_select = 3;
+                exec_check = 19;
+            end
+            // closurecode
+            8'h7a: begin
+                inst_rd_per_loop = 1;
+                stack_op = 4;
+                required_stack_cache_count = 1;
+                address_select = 21;
+                result_select =3;
+                exec_check=19;
             end
             // ldglobal
             8'h7b: begin

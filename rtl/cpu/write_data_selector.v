@@ -9,6 +9,7 @@ module write_data_selector (
     input  wire [31:0] pc,
     input  wire [7:0]  byte2,
     input  wire [15:0] imm16,
+    input  wire [31:0] r0,
 
     output reg  [31:0] write_data
 );
@@ -28,6 +29,8 @@ module write_data_selector (
                 7: write_data = {byte2, {8{1'b0}}, imm16};
                 8: write_data = {byte2, {8{1'b0}}, tos[18:3]};
                 9: write_data = imm16;
+                10:write_data = r0;
+                11:write_data = {8'd5, {16{1'b0}}, byte2};
                 default : ;
             endcase
             default: ;

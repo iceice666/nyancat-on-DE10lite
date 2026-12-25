@@ -23,7 +23,13 @@ module runtime_check (
     wire tos_is_cons    = tos[2:0] == 3'b001;
     wire tos_is_object  = tos[2:0] == 3'b010;
     wire tos_is_closure = tos[2:0] == 3'b011;
+    wire tos_is_nil     = tos == 6;
     wire nos_is_fixnum  = nos[2:0] == 3'b000;
+    wire nos_is_cons    = nos[2:0] == 3'b001;
+    wire nos_is_object  = nos[2:0] == 3'b010;
+    wire r0_is_object   = r0[2:0] == 3'b010;
+    wire [31:0] tos3    = tos >> 3;
+    wire [31:0] nos3    = nos >> 3;
 
     always @(*) begin
         run_cause = 0;
@@ -58,7 +64,19 @@ module runtime_check (
             10: if (byte2 >= r0) exec_cause = 4;
             11: if (!tos_is_fixnum) exec_cause = 1;
                 else if (tos >> 3 >= r0) exec_cause = 4;
-
+            12: if (!tos_is_cons) exec_cause =1;
+            13: if (!nos_is_cons) exec_cause =1;
+            14: if (!tos_is_fixnum) exec_cause =1; 
+                else if ( tos3>65535 )exec_cause = 4; 
+                else if ( new_hp > hl ) exec_cause =5;
+            15: if (!nos_is_object || !tos_is_fixnum ) exec_cause = 1;
+                else if (tos3 >= r0[15:0]) exec_cause =4;
+            16: if (!r0_is_object || !nos_is_fixnum) exec_cause = 1;
+                else if (nos3 >= r1[15:0]) exec_cause =4;
+            17: if (!tos_is_object) exec_cause =1;
+            18: if (!(tos_is_object || tos_is_nil)) exec_cause =1;
+                else if (new_hp >hl) exec_cause = 5;
+            19: if (!tos_is_closure) exec_cause=1;
             default: ;
         endcase
     end

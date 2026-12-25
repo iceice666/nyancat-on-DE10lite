@@ -2,7 +2,7 @@
 // mode: comb — 組合電路：套用輸入 → 等 settle → 檢查
 // CSV (sim/golden/write_data_selector.csv) 欄位順序:
 //   write_data_select,bus_select,stack_cache_slot,tos,nos,fp,env,pc
-//   byte2,imm16,e_write_data,name
+//   byte2,imm16,r0,e_write_data,name
 // 注意: sim/golden/write_data_selector.csv header 名稱不同 (只是提醒): write_data≠e_write_data
 `timescale 1ns/1ps
 
@@ -11,13 +11,13 @@ module tb_write_data_selector;
   reg  [3:0]   write_data_select;
   reg  [1:0]   bus_select;
   reg          stack_cache_slot;
-  reg  [31:0]  tos, nos, fp, env, pc;
+  reg  [31:0]  tos, nos, fp, env, pc, r0;
   reg  [7:0]   byte2;
   reg  [15:0]  imm16;
   reg  [3:0]   c_write_data_select;
   reg  [1:0]   c_bus_select;
   reg          c_stack_cache_slot;
-  reg  [31:0]  c_tos, c_nos, c_fp, c_env, c_pc;
+  reg  [31:0]  c_tos, c_nos, c_fp, c_env, c_pc, c_r0;
   reg  [7:0]   c_byte2;
   reg  [15:0]  c_imm16;
   // DUT 輸出
@@ -40,6 +40,7 @@ module tb_write_data_selector;
     .pc(pc),
     .byte2(byte2),
     .imm16(imm16),
+    .r0(r0),
     .write_data(write_data)
   );
 
@@ -76,6 +77,7 @@ module tb_write_data_selector;
       pc = c_pc;
       byte2 = c_byte2;
       imm16 = c_imm16;
+      r0 = c_r0;
     end
   endtask
 
@@ -87,6 +89,7 @@ module tb_write_data_selector;
         errors = errors + 1;
         $display("  in  write_data_select=%h bus_select=%h stack_cache_slot=%b tos=%h nos=%h", write_data_select, bus_select, stack_cache_slot, tos, nos);
         $display("      fp=%h env=%h pc=%h byte2=%h imm16=%h", fp, env, pc, byte2, imm16);
+        $display("      r0=%h", r0);
       end
     end
   endtask
@@ -102,6 +105,7 @@ module tb_write_data_selector;
     pc = 0;
     byte2 = 0;
     imm16 = 0;
+    r0 = 0;
 
     fd = $fopen("sim/golden/write_data_selector.csv", "r");
     if (fd == 0) begin
@@ -115,18 +119,18 @@ module tb_write_data_selector;
     while ($fgets(line, fd)) begin
       lineno = lineno + 1;
       n = $sscanf(line,
-        "%h,%h,%h,%h,%h,%h,%h,%h,%h,%h,%h,%s",
+        "%h,%h,%h,%h,%h,%h,%h,%h,%h,%h,%h,%h,%s",
         c_write_data_select, c_bus_select, c_stack_cache_slot, c_tos, c_nos,
         c_fp, c_env, c_pc, c_byte2, c_imm16,
-        e_write_data, name);
+        c_r0, e_write_data, name);
 
-      if (n == 12) begin
+      if (n == 13) begin
         apply_inputs;
         #1;
         check_outputs;
         #9;
       end else if (n > 0) begin
-        $display("line %0d: parse error, got %0d of 12 fields", lineno, n);
+        $display("line %0d: parse error, got %0d of 13 fields", lineno, n);
         errors = errors + 1;
       end
     end

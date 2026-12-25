@@ -2,7 +2,7 @@
 
 這個資料夾放 CPU 的指令測試程式，用組合語言寫，一支程式一個檔案。載入這些程式、檢查結果的 testbench 不在這裡。
 
-範圍是 spec「CPU 的指令分兩批做」的第一批：規格檔裡不是 alias、不是 `[opt]`、也不在第二批 18 條裡的 64 條指令，加上第一批會碰到的 trap 和 vblank 中斷。第二批的指令（`cons`、`callc` 這類）12/22 前在 CPU 上會觸發 UNIMPL，模擬器卻會執行，所以這裡的程式一條都不用。
+範圍是 spec「CPU 的指令分兩批做」的第一批：規格檔裡不是 alias、不是 `[opt]`、也不在第二批 18 條裡的 64 條指令，加上第一批會碰到的 trap 和 vblank 中斷。第二批的指令（`cons`、`callc` 這類）12/22 前在 CPU 上會觸發 UNIMPL，模擬器卻會執行，所以這裡的程式一條都不用。例外是開頭寫了 `; batch: 2` 的程式（2026-12-22 加，目前是 `irq_makeenv` 和 `board_selftest2`）：只有第一批的 CPU 不要跑它。
 
 ## 怎麼跑
 
@@ -19,7 +19,7 @@ python3 sw/tests/cpu/check.py trap_        # 只跑名稱含有 trap_ 的
 
 另外它會擋三件事：
 
-- 有程式用到第二批的指令。
+- 開頭沒有 `; batch: 2` 的程式用到第二批的指令。
 - 名稱不是 `unimpl_` 開頭的程式用到 `[opt]` 的指令。
 - 有第一批的指令沒有任何一支程式在 `; tests:` 裡列它。第一批的清單從 `docs/slm32-v0.2.4.toml` 算出來，不是手抄的；第二批的 18 條寫在 `check.py` 的 `BATCH2`，照抄 spec。
 
@@ -46,6 +46,7 @@ python3 sw/tests/cpu/check.py trap_        # 只跑名稱含有 trap_ 的
 | `tests:` | 這支程式在測哪幾條指令，`check.py` 用它算有沒有漏掉的指令 |
 | `end:` | `halt`（狀態碼 0）或 `double fault`（狀態碼 1） |
 | `expect:` | 模擬器的 stdout 裡要有這一行，空白多少不管。格式見 [emulator.md](../../../docs/emulator.md) 的「終端機的輸出和狀態碼」 |
+| `batch:` | （可以沒有）寫 `2` 表示這支程式會用到第二批的指令 |
 | `max-steps:` | （可以沒有）指令數上限，沒寫是 100,000 |
 
 `expect:` 的答案是照規格檔手算的，不是把模擬器的輸出抄過來。寫這些程式的時候，90 支的手算答案和模擬器全部一致，沒有發現模擬器或 assembler 的錯誤。
@@ -58,9 +59,9 @@ python3 sw/tests/cpu/check.py trap_        # 只跑名稱含有 trap_ 的
 2. 每做完一條指令印一行 `PC 機器碼 SP TOS`，和 `emu --min --trace <檔案> <名稱>.hex` 的紀錄比。第一行不一樣的地方，就是 CPU 做錯的那條指令。
 3. 停下來時再印一次系統暫存器和 stack，和 `expect:` 比。
 
-例外：`irq_` 開頭的三支要等 vblank，在 CPU 和模擬器上中斷不會落在同一條指令，所以只能比最後的狀態，不能比逐條的紀錄。這三支在 testbench 裡要由 testbench 自己拉「vblank 待處理」：在等待的迴圈裡拉起來，等 CPU 送出「已接受」再放掉。模擬器是在第 84,000 條指令做完後拉起。
+例外：`irq_` 開頭的四支要等 vblank，在 CPU 和模擬器上中斷不會落在同一條指令，所以只能比最後的狀態，不能比逐條的紀錄。這四支在 testbench 裡要由 testbench 自己拉「vblank 待處理」：在等待的迴圈裡拉起來，等 CPU 送出「已接受」再放掉。模擬器是在第 84,000 條指令做完後拉起。
 
-這三支的最後狀態都和中斷剛好落在哪一條指令無關：`irq_vblank` 不留 `EPC`；`irq_ie_off` 和 `irq_in_trap` 裡，中斷一定在固定的位置被接受（`IE` 打開的下一條、`iret` 回去的那一條），所以留下的 `EPC` 是固定的。
+這四支的最後狀態都和中斷剛好落在哪一條指令無關：`irq_vblank` 和 `irq_makeenv` 不留 `EPC`；`irq_ie_off` 和 `irq_in_trap` 裡，中斷一定在固定的位置被接受（`IE` 打開的下一條、`iret` 回去的那一條），所以留下的 `EPC` 是固定的。
 
 ### 在第幾拍拉起 vblank（2026-12-16，Brian 選照時脈數拉起）
 
@@ -87,15 +88,26 @@ N 不能隨便給。拉起得太晚，`irq_ie_off` 就測不到「IE = 0 時不�
 1. 最後的狀態和 `expect:` 一樣。
 2. 最後的 `epc` 等於 trace 裡 handler 的 `iret` 之後那一行的 `PC`，也就是中斷回到的那條指令。`irq_vblank` 的 `expect:` 沒有 `epc`，因為它跟 N 有關，所以要這樣比。testbench 結束時要印出 `epc`。
 
+### 掃 `irq_makeenv`（2026-12-22）
+
+`irq_vblank` 的迴圈只有 `ldglobal` 和 `brnil`。`irq_makeenv` 的迴圈裡有 `makeenv 3`，用來測 vblank 落在一條要跑好幾圈的指令中間：`makeenv` 要整條做完才進中斷，所以 `EPC` 一定是它的下一條 `0x98`，不會是 `0x94`。
+
+做法和上面一樣，N 掃一整圈，檢查同樣兩件事。2026-12-22 量的，`EPC` 和最後的狀態全部正確：
+
+| `MEM_WAIT` | 迴圈一圈 | 其中 `makeenv 3` | 掃的 N |
+| --- | --- | --- | --- |
+| 0 | 166 拍 | 35 拍 | 1,500–1,799 |
+| 2 | 208 拍 | 43 拍 | 2,500–2,949 |
+
 ### 讀取要等的時候（2026-12-16）
 
-驗證計畫的「`cpu`：匯流排」：`+MEM_WAIT=K` 讓 testbench 的記憶體在每次讀取（取指令也算）後拉住 `wait_request` K 拍，等待的那幾拍 `readback` 是 x，最後一拍才給資料。K 預設是 0，和不等的時候一樣。trace 不記時間，所以 K 是多少，trace 都要和模擬器一樣；`irq_` 那三支照樣只比最後的狀態。
+驗證計畫的「`cpu`：匯流排」：`+MEM_WAIT=K` 讓 testbench 的記憶體在每次讀取（取指令也算）後拉住 `wait_request` K 拍，等待的那幾拍 `readback` 是 x，最後一拍才給資料。K 預設是 0，和不等的時候一樣。trace 不記時間，所以 K 是多少，trace 都要和模擬器一樣；`irq_` 那四支照樣只比最後的狀態。
 
 每次讀取剛好多 K 拍：`bringup` 有 16 次取指令和 3 次補 cache，共 19 次讀取，K = 0、1、2、5 量到 133、152、171、228 拍，每多 1 個 K 剛好多 19 拍。
 
 K 大的時候整支程式變慢，上面「在第幾拍拉起 vblank」那張表的拍數會跟著變大。K = 5 時 `irq_ie_off` 和 `irq_in_trap` 要跑約 1,680,000 拍，`+MAX_STEPS` 要給 17,000,000 以上。
 
-這些程式的資料只寫在 `0x8000` 附近和程式後面的 `.word`，不會碰到 I/O 區（`0xFF00` 起）和 stack（`0x10000` 起往上）。例外是 `board_selftest`：它寫 LED 和七段，也會測 `0x8000` 到 `0x17ffc` 的記憶體。
+這些程式的資料只寫在 `0x8000` 附近和程式後面的 `.word`，不會碰到 I/O 區（`0xFF00` 起）和 stack（`0x10000` 起往上）。例外是 `board_selftest`：它寫 LED 和七段，也會測 `0x8000` 到 `0x17ffc` 的記憶體。`board_selftest2` 也寫 LED 和七段，heap 用到 `0x8000` 到 `0xefff`。
 
 ## 上板用的自我測試：`board_selftest`（2026-12-22）
 
@@ -114,6 +126,32 @@ K 大的時候整支程式變慢，上面「在第幾拍拉起 vblank」那張�
 - 不用中斷，也沒測中斷。vblank 進來時會顯示 `Er10`，但程式不開 `IE`，所以正常不會看到。
 - 在 `tb_cpu` 上約 288 萬拍（`MEM_WAIT` = 0），25 MHz 時約 0.12 秒。模擬時間約 29 ms，`+MAX_STEPS` 要給 40,000,000，`+VBLANK_CLOCK` 用預設值就好。
 - 和模擬器的紀錄只差一行：`wrreg sp` 換到沒寫過的 stack 時，模擬器印 `--------`，`tb_cpu` 印 `x`。
+
+## 第二批的自我測試：`board_selftest2`（2026-12-25）
+
+第二批的 18 條指令，共 43 項，顯示方式和 `board_selftest` 一樣，全部通過是 `PASS2B`（十六進位的 2B = 43 項，七段上的 B 是小寫的 `b`）。先跑 `board_selftest`：這支要用第一批的指令，第一批有錯時這支的結果不能看。
+
+| 編號 | 測什麼 |
+| --- | --- |
+| 01–05 | `cons`、`car`、`cdr`、`rplaca`、`rplacd`；建一個 1 到 100 的 list 再加起來 |
+| 06–0A | `alloc`、`allocv` 的 header 和大小（補齊到 8 的倍數）；`objset`、`objref`、`objlen`、`objtype` |
+| 0B–0E | `makeenv` 0、1、2、5、255 個值；`ldenv`、`stenv` |
+| 0F–12 | `makeclosure`、`closureenv`、`closurecode`；`callc` 的 frame 和 `ret` 之後恢復的 `ENV` |
+| 13–17 | 小程式：各自計數的兩個 closure、回傳 closure 的函式、`map`、呼叫自己 200 層的 closure、用 vector 找 200 以下的質數（46 個） |
+| 18–20 | 每一條會檢查型別的指令的 TYPE_ERROR |
+| 21–23 | `objref`、`objset`、`allocv` 的 BOUNDS |
+| 24–28 | 五條配置指令的 HEAP_FULL：差 8 byte 要 trap，剛好放得下不能 trap |
+| 29 | 同時有兩個錯時先報哪一個 |
+| 2A | HEAP_FULL 之後把 `HL` 往上移，回去重做同一條 `cons` |
+| 2B | 不停 `cons` 到 HEAP_FULL，剛好 3584 個，再全部加起來 |
+
+- trap 的項目也檢查 `EPC`、運算元還在 stack 上；配置指令還檢查 `HP` 和 heap 的內容沒變。
+- `Er09`、編號 `01`：板子上的 CPU 沒有第二批的指令（例如燒到 v1），觸發了 UNIMPL。
+- 沒測中斷。`makeenv` 中間來中斷見 `irq_makeenv`。
+- 在 `tb_cpu` 上約 78 萬拍（`MEM_WAIT` = 0），25 MHz 時約 0.03 秒。`+MAX_STEPS` 要給 12,000,000。
+- `tb_cpu`（`MEM_WAIT` = 0、2）的紀錄和模擬器完全相同。
+- 2026-12-25 在 DE10-Lite 上看到 `PASS2b`。
+- 把某一條指令全部換成 `nop` 或同類的另一條、把運算元加 1、把 otype 換掉，共 75 種，每一種都沒通過。
 
 ## 建議的上板順序
 
@@ -281,13 +319,14 @@ K 大的時候整支程式變慢，上面「在第幾拍拉起 vblank」那張�
 | `irq_vblank` | `IE` = 1 時 vblank 進 `0x40`，`CAUSE` = 16；`iret` 後 `STATUS` = 1（`IE` 還在、`in_trap` 清掉） |
 | `irq_ie_off` | `IE` = 0 時不進中斷，但待處理一直留著；打開 `IE` 後下一條指令之前就進去，`EPC` = `0x78` |
 | `irq_in_trap` | `in_trap` = 1 時（在 `trap user` 的 handler 裡）不進中斷；`iret` 後、回去的那條指令執行前就進去，`EPC` = `0x218` |
+| `irq_makeenv` | vblank 落在 `makeenv 3` 中間時，三個值和 header 都寫完才進中斷。用到第二批的 `makeenv`、`ldenv` |
 
 ## 沒有測的
 
-- 第二批的 18 條指令，和 `HEAP_FULL`。12/22 前 CPU 會對它們觸發 UNIMPL。
+- 第二批的 18 條指令和 `HEAP_FULL` 沒有一條一支的測試，只在 `board_selftest2` 裡一起測（2026-12-25），`irq_makeenv` 另外測 `makeenv` 中間來中斷。
 - `DIV_ZERO`：只有 `fxdiv`、`fxmod` 會觸發，它們在 min 版是 UNIMPL。
 - 匯流排的「等一下」：這要 testbench 在讀取時拉住「等一下」，和程式無關。同一支程式在有等和沒等時結果要一樣，所以這裡任何一支都可以拿來用。
-- 中斷在其他指令中間拉起的情況（「被中斷的指令沒有只做一半」）：這要 testbench 在不同的拍數拉起待處理。
+- 中斷在 `irq_vblank`、`irq_makeenv` 的迴圈以外的指令中間拉起的情況（「被中斷的指令沒有只做一半」）：這要 testbench 在不同的拍數拉起待處理。
 
 ## 寫的時候發現的事
 
