@@ -2,7 +2,7 @@
 
 這個資料夾放 CPU 的指令測試程式，用組合語言寫，一支程式一個檔案。載入這些程式、檢查結果的 testbench 不在這裡。
 
-範圍是 spec「CPU 的指令分兩批做」的第一批：規格檔裡不是 alias、不是 `[opt]`、也不在第二批 18 條裡的 64 條指令，加上第一批會碰到的 trap 和 vblank 中斷。第二批的指令（`cons`、`callc` 這類）12/22 前在 CPU 上會觸發 UNIMPL，模擬器卻會執行，所以這裡的程式一條都不用。例外是開頭寫了 `; batch: 2` 的程式（2026-12-22 加，目前只有 `irq_makeenv`）：只有第一批的 CPU 不要跑它。
+範圍是 spec「CPU 的指令分兩批做」的第一批：規格檔裡不是 alias、不是 `[opt]`、也不在第二批 18 條裡的 64 條指令，加上第一批會碰到的 trap 和 vblank 中斷。第二批的指令（`cons`、`callc` 這類）12/22 前在 CPU 上會觸發 UNIMPL，模擬器卻會執行，所以這裡的程式一條都不用。例外是開頭寫了 `; batch: 2` 的程式（2026-12-22 加，目前是 `irq_makeenv` 和 `board_selftest2`）：只有第一批的 CPU 不要跑它。
 
 ## 怎麼跑
 
@@ -107,7 +107,7 @@ N 不能隨便給。拉起得太晚，`irq_ie_off` 就測不到「IE = 0 時不�
 
 K 大的時候整支程式變慢，上面「在第幾拍拉起 vblank」那張表的拍數會跟著變大。K = 5 時 `irq_ie_off` 和 `irq_in_trap` 要跑約 1,680,000 拍，`+MAX_STEPS` 要給 17,000,000 以上。
 
-這些程式的資料只寫在 `0x8000` 附近和程式後面的 `.word`，不會碰到 I/O 區（`0xFF00` 起）和 stack（`0x10000` 起往上）。例外是 `board_selftest`：它寫 LED 和七段，也會測 `0x8000` 到 `0x17ffc` 的記憶體。
+這些程式的資料只寫在 `0x8000` 附近和程式後面的 `.word`，不會碰到 I/O 區（`0xFF00` 起）和 stack（`0x10000` 起往上）。例外是 `board_selftest`：它寫 LED 和七段，也會測 `0x8000` 到 `0x17ffc` 的記憶體。`board_selftest2` 也寫 LED 和七段，heap 用到 `0x8000` 到 `0xefff`。
 
 ## 上板用的自我測試：`board_selftest`（2026-12-22）
 
@@ -126,6 +126,32 @@ K 大的時候整支程式變慢，上面「在第幾拍拉起 vblank」那張�
 - 不用中斷，也沒測中斷。vblank 進來時會顯示 `Er10`，但程式不開 `IE`，所以正常不會看到。
 - 在 `tb_cpu` 上約 288 萬拍（`MEM_WAIT` = 0），25 MHz 時約 0.12 秒。模擬時間約 29 ms，`+MAX_STEPS` 要給 40,000,000，`+VBLANK_CLOCK` 用預設值就好。
 - 和模擬器的紀錄只差一行：`wrreg sp` 換到沒寫過的 stack 時，模擬器印 `--------`，`tb_cpu` 印 `x`。
+
+## 第二批的自我測試：`board_selftest2`（2026-12-25）
+
+第二批的 18 條指令，共 43 項，顯示方式和 `board_selftest` 一樣，全部通過是 `PASS2B`（十六進位的 2B = 43 項，七段上的 B 是小寫的 `b`）。先跑 `board_selftest`：這支要用第一批的指令，第一批有錯時這支的結果不能看。
+
+| 編號 | 測什麼 |
+| --- | --- |
+| 01–05 | `cons`、`car`、`cdr`、`rplaca`、`rplacd`；建一個 1 到 100 的 list 再加起來 |
+| 06–0A | `alloc`、`allocv` 的 header 和大小（補齊到 8 的倍數）；`objset`、`objref`、`objlen`、`objtype` |
+| 0B–0E | `makeenv` 0、1、2、5、255 個值；`ldenv`、`stenv` |
+| 0F–12 | `makeclosure`、`closureenv`、`closurecode`；`callc` 的 frame 和 `ret` 之後恢復的 `ENV` |
+| 13–17 | 小程式：各自計數的兩個 closure、回傳 closure 的函式、`map`、呼叫自己 200 層的 closure、用 vector 找 200 以下的質數（46 個） |
+| 18–20 | 每一條會檢查型別的指令的 TYPE_ERROR |
+| 21–23 | `objref`、`objset`、`allocv` 的 BOUNDS |
+| 24–28 | 五條配置指令的 HEAP_FULL：差 8 byte 要 trap，剛好放得下不能 trap |
+| 29 | 同時有兩個錯時先報哪一個 |
+| 2A | HEAP_FULL 之後把 `HL` 往上移，回去重做同一條 `cons` |
+| 2B | 不停 `cons` 到 HEAP_FULL，剛好 3584 個，再全部加起來 |
+
+- trap 的項目也檢查 `EPC`、運算元還在 stack 上；配置指令還檢查 `HP` 和 heap 的內容沒變。
+- `Er09`、編號 `01`：板子上的 CPU 沒有第二批的指令（例如燒到 v1），觸發了 UNIMPL。
+- 沒測中斷。`makeenv` 中間來中斷見 `irq_makeenv`。
+- 在 `tb_cpu` 上約 78 萬拍（`MEM_WAIT` = 0），25 MHz 時約 0.03 秒。`+MAX_STEPS` 要給 12,000,000。
+- `tb_cpu`（`MEM_WAIT` = 0、2）的紀錄和模擬器完全相同。
+- 2026-12-25 在 DE10-Lite 上看到 `PASS2b`。
+- 把某一條指令全部換成 `nop` 或同類的另一條、把運算元加 1、把 otype 換掉，共 75 種，每一種都沒通過。
 
 ## 建議的上板順序
 
@@ -297,7 +323,7 @@ K 大的時候整支程式變慢，上面「在第幾拍拉起 vblank」那張�
 
 ## 沒有測的
 
-- 第二批的 18 條指令（`irq_makeenv` 用到的 `makeenv`、`ldenv` 除外），和 `HEAP_FULL`。12/22 前 CPU 會對它們觸發 UNIMPL。
+- 第二批的 18 條指令和 `HEAP_FULL` 沒有一條一支的測試，只在 `board_selftest2` 裡一起測（2026-12-25），`irq_makeenv` 另外測 `makeenv` 中間來中斷。
 - `DIV_ZERO`：只有 `fxdiv`、`fxmod` 會觸發，它們在 min 版是 UNIMPL。
 - 匯流排的「等一下」：這要 testbench 在讀取時拉住「等一下」，和程式無關。同一支程式在有等和沒等時結果要一樣，所以這裡任何一支都可以拿來用。
 - 中斷在 `irq_vblank`、`irq_makeenv` 的迴圈以外的指令中間拉起的情況（「被中斷的指令沒有只做一半」）：這要 testbench 在不同的拍數拉起待處理。
