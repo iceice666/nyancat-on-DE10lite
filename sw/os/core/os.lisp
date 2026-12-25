@@ -13,6 +13,13 @@
 (define task_started #nil)
 (define ticks 0)
 (define tasks #nil)
+(define curr_task 0)
+
+(define (wrap v d)
+    (if (< v d) v
+        (wrap (- v d) d)
+    )
+)
 
 (define (init-vector i sp hp hl)
     (let (
@@ -50,6 +57,22 @@
     (saved-set! 8 (vector-ref (vector-ref tasks i) 8))
     (mem-set! #xFF40 i)
 )
+(define (next-task)
+    (let loop ((x (wrap (+ curr_task 1) 4)) (left 4))
+       (if (= left 0)
+           -1
+           (if ( = 1 ( vector-ref (vector-ref tasks x) 11 ) )
+               x
+               (loop (wrap (+ x 1) 4) (- left 1)))))
+)
+
+(define (switch)
+    (save-task curr_task)
+    (let ((new_task (next-task)))
+        (set! curr_task new_task)
+        (load-task new_task)
+    )
+)
 
 (define (main) 
     (set! tasks (make-vector 4 0))
@@ -66,6 +89,7 @@
 (define (vblank_handler cause epc)
     (use-os-globals)
     (set! ticks (+ ticks 1))
+    (switch)
     0
 )
 
@@ -82,7 +106,7 @@
                     0
                 )
                 (if (= v 0)
-                    (begin (poke! addr #nil) 0)
+                    (begin (poke! addr #nil) (switch) 0)
                     2
                 ))
             2
