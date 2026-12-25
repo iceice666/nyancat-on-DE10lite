@@ -2,7 +2,7 @@
 
 Dec 16, 2026 · [Brian Duan](https://github.com/iceice666)
 
-> **狀態（2026-12-26 更新）**：OS v1 的骨架和 X1 的排程器寫好了，在 `sw/os/core/`：開機、`yield`、vblank 中斷、最多 4 個 task 輪流執行、出錯停機，在模擬器上用假的程式測過（[sw/tests/os/](../sw/tests/os/README.md)）。還沒做的是中斷裡讀按鈕和更新七段（第 5、6 題）、出錯只結束那個 task（4d）、GC、接上真的程式、上板。做到哪裡見下面的「實作進度」，還沒決定的見「還沒定的事」。本檔只記決定和理由，沒有 OS 的程式碼。OS v1 要做到什麼寫在 [spec.md](spec.md) 的「軟體 → OS」，本檔只寫怎麼做。標「和組員 4 一起定」「全組定」的題目還沒定。
+> **狀態（2026-12-26 更新）**：OS v1 的骨架和 X1 的排程器寫好了，在 `sw/os/core/`：開機、`yield`、vblank 中斷、最多 4 個 task 輪流執行、出錯只結束那個 task，在模擬器上用假的程式測過（[sw/tests/os/](../sw/tests/os/README.md)）。還沒做的是中斷裡讀按鈕和更新七段（第 5、6 題）、stack 的哨兵、GC、接上真的程式、上板。做到哪裡見下面的「實作進度」，還沒決定的見「還沒定的事」。本檔只記決定和理由，沒有 OS 的程式碼。OS v1 要做到什麼寫在 [spec.md](spec.md) 的「軟體 → OS」，本檔只寫怎麼做。標「和組員 4 一起定」「全組定」的題目還沒定。
 
 ## 範圍
 
@@ -29,7 +29,7 @@ OS v1 是功能清單 X1 的第一步（spec v28 從核心的 N5 移過來），
 | task 的 stack 和 heap（3c、3e） | `sw/os/core/os.lisp`、`task.lisp` | 做好，每個 task 照 3e 的表 |
 | 程式的入口表（9e） | `sw/os/core/programs.asm` | 做好；現在只有彩虹貓，其他三格是 0 |
 | X1：task 表、切換（9f） | `sw/os/core/task.lisp` | 做好：vblank 和 `yield` 都會切換到下一個可以跑的 task |
-| X1：出錯只結束那個 task（4d） | | 還沒，現在出錯是整台停機 |
+| X1：出錯只結束那個 task（4d） | `sw/os/core/os.lisp`、`task.lisp` | 做好；被結束的 task 的錯誤還不會顯示在七段 |
 | X1：GC、stack 的哨兵、模擬 UNIMPL 指令 | | 還沒 |
 | 上板 | | 還沒。頂層的 `vblank` 還接固定的 0，要等顯示接上才能測 vblank 切換 |
 
@@ -126,7 +126,7 @@ OS 的 stack 不緊貼 `0xFF00`，它的頂端和 `0xFF00` 之間留一段空隙
 
 粗估 OS v1 每次中斷用 100–200 bytes：進 trap 時返回位址存在 `EPC`，不推上 stack；handler 呼叫 I/O 程式，可能再往下 2–3 層，每層一個 16 bytes 的 frame header 加上參數、local 和暫存的值，大約 30–50 bytes。這是估計，I/O 程式是組員 4 寫的，第 5 題定了、程式寫出來後要在模擬器上量。
 
-2026-12-26 在模擬器上量：handler 用 Lisp 寫、加上切換 task，最多用到 356 bytes（`yield` 切換時），還沒有 I/O 程式。比上面估的多，1 KB 還夠。
+2026-12-26 在模擬器上量：handler 用 Lisp 寫、加上切換 task，最多用到 384 bytes（系統呼叫編號不對、結束 task 時；`yield` 切換是 356 bytes），還沒有 I/O 程式。比上面估的多，1 KB 還夠。
 
 為什麼：1 KB 大約是估計值的 5 倍，I/O 程式比預想的深也夠。位址和大小用 `.equ` 定，X1 要加大時改常數就好，不用現在替 X1 預留。
 
@@ -340,7 +340,7 @@ OS 的 stack 不緊貼 `0xFF00`，它的頂端和 `0xFF00` 之間留一段空隙
 
 ### 4a. 出錯的路是 `rt.trap.halt`
 
-2026-12-21 組員 1 定：`rt.trap.halt` 用組合語言把 `CAUSE` 和 `EPC` 寫進七段（4b），再 `halt`。OS v1 不替第 1–9 格掛出錯的 handler：沒掛 handler 的 trap、handler 回傳 abort，都會走到這裡。
+2026-12-21 組員 1 定：`rt.trap.halt` 用組合語言把 `CAUSE` 和 `EPC` 寫進七段（4b），再 `halt`。OS v1 不替第 1–9 格掛出錯的 handler：沒掛 handler 的 trap、handler 回傳 abort，都會走到這裡。（12/26：X1 掛了，見 4d；handler 回傳 abort 時照樣走到這裡）
 
 為什麼：
 
@@ -407,6 +407,14 @@ OS 的 stack 不緊貼 `0xFF00`，它的頂端和 `0xFF00` 之間留一段空隙
 - 開機時（第一個 task 開始之前）OS 自己出錯也會走到這個 handler。這時沒有 task 可以結束，要直接回傳 abort。
 - 結束的 task 的 stack 和 heap 一直佔著，不收回。
 - HEAP_FULL 要先試 GC，UNIMPL 要先試模擬，做不到才結束 task。GC 和模擬還沒寫之前，兩個都直接結束 task。
+
+2026-12-26 做好：
+
+- `fault_handler`（`os.lisp`）掛在第 1–9 格，和系統呼叫編號不對的兩條路一樣，都呼叫 `end-task`（`task.lisp`），把它的回傳值當成 handler 的回傳值。
+- `end-task` 先看 `task_started`，第一個 task 還沒開始就回傳 abort。接著把目前 task 的狀態改成 2，再找下一個；找不到也回傳 abort。
+- 要先改狀態再找：`next-task` 最後會看到自己，狀態還是 1 的話會選回剛出錯的 task，回去又錯一次。
+- 不呼叫 `save-task`，因為結束的 task 不會再跑。
+- abort 之後由 `rt.trap.halt` 顯示 `CAUSE`、`EPC`，所以停機時看到的是最後一個錯誤。
 
 還沒定：其他 task 還在跑時，七段要不要顯示哪個 task 因為什麼錯誤結束（和第 6 題一起定）。
 
@@ -572,7 +580,7 @@ OS 的 stack 不緊貼 `0xFF00`，它的頂端和 `0xFF00` 之間留一段空隙
 
 為什麼：和其他錯誤一樣處理，不用多寫程式，錯了馬上看得出來。回傳錯誤值行不通：參數放在 stack 上（8a），OS 不知道一個不認得的編號帶了幾個參數，只能拿掉編號，參數會留在呼叫者的 stack 上。
 
-代價：到 X1，一支程式呼叫錯會停掉整台機器，和第 4 題的代價一樣，到時一起改。
+代價：到 X1，一支程式呼叫錯會停掉整台機器，和第 4 題的代價一樣，到時一起改。（12/26 改好：只結束呼叫的那個 task，見 4d）
 
 沒選的做法：像 Linux 回傳 `-ENOSYS` 再繼續跑。Linux 用暫存器傳參數，不用清；我們要清就得規定每次都多推一個「參數個數」，只為了處理呼叫錯的情況。
 
@@ -720,7 +728,7 @@ trap 進來時 `GB` 還是被中斷的 task 的。`rt.dispatch` 不動 `GB`；ha
 | 0–8 | 存放區的第 0–8 格 | 編號和 9e 一樣，第 5、7 格（TVEC、CAUSE）空著。放 `saved-ref` 讀出來的值：`ENV` 照原樣，其他是 FIXNUM |
 | 9 | stack 的起點 | GC 掃 stack 用 |
 | 10 | heap 的起點 | GC 用。`HP` 會往上移，不能代替。哨兵在這個位址減 4（3e） |
-| 11 | 狀態 | 0 沒有程式、1 可以跑、2 已結束（4d，還沒有程式會寫 2） |
+| 11 | 狀態 | 0 沒有程式、1 可以跑、2 已結束（4d，`end-task` 寫的） |
 
 切換 task：把存放區搬進目前 task 的 vector，再把下一個 task 的 vector 搬進存放區，寫「目前 task」暫存器（`0xFF40`），回傳 resume（9c）。
 
@@ -731,7 +739,7 @@ trap 進來時 `GB` 還是被中斷的 task 的。`rt.dispatch` 不動 `GB`；ha
 - `next-task` 從目前 task 的下一個開始，過了 3 回到 0，找第一個狀態是 1 的；最後才輪到自己，所以只有一個 task 時會選到自己。最多看 4 個，都不行回傳 −1。
 - `switch-task` 先存目前的 task，再改目前 task 的編號（`curr_task`），再搬下一個進來。先改編號的話，狀態會存進別的 task 的 vector。
 - vblank 和 `yield` 都呼叫 `switch-task`。`yield` 要先把回傳值 `#nil` 寫到呼叫者的 stack 上再切換，因為切換後存放區的 `SP` 是別的 task 的。
-- `switch-task` 沒有處理 −1：現在呼叫它的 task 自己一定可以跑，不會發生。
+- `switch-task` 沒有處理 −1：呼叫它的 task 自己一定可以跑，不會發生。task 出錯時走的是 `end-task`，那裡有處理（4d）。
 
 為什麼：
 
@@ -771,9 +779,9 @@ trap 進來時 `GB` 還是被中斷的 task 的。`rt.dispatch` 不動 `GB`；ha
 - [ ] 7a. 程式碼從 `0x204` 還是 `0x400` 開始：handlers.asm 現在從 `0x204` 開始，spec 寫 `0x400`。改 spec 要全組同意（第 7 題）
 - [x] 7b. OS 的 handler（vblank、系統呼叫；出錯不掛，見第 4a 題）什麼時候掛進 `rt.handlers`（第 7 題）：在 OS 的 `main` 裡，執行 `trap user` 開始第一個 task 之前（2026-12-25，照 `os.lisp` 寫上）。那時中斷還沒打開，不會有 handler 沒掛好就進中斷的情況。handler 的 closure 配在 OS 的 heap（3b）
 - [x] 3e. task 的 heap 放在哪裡、多大（第 3c 題）：2026-12-25 定了，見 3e。大小要再問組員 2、組員 3
-- [ ] 9d. Lisp 的 handler 寫好後，在模擬器上重新量 OS stack 要多大（第 2b、9 題）。12/26 量到 356 bytes；I/O 程式、4d、GC 寫好後要再量
+- [ ] 9d. Lisp 的 handler 寫好後，在模擬器上重新量 OS stack 要多大（第 2b、9 題）。12/26 量到 384 bytes；I/O 程式、GC 寫好後要再量
 - [ ] 10a. OS 給程式掛 handler 的介面：系統呼叫的編號和參數、handler 在 trap 裡還是交回程式執行、哪些 cause 給程式掛、Lisp 的名字和 IDE 積木列哪一個（第 10 題）
 
 ---
 
-本檔由 Claude 依 2026-12-16 與 Brian Duan 的討論整理。第 1–4、2a–2c、7、8、8a–8d 題的選擇是 Brian 做的（2a–2c 的做法、建議和 100–200 bytes 的估計是 Claude 提的，Brian 選了留空隙、1 KB 和 `0xF800`–`0xFBFF`）（3a 的 `HP`、`HL`、`ENV` 是 Claude 提的，Brian 沒有反對）；第 3 題的主流 OS 做法是 Claude 依一般知識整理的說明，沒有另外查證原始碼；第 2 題原本最後一段的提醒（stack 貼著 `0xFF00` 放會寫進 I/O 暫存器，現在寫在第 2a 題）、「換 stack 之前還是會在舊的 stack 上寫一點東西」這個代價是 Claude 整理時補的，要負責人確認。第 7 題 2026-12-21 依 Brian 的決定（OS 改用 `tools/lispc/rt/handlers.asm`）由 Claude 改寫，handlers.asm 的行為照檔案開頭的說明和 `tools/lispc/tests/rt_handlers.rs` 寫；第 1、2c、3、4、8 題受影響的地方和 7a–7c 是 Claude 整理的，都還沒定，要負責人確認。第 3b、3c 題（2026-12-21）是 Brian 的決定：位置從 Claude 列的三個選項裡選了 `0xF400`–`0xF7FF`，task 另外一段；理由、代價和 3e 是 Claude 整理的，要負責人確認。第 3d 題（2026-12-21）是 Brian 的決定（用 `bootstrap.asm`，是 Claude 提的兩種做法之一）；理由、代價是 Claude 整理的，要負責人確認。第 9e 題（2026-12-21）是 Brian 照 Claude 的建議定的，理由和代價是 Claude 整理的。第 9c、9f 題（2026-12-21）是 Brian 從 Claude 列的選項裡選的（存放區用 label、做法 C、狀態表等 X1）；理由、代價和 9e 是 Claude 整理的，要負責人確認。第 8h、3g、3h 題（2026-12-21）是 Brian 同意 Claude 的提案，`os/` 是 Brian 定的；理由和代價是 Claude 整理的，要負責人確認。第 8e、8f、8g 題（2026-12-21）是 Brian 從 Claude 列的選項裡選的；`mem-ref`、`mem-set!` 讀不了 tagged 值的分析、代價和 8h 是 Claude 整理的，要負責人確認。第 3 題的修改和第 3f 題（2026-12-21）是 Brian 同意 Claude 的提案（經過 `trap user`、開機和切換 task 共用組合語言函式、留在 `0x10000`）；打開 IE 的空檔、理由和 3g 是 Claude 整理的，要負責人確認。第 4a、4b、4c 題（2026-12-21）是 Brian 從 Claude 列的選項裡選的；七段左右怎麼排（4b）、理由和代價是 Claude 整理的，要負責人確認。第 10 題（2026-12-21）是 Brian 的決定，下面列的還沒定的事是 Claude 整理的。第 9、9a、9b 題（2026-12-21）是 Brian 的決定：trap 裡用 Lisp、handler 用 OS 的 stack、`GB` 由 handler 自己處理；只能用哪一部分 Lisp 的清單、9a 切換 task 的做法、9b 的代價和 9c、9d 是 Claude 整理的，要負責人確認。2026-12-25 由 Claude 依 Brian 寫好的 `sw/os/core/`、`syscall.asm` 更新：加上「實作進度」，更正 3a 的 `ENV`，3d 補 `ENV` 和完整的組譯順序，3h、8h、9e 的路徑和 label 前綴照實際的檔案改，7b 照 `os.lisp` 寫上；理由是 Claude 整理的，要負責人確認。同日第 3e 題是 Brian 從 Claude 列的兩種分法裡選的；各段的大小是 Claude 估的，理由和代價是 Claude 整理的，要負責人確認。第 4d、9f 題（2026-12-25）是 Brian 決定的（9f 從 Claude 列的兩種做法裡選）；格子的排法、理由和代價是 Claude 整理的，要負責人確認。2026-12-26 由 Claude 依 Brian 寫好的排程器更新：實作進度、第 3 題的開機步驟、9e 的 `task-entry`、9f 的做法；2b、9d、9f 的數字是 Claude 在模擬器上量的；入口表自己一個檔案是 Claude 建議的，理由是 Claude 整理的，要負責人確認。
+本檔由 Claude 依 2026-12-16 與 Brian Duan 的討論整理。第 1–4、2a–2c、7、8、8a–8d 題的選擇是 Brian 做的（2a–2c 的做法、建議和 100–200 bytes 的估計是 Claude 提的，Brian 選了留空隙、1 KB 和 `0xF800`–`0xFBFF`）（3a 的 `HP`、`HL`、`ENV` 是 Claude 提的，Brian 沒有反對）；第 3 題的主流 OS 做法是 Claude 依一般知識整理的說明，沒有另外查證原始碼；第 2 題原本最後一段的提醒（stack 貼著 `0xFF00` 放會寫進 I/O 暫存器，現在寫在第 2a 題）、「換 stack 之前還是會在舊的 stack 上寫一點東西」這個代價是 Claude 整理時補的，要負責人確認。第 7 題 2026-12-21 依 Brian 的決定（OS 改用 `tools/lispc/rt/handlers.asm`）由 Claude 改寫，handlers.asm 的行為照檔案開頭的說明和 `tools/lispc/tests/rt_handlers.rs` 寫；第 1、2c、3、4、8 題受影響的地方和 7a–7c 是 Claude 整理的，都還沒定，要負責人確認。第 3b、3c 題（2026-12-21）是 Brian 的決定：位置從 Claude 列的三個選項裡選了 `0xF400`–`0xF7FF`，task 另外一段；理由、代價和 3e 是 Claude 整理的，要負責人確認。第 3d 題（2026-12-21）是 Brian 的決定（用 `bootstrap.asm`，是 Claude 提的兩種做法之一）；理由、代價是 Claude 整理的，要負責人確認。第 9e 題（2026-12-21）是 Brian 照 Claude 的建議定的，理由和代價是 Claude 整理的。第 9c、9f 題（2026-12-21）是 Brian 從 Claude 列的選項裡選的（存放區用 label、做法 C、狀態表等 X1）；理由、代價和 9e 是 Claude 整理的，要負責人確認。第 8h、3g、3h 題（2026-12-21）是 Brian 同意 Claude 的提案，`os/` 是 Brian 定的；理由和代價是 Claude 整理的，要負責人確認。第 8e、8f、8g 題（2026-12-21）是 Brian 從 Claude 列的選項裡選的；`mem-ref`、`mem-set!` 讀不了 tagged 值的分析、代價和 8h 是 Claude 整理的，要負責人確認。第 3 題的修改和第 3f 題（2026-12-21）是 Brian 同意 Claude 的提案（經過 `trap user`、開機和切換 task 共用組合語言函式、留在 `0x10000`）；打開 IE 的空檔、理由和 3g 是 Claude 整理的，要負責人確認。第 4a、4b、4c 題（2026-12-21）是 Brian 從 Claude 列的選項裡選的；七段左右怎麼排（4b）、理由和代價是 Claude 整理的，要負責人確認。第 10 題（2026-12-21）是 Brian 的決定，下面列的還沒定的事是 Claude 整理的。第 9、9a、9b 題（2026-12-21）是 Brian 的決定：trap 裡用 Lisp、handler 用 OS 的 stack、`GB` 由 handler 自己處理；只能用哪一部分 Lisp 的清單、9a 切換 task 的做法、9b 的代價和 9c、9d 是 Claude 整理的，要負責人確認。2026-12-25 由 Claude 依 Brian 寫好的 `sw/os/core/`、`syscall.asm` 更新：加上「實作進度」，更正 3a 的 `ENV`，3d 補 `ENV` 和完整的組譯順序，3h、8h、9e 的路徑和 label 前綴照實際的檔案改，7b 照 `os.lisp` 寫上；理由是 Claude 整理的，要負責人確認。同日第 3e 題是 Brian 從 Claude 列的兩種分法裡選的；各段的大小是 Claude 估的，理由和代價是 Claude 整理的，要負責人確認。第 4d、9f 題（2026-12-25）是 Brian 決定的（9f 從 Claude 列的兩種做法裡選）；格子的排法、理由和代價是 Claude 整理的，要負責人確認。2026-12-26 由 Claude 依 Brian 寫好的排程器更新：實作進度、第 3 題的開機步驟、9e 的 `task-entry`、9f 的做法；2b、9d、9f 的數字是 Claude 在模擬器上量的；入口表自己一個檔案是 Claude 建議的，理由是 Claude 整理的，要負責人確認。同日再依 Brian 寫好的 `end-task`、`fault_handler` 更新 4d、4a、8c 和實作進度，並寫上拆成 `os.lisp`、`task.lisp`（3h，Brian 要求拆的，接起來再編的做法是 Claude 選的）；理由是 Claude 整理的，要負責人確認。
