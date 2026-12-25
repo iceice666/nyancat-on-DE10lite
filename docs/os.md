@@ -26,9 +26,9 @@ OS v1 是功能清單 X1 的第一步（spec v28 從核心的 N5 移過來），
 | 系統呼叫的包裝（8g、8h） | `tools/lispc/rt/syscall.asm` | 只有 `syscall0`；`syscall1`–`syscall3` 用到再加 |
 | 開始第一個 task、`yield`、不認得的編號（3、3g、8b–8d） | `sw/os/core/os.lisp` | 做好 |
 | vblank 的 handler | `sw/os/core/os.lisp` | `ticks` 加 1、切換 task；按鈕和七段等第 5、6 題 |
-| task 的 stack 和 heap（3c、3e） | `sw/os/core/os.lisp` | 做好，每個 task 照 3e 的表 |
+| task 的 stack 和 heap（3c、3e） | `sw/os/core/os.lisp`、`task.lisp` | 做好，每個 task 照 3e 的表 |
 | 程式的入口表（9e） | `sw/os/core/programs.asm` | 做好；現在只有彩虹貓，其他三格是 0 |
-| X1：task 表、切換（9f） | `sw/os/core/os.lisp` | 做好：vblank 和 `yield` 都會切換到下一個可以跑的 task |
+| X1：task 表、切換（9f） | `sw/os/core/task.lisp` | 做好：vblank 和 `yield` 都會切換到下一個可以跑的 task |
 | X1：出錯只結束那個 task（4d） | | 還沒，現在出錯是整台停機 |
 | X1：GC、stack 的哨兵、模擬 UNIMPL 指令 | | 還沒 |
 | 上板 | | 還沒。頂層的 `vblank` 還接固定的 0，要等顯示接上才能測 vblank 切換 |
@@ -45,7 +45,7 @@ OS v1 是功能清單 X1 的第一步（spec v28 從核心的 N5 移過來），
 | 3 | 開機後怎麼讓彩虹貓開始跑 | 共用 vblank handler 的出口：開機時把彩虹貓的起始狀態寫好，跳到出口那一段（12/21 改：OS 的 `main` 掛好 handler 後執行 `trap user`，用 OS 內部的「開始第一個 task」編號；第 128 格的 handler 把彩虹貓的起始狀態寫進 `rt.dispatch` 的存放區，再回傳 resume，由 `rt.dispatch` 的出口換上去（9c）。開機和切換 task 共用這條出口） | 2026-12-16，組員 1 定；2026-12-21 改兩次 |
 | 3f | 開機時用哪一段 stack | reset 的 `0x10000`，`bootstrap.asm` 不換 | 2026-12-21，組員 1 定 |
 | 3g | 「開始第一個 task」的編號 | −1，OS 內部用；只在開機時有效，之後當成不認得的編號；不帶參數 | 2026-12-21，組員 1 定 |
-| 3h | OS 的檔案放在哪裡 | `sw/os/core/`：`bootstrap.asm`、`os.lisp`、`sys.asm`、`programs.asm`（12/25 改，原本是 `os/`；`programs.asm` 是 12/26 加的） | 2026-12-21，組員 1 定；2026-12-25 改 |
+| 3h | OS 的檔案放在哪裡 | `sw/os/core/`：`bootstrap.asm`、`os.lisp`、`task.lisp`、`sys.asm`、`programs.asm`（12/25 改，原本是 `os/`；`programs.asm`、`task.lisp` 是 12/26 加的） | 2026-12-21，組員 1 定；2026-12-25 改 |
 | 3a | 開機時還要設哪些暫存器 | OS 把 `HP`、`HL` 設成 0、`ENV` 設成 `#nil`；`GB` 由彩虹貓自己設（12/21 改：`HP`、`HL` 不再設成 0，見 3b、3c；12/25 更正：`ENV` 原本寫 0） | 2026-12-16，組員 1 定；2026-12-21 改；2026-12-25 更正 |
 | 3b | OS 自己的 heap | `0xF400`–`0xF7FF`（1 KB），OS 一開始就設 `HP`、`HL`；Lisp handler 的 closure 配在這裡 | 2026-12-21，組員 1 定 |
 | 3c | 交給 task 時 `HP`、`HL` | task 另外一段 heap，交給 task 前換成那一段；位址和大小見 3e | 2026-12-21，組員 1 定 |
@@ -312,6 +312,8 @@ OS 的 stack 不緊貼 `0xFF00`，它的頂端和 `0xFF00` 之間留一段空隙
 - **檢查 `EPC`**：OS 開機時用一段專用的 `trap user`，handler 看 `EPC` 是不是那個位置。不用全域變數；但 handler 要寫死一個 label 的位址。
 
 ### 3h. OS 的檔案放在 `sw/os/core/`
+
+> **12/26**：OS 的 Lisp 程式分成兩個檔案。`os.lisp` 是 `main`、handler 和全部的 `extern`；`task.lisp` 是 task 表和存、載入、切換、結束 task。lispc 一次只編一個檔案，所以編譯前先把 `task.lisp` 接在 `os.lisp` 後面，接好的檔案一樣要叫 `os.lisp`（9e），現在由 `sw/tests/os/check.py` 做。兩個檔案共用同一個 `os.globals`，全域變數互相看得到。
 
 > **12/25**：實際放在 `sw/os/core/`，不是下面 12/21 寫的 repo 最上層的 `os/`（組員 1 定）。在 SLM32 上跑的程式都放在 `sw/`，OS 核心和組員 4 的 I/O 程式（`sw/os/io/`）分開，照 [project-structure.md](project-structure.md)。
 
@@ -711,7 +713,7 @@ trap 進來時 `GB` 還是被中斷的 task 的。`rt.dispatch` 不動 `GB`；ha
 
 ### 9f. 每個 task 一個 vector，放在 OS 的 heap
 
-2026-12-25 組員 1 定（X1）：每個 task 的狀態存在一個 Lisp vector 裡，OS 開機時用 `rt.make_vector` 配在 OS 的 heap（3b）。格子的排法是 Claude 提的，12/26 照這樣寫進 `os.lisp`：
+2026-12-25 組員 1 定（X1）：每個 task 的狀態存在一個 Lisp vector 裡，OS 開機時用 `rt.make_vector` 配在 OS 的 heap（3b）。格子的排法是 Claude 提的，12/26 照這樣寫進 `task.lisp`：
 
 | 格 | 內容 | 說明 |
 | --- | --- | --- |
@@ -722,14 +724,14 @@ trap 進來時 `GB` 還是被中斷的 task 的。`rt.dispatch` 不動 `GB`；ha
 
 切換 task：把存放區搬進目前 task 的 vector，再把下一個 task 的 vector 搬進存放區，寫「目前 task」暫存器（`0xFF40`），回傳 resume（9c）。
 
-`os.lisp` 的做法（2026-12-26 做好）：
+`task.lisp` 的做法（2026-12-26 做好；同日從 `os.lisp` 拆出來，見 3h）：
 
-- `main` 在掛 handler 之前用 `init-vector` 建好 4 個 vector，放進全域變數 `tasks`（也是 vector，第 i 格是 task i）。入口是 0 的 task，狀態是 0。
+- `os.lisp` 的 `main` 在掛 handler 之前用 `init-vector` 建好 4 個 vector，放進全域變數 `tasks`（也是 vector，第 i 格是 task i）。入口是 0 的 task，狀態是 0。
 - `save-task`、`load-task` 搬第 0–4、6、8 格。第 9–11 格不屬於存放區，不搬。
 - `next-task` 從目前 task 的下一個開始，過了 3 回到 0，找第一個狀態是 1 的；最後才輪到自己，所以只有一個 task 時會選到自己。最多看 4 個，都不行回傳 −1。
-- `switch` 先存目前的 task，再改目前 task 的編號（`curr_task`），再搬下一個進來。先改編號的話，狀態會存進別的 task 的 vector。
-- vblank 和 `yield` 都呼叫 `switch`。`yield` 要先把回傳值 `#nil` 寫到呼叫者的 stack 上再切換，因為切換後存放區的 `SP` 是別的 task 的。
-- `switch` 還沒處理 −1：現在呼叫它的 task 自己一定可以跑，不會發生。做 4d 時要處理。
+- `switch-task` 先存目前的 task，再改目前 task 的編號（`curr_task`），再搬下一個進來。先改編號的話，狀態會存進別的 task 的 vector。
+- vblank 和 `yield` 都呼叫 `switch-task`。`yield` 要先把回傳值 `#nil` 寫到呼叫者的 stack 上再切換，因為切換後存放區的 `SP` 是別的 task 的。
+- `switch-task` 沒有處理 −1：現在呼叫它的 task 自己一定可以跑，不會發生。
 
 為什麼：
 
