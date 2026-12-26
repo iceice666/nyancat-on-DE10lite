@@ -608,7 +608,7 @@ v1 不受影響：只有 `yield`，編號 0，`pushi 0` 和 `pushraw 0` 都是 `
 在 trap 裡任何 trap 都會讓 CPU 停機，所以 handler 和它呼叫到的函式只能用一部分 Lisp：
 
 - 不配置記憶體：不能用 `cons`、會抓變數的 `lambda`、被抓又被 `set!` 的變數（會放進盒子）、用到外面變數的 named let。
-- 不用 `[opt]` 指令：用 `min-profile` 編（tail call 變成 `call` 加 `ret`），不能用 `*`、`/`、`mod`，要自己寫成移位和加法。
+- 不用 `[opt]` 指令：用 `min-profile` 編（tail call 變成 `call` 加 `ret`），不能用 `/`、`mod`，要自己寫成移位和加減法。`*` 從 2026-12-26 起可以用，因為 CPU 用硬體做 `fxmul`；`v1` tag 的 CPU 不行。
 - 不能出現型別錯誤或 overflow。
 
 為什麼：想在模擬器上寫、測 OS，也能用 IDE 的積木，少掉手寫組合語言的麻煩。違反上面的限制時模擬器會 double fault（狀態碼 1），用 `emu --min` 跑和 min 版 CPU 一樣。
