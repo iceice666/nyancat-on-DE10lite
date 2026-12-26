@@ -469,7 +469,7 @@ SDRAM 是 64 MB、16-bit 資料寬度：4 個 bank × 8,192 row × 1,024 column�
 | --- | --- | --- | --- |
 | 進階 I/O 整合 | 5% | X2：Bad Apple 從 SDRAM 讀影格，再由 CPU 畫到 VGA | 這樣算不算「VGA 和 SDRAM 有實質互動」要問助教 |
 | 降低資源 | 10% | 不排專門的工作，只訂一條規則：任何人要把自己的模組改小之前，先 commit、打 tag、留 fitter report。核心完成後看 fitter report 哪個模組最大、開發過程有沒有自然出現「先寫直覺的版本、後來改小」的例子，有就拿來報 | 提案。可能最後沒有東西可以報 |
-| 效能提升 | 10% | 把軟體做的乘法改成硬體做（v29）。改善前是 `c31f791`：CPU 沒有 `fxmul`，要乘法的程式只能自己用移位和加法寫，就像現在沒有 `mod`，只能自己寫一個 wrap 代替。改善後用 MAX 10 內建的乘法器在 CPU 裡做 `fxmul`（2026-12-26 做好，還沒上板），程式直接寫 `(* a b)`。同一支程式只換掉乘法那一段，量兩版的速度 | 提案。用 16 × 16 的矩陣乘法量，見 [sw/tests/bench/](../sw/tests/bench/README.md)；彩虹貓不太用乘法，所以另外寫。模擬的結果是快 2.61 倍（`tb_cpu` 的拍數），還沒上板。`c31f791` 的 tag 是 `bonus-mul-before`；兩版都還要留 fitter report 和 timing report，改善後的版本還要打 tag |
+| 效能提升 | 10% | 把軟體做的乘法改成硬體做（v29）。改善前是 `c31f791`：CPU 沒有 `fxmul`，要乘法的程式只能自己用移位和加法寫，就像現在沒有 `mod`，只能自己寫一個 wrap 代替。改善後用 MAX 10 內建的乘法器在 CPU 裡做 `fxmul`（2026-12-26 做好並上板），程式直接寫 `(* a b)`。同一支程式只換掉乘法那一段，量兩版的速度 | 提案。用 16 × 16 的矩陣乘法量，見 [sw/tests/bench/](../sw/tests/bench/README.md)；彩虹貓不太用乘法，所以另外寫。DE10-Lite 上實測 88 秒變 34 秒，快約 2.6 倍，和 `tb_cpu` 的拍數（2.61 倍）一致。tag 是 `bonus-mul-before`（`c31f791`）和 `bonus-mul-after`（`97cd2a2`）；fitter report 和 timing report 兩版都編譯過，交報告前要備份 |
 
 各項的理由：
 
@@ -592,7 +592,7 @@ Brian 的提案，要全組同意（每一題的理由見 [interfaces.md](interf
 - [ ] Bad Apple 的解析度、fps 和壓縮方式
 - [ ] TinyLM 的模型大小。乘法用 `fxmul`，已經用 MAX 10 內建的乘法器做（v29）
 - [ ] assembler 和模擬器哪一天要能用
-- [ ] 效能提升的 bonus 用矩陣乘法量（v29，`sw/tests/bench/`）；上板實測兩版的時間
+- [x] 效能提升的 bonus 用矩陣乘法量（v29，`sw/tests/bench/`）；上板實測兩版的時間：88 秒、34 秒（2026-12-26）
 - [ ] OS v1 裡，trap 的進出（組員 1）和中斷裡的 I/O 程式（組員 4）怎麼接：怎麼呼叫、各自能用哪些 stack 和暫存器；出錯時顯示 `CAUSE` 的程式歸誰寫
 - [ ] OS v1 裡，七段和 LED 哪些給 OS、哪些給彩虹貓
 - [ ] UNIMPL 的 handler 哪一天要能用
