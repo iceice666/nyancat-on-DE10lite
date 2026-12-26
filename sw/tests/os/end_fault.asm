@@ -1,6 +1,6 @@
 ; Tasks that fault end, and the others keep running (docs/os.md 4d). Task 0
 ; counts and yields. Task 1 faults with TYPE_ERROR, task 2 with BOUNDS and
-; task 3 with UNIMPL (`*` in the min CPU). Each writes a mark first. No task
+; task 3 with UNIMPL (`/`, which the CPU does not have). Each writes a mark first. No task
 ; that ended runs again: its mark would go up a second time if it started
 ; again, and the word after the fault would be written if it went on.
 ; Stack: marks of tasks 1, 2, 3 (1 each), the "went on" word (0), and the
@@ -70,7 +70,7 @@ three.start:
         store_abs t.mark3
         pushi 6
         pushi 7
-        fxmul                   ; UNIMPL
+        fxdiv                   ; UNIMPL
         jmp t.bad
 t.bad:
         pushraw 1
