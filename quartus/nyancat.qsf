@@ -63,6 +63,9 @@ set_global_assignment -name VERILOG_FILE ../rtl/cpu/write_data_selector.v
 set_global_assignment -name VERILOG_FILE ../rtl/io/bus_decoder.v
 set_global_assignment -name VERILOG_FILE ../rtl/io/io_periph.v
 
+# ---- sdram ----
+set_global_assignment -name VERILOG_FILE ../rtl/sdram/sdram_bridge.v
+
 # ---- display ----
 set_global_assignment -name VERILOG_FILE ../rtl/display/buffer_ram.v
 set_global_assignment -name VERILOG_FILE ../rtl/display/frame_buffer.v
