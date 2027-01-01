@@ -31,6 +31,9 @@ module nyancat_top (
     wire        io_we;
     wire [31:0] ram_readback;
     wire [31:0] io_readback;
+    wire [31:0] io_result;
+    wire [31:0] mac_result;
+    wire        mac_result_select;
     wire [31:0] cpu_readback;
     wire        wait_request;
     wire        fb_we;
@@ -127,7 +130,7 @@ module nyancat_top (
         .write_data     (write_data),
         .io_re          (io_re),
         .io_we          (io_we),
-        .io_readback    (io_readback),
+        .io_readback    (io_result),
         .vblank         (vblank),
         .vblank_pending (vblank_pending),
         .irq_accepted   (irq_accepted),
@@ -146,6 +149,19 @@ module nyancat_top (
         .display_task   (display_task),
         .swap_req       (swap_req)
     );
+
+    mac_periph u_mac_periph(
+        .clk (clk),
+        .reset (reset),
+        .io_re (io_re),
+        .io_we (io_we),
+        .address (address),
+        .write_data (write_data),
+        .result_select (mac_result_select),
+        .result (mac_result)
+    );
+
+    assign io_readback = mac_result_select ? mac_result : io_result;
 
     vga_timing u_vga_timing (
         .clock   (clk),
