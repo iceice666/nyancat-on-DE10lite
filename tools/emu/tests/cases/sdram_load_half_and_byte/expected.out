@@ -1,0 +1,15 @@
+out 0x00000011
+out 0x00000044
+out 0x00004433
+halt at 0x00000044
+sp     0x00010000
+fp     0x00000000
+hp     -
+hl     -
+env    -
+tvec   0x00000000
+epc    -
+cause  -
+gb     -
+status 0x00000000
+stack  (empty)

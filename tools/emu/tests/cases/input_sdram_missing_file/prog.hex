@@ -1,0 +1,3 @@
+// input_sdram_missing_file: 資料檔不存在。: 資料檔有問題，模擬器在執行程式之前就用狀態碼 64 結束。
+// stdout 不印東西，原因印到 stderr，judge 不比對。
+01000000  // 00000000  halt

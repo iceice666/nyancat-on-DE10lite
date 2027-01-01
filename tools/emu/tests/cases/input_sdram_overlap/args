@@ -1,0 +1,1 @@
+--sdram-at 0 a.bin --sdram-at 4 b.bin

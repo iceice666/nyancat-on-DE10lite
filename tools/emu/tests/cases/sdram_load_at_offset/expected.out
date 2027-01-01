@@ -1,0 +1,14 @@
+out 0xddccbbaa
+out 0x05060708
+error at 0x00000034: no sdram data 0x040000fc
+sp     0x00010004
+fp     0x00000000
+hp     -
+hl     -
+env    -
+tvec   0x00000000
+epc    -
+cause  -
+gb     -
+status 0x00000000
+stack  0x040000fc

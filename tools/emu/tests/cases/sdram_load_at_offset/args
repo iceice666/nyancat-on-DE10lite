@@ -1,0 +1,1 @@
+--sdram a.bin --sdram-at 0x100 b.bin

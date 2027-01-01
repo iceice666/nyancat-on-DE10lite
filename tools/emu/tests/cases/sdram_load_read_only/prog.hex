@@ -1,0 +1,9 @@
+// sdram_load_read_only: 載入了資料的 SDRAM 對 CPU 還是唯讀，store_32 照樣報 write sdram。
+// 停在 store_32 自己的位址 0x10，位址和值都還在 stack 上，狀態碼 2。
+// 每行：機器碼  // 位址  指令  說明
+11000001  // 00000000  pushraw 0x0001
+1100001a  // 00000004  pushraw 0x001a
+26000000  // 00000008  rshl                 ; 0x04000000
+1100002a  // 0000000c  pushraw 0x002a
+55000000  // 00000010  store_32             ; 寫 SDRAM -> write sdram
+01000000  // 00000014  halt                 ; 不會執行到

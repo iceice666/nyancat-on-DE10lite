@@ -31,7 +31,7 @@ JUDGE_CASE=trap cargo test -p emu --test judge           # 只跑資料夾名稱
 | `prog.hex` | 程式。`$readmemh` 的格式，一行一個 32 位元的字，第 N 行在位址 `4 × N`。開頭的註解寫這個測試在測什麼，每一行後面寫位址和原本的指令。只有 `input_missing_file` 故意沒有這個檔案 |
 | `expected.out` | 照規格檔手算的 stdout |
 | `expected.code` | 預期的狀態碼 |
-| `args` | （可以沒有）多給模擬器的參數，用空白隔開 |
+| `args` | （可以沒有）多給模擬器的參數，用空白隔開。參數用到的資料檔也放在同一個資料夾：judge 把工作目錄設成那個資料夾，所以 `args` 裡寫檔名就好（例如 `--sdram image.bin`） |
 | `expected.trace` | （可以沒有）照規格檔手算的每條指令的紀錄，一行四欄：`PC`、機器碼、`SP`、TOS |
 
 judge 把有 `expected.code` 的資料夾都當成一個測試。
@@ -177,6 +177,10 @@ stdout 要是空的，原因印到 stderr，judge 不比對 stderr。
 | --- | --- |
 | `input_bad_hex` | `.hex` 裡有一行 `nothex`，不是十六進位數字 |
 | `input_missing_file` | 資料夾裡沒有 `prog.hex`，judge 照樣把路徑傳給模擬器 |
+| `input_sdram_missing_file` | `--sdram` 給的 SDRAM 資料檔不存在 |
+| `input_sdram_misaligned` | `--sdram-at 2`：SDRAM 的起始位移不是 4 的倍數 |
+| `input_sdram_overlap` | `--sdram-at 0 a.bin --sdram-at 4 b.bin`：`a.bin` 8 bytes 佔 byte 0–7，`b.bin` 放在 byte 4，兩個資料檔重疊 |
+| `input_sdram_past_end` | `--sdram-at 0x3fffffc tail.bin`：那個位移只剩 4 bytes 的空間，`tail.bin` 有 6 bytes |
 
 ### 指令數上限（`--max-steps`，寫在 `args`）
 
@@ -317,6 +321,24 @@ stdout 要是空的，原因印到 stderr，judge 不比對 stderr。
 | `min_tailcallc_unimpl` | `--min` 時 UNIMPL 最先 | `CAUSE` = 9，不檢查 closure 和 frame |
 
 標「提案」的兩個測試測的是檢查的順序，全組決定不一樣的話要改。
+
+### SDRAM 的資料檔（`--sdram`、`--sdram-at`，寫在 `args`）
+
+第三版的功能：`--sdram <檔案>` 從 SDRAM 的開頭 `0x04000000` 載入一個檔案；`--sdram-at <位移> <檔案>` 從 SDRAM 裡面的 byte 位移載入，可以重複給，位移寫十進位或 `0x` 開頭的十六進位。資料格式照 emulator.md 的「SDRAM 的位址」：一個 32 位元的字是 4 bytes，小端（byte 0 是最低 8 位元），檔案最後不滿 4 bytes 的補 0，資料檔沒蓋到的字讀它報 `no sdram data`。
+
+測試資料夾裡的 `.bin` 是輸入資料，不是答案；`expected.out` 是把位元組照小端一個一個拼出來的。
+
+| 測試 | 測什麼 | 答案的重點 |
+| --- | --- | --- |
+| `sdram_load_words` | `--sdram` 從 `0x04000000` 載入 8 bytes（`11 22 33 44 55 66 77 88`），讀前兩個字 | `0x04000000` → `0x44332211`、`0x04000004` → `0x88776655`。大端的話兩個字都會反過來 |
+| `sdram_load_padding` | 6 bytes 的檔案：第二個字後面補 0；資料檔沒蓋到的字 | `0x04030201`、`0x00000605`；`0x04000008` 報 `no sdram data`，狀態碼 2，位址還在 stack 上 |
+| `sdram_load_at_offset` | `--sdram a.bin` 加 `--sdram-at 0x100 b.bin`：兩個檔案在不同位移，位移是 byte 而且可以寫十六進位 | `0x04000000` → `0xddccbbaa`、`0x04000100` → `0x05060708`；中間的 `0x040000fc` 報 `no sdram data`。位移被當成字的編號而不是 byte 的話會讀錯位置 |
+| `sdram_load_last_word` | `--sdram-at 67108856 tail.bin`：位移寫十進位，正好是 `0x3fffff8`，檔案跨到 SDRAM 的最後一個字 `0x07fffffc` | `0x07fffff8` → `0x0d0c0b0a`、`0x07fffffc` → `0x00000f0e`（補 0 的尾巴）。位移算成 `0x4000000` 的話放不進去，會是狀態碼 64 |
+| `sdram_load_half_and_byte` | SDRAM 的資料用 `load_8`、`load_16` 讀，位元組順序和主記憶體一樣是小端 | `load_8 0x04000000` → `0x11`、`load_8 0x04000003` → `0x44`、`load_16 0x04000002` → `0x4433` |
+| `sdram_load_read_only` | 載入過資料的 SDRAM 還是唯讀 | `store_32` 寫 `0x04000000` 報 `write sdram`，狀態碼 2 |
+| `sdram_load_empty_file` | 資料檔是 0 bytes，等於什麼都沒載入 | 讀 `0x04000000` 報 `no sdram data`，狀態碼 2 |
+
+`sdram_load_empty_file` 和四個 `input_sdram_*` 測的是新加參數的行為：0 bytes 的檔案算合法、位移要對齊 4、兩個檔案不能重疊、檔案不能超出 64 MiB 的結尾。這些規則還不屬於規格檔，實作改變的話答案要跟著改。
 
 ## 還沒有的測試
 
