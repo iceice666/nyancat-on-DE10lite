@@ -58,6 +58,34 @@ lint verilator="0":
 wave tb viewer="gtkwave":
     {{viewer}} "{{out}}/{{tb}}/{{tb}}.vcd"
 
+# --- Bad Apple (X2): the full video as SDRAM data ---------------------------
+# Source: Bad Apple!! on YouTube (FtutLA63Cp8), 320x240, 30 fps, 219 s.
+# Data format: docs/emulator.md「SDRAM 的位址」.
+
+# Needs yt-dlp, which is not in the dev shell: install it separately, e.g.
+# `pip install yt-dlp`. YouTube's signature challenge needs a JavaScript
+# runtime, hence --js-runtimes node. 240p is enough, because the packer scales
+# to 160x120 and keeps only 1 bit per pixel; H.264 (avc1) first, because the
+# other codecs give slightly different pixels after scaling and packing.
+# Download the video to build/badapple.mp4.
+badapple-video:
+    mkdir -p build
+    yt-dlp --js-runtimes node --no-playlist -f "bv*[height<=240][vcodec^=avc1]/bv*[height<=240]" -o "build/badapple.mp4" "https://www.youtube.com/watch?v=FtutLA63Cp8"
+
+# scripts/badapple_pack.py writes a 4-byte frame count, then 2,400 bytes per
+# frame (120 rows of 5 words, 1 bit per pixel, leftmost pixel in the MSB,
+# 1 = white). 30 fps is the whole video: 6,572 frames, 15,772,804 bytes
+# (15.04 MB of the 64 MB SDRAM), about 7 seconds. Needs ffmpeg; the dev
+# shell's python3 already has Pillow. For small test data use
+# `python3 scripts/badapple_pack.py --demo 30 -o build/demo.bin` instead.
+# To play it: emu --sdram build/badapple.bin <prog.hex>.
+# Pack build/badapple.mp4 into the SDRAM image build/badapple.bin.
+badapple-bin fps="30":
+    python3 scripts/badapple_pack.py build/badapple.mp4 -o build/badapple.bin --fps {{fps}}
+
+# Both steps, in order: download the video, then pack it.
+badapple fps="30": badapple-video (badapple-bin fps)
+
 # Delete simulation output.
 clean:
     rm -rf "{{out}}"
