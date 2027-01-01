@@ -1,7 +1,7 @@
 pub mod framebuffer;
 pub mod io;
 pub mod mainmemory;
-mod sdram;
+pub mod sdram;
 
 use framebuffer::Framebuffer;
 use io::Io;
@@ -35,7 +35,7 @@ pub struct Mem {
     mainmemory: Mainmemory,
     pub io: Io,
     pub framebuffer: Framebuffer,
-    sdram: Sdram,
+    pub sdram: Sdram,
 }
 impl Mem {
     pub(crate) fn bus_qualifier(&self, addr: u32) -> Result<(BusKind, u32), EmuError> {
