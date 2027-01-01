@@ -214,3 +214,21 @@ outputs = ["r:4", "g:4", "b:4"]
 mode = "seq_pre"
 inputs = ["reset:1", "active_in:1", "hsync_in:1", "vsync_in:1"]
 outputs = ["active:1", "hsync:1", "vsync:1"]
+
+# MAC 整合測試：X 有 16 格，先寫後用；寫 X 和空拍都保持累加值。
+# 寫 W 時，同 index 的 X 與 W 各拆成 4 個 signed INT8，對應相乘加總，
+# 正緣後檢查 32-bit 累加值。reset、clear 優先於累加，clear 保留 X。
+# 不測 X/W 同寫、未初始化的 X 或 reset 後沿用舊 X。
+[tb.mac]
+dut = "rtl/mac/mac.v"
+mode = "seq"
+clock = "clk"
+
+# MAC MMIO 測試提案：寫 FF78 清 ACC，FF80–FFBC 寫 X，FFC0–FFFC 寫 W。
+# 每格 4 bytes，X/W 同索引做 signed INT8 內積。只有讀 FF7C 才選 MAC。
+# seq_pre：換上本列請求後，檢查上一拍的 result_select 與 ACC；
+# 只有第一列 reset 前兩者未知。最後一列空拍檢查最後一次請求。
+[tb.mac_periph]
+dut = "rtl/mac/mac_periph.v"
+mode = "seq_pre"
+clock = "clk"
